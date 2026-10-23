@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes arrêts</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e8ecef;--card:#fff;--ink:#14212b;--mute:#667785;--line:#d5dce1;font-family:Barlow,system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1519;--card:#18232a;--ink:#eaf0f3;--mute:#8da0ad;--line:#2a3943}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+h1{flex:1;margin:0;font:700 30px 'Barlow Condensed',sans-serif}
+#clock{font:600 22px 'Barlow Condensed',sans-serif;color:var(--mute)}
+button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-auto-flow:dense;gap:14px}
+.card{display:flex;flex-direction:column;gap:6px;min-height:210px;padding:16px;background:var(--card);border-radius:22px;border-top:6px solid var(--c)}
+.card.wide{grid-column:span 2}
+@media(max-width:600px){.card.wide{grid-column:auto}}
+.top{display:flex;gap:10px;align-items:center}
+.name{flex:1;min-width:0}
+.name b{display:block;font-size:18px;line-height:1.15}
+.name small{color:var(--mute)}
+.tools button{border:0;background:none;color:var(--mute);padding:2px 6px}
+.logo,.badge{height:40px;min-width:40px;flex:none}
+.badge{display:grid;place-items:center;padding:0 9px;border-radius:8px;font:700 20px 'Barlow Condensed',sans-serif}
+.m-metro{border-radius:50%}.m-tram{border-radius:20px}
+/* animation : le véhicule roule, la voie défile ; plus l'arrivée est proche, plus ça va vite */
+.road{position:relative;height:32px;overflow:hidden}
+.road::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:3px;opacity:.55;
+  background:repeating-linear-gradient(90deg,var(--c) 0 12px,transparent 12px 24px);animation:dash var(--d) linear infinite}
+.veh{position:absolute;bottom:7px;font-size:22px;transform:scaleX(-1);animation:drive calc(var(--d)*10) linear infinite}
+@keyframes dash{to{background-position:-24px 0}}
+@keyframes drive{from{left:-12%}to{left:100%}}
+@media(prefers-reduced-motion:reduce){.road::after,.veh{animation:none}.veh{left:12px}}
+.arr{margin-top:auto;display:grid;gap:2px}
+.arr div{display:flex;align-items:baseline;gap:10px}
+.hm{font:700 38px/1 'Barlow Condensed',sans-serif}
+.arr div+div .hm{font-size:26px;color:var(--mute)}
+.in{color:var(--mute)}
+.arr .soon{color:var(--ink);font-weight:600}
+dialog{width:min(480px,92vw);padding:22px;border:0;border-radius:20px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 10px;font:700 24px 'Barlow Condensed',sans-serif}
+input{width:100%;margin:4px 0;padding:9px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.res button{display:flex;width:100%;gap:8px;margin-top:6px;text-align:left;align-items:center}
+.res small,dialog p,dialog summary{color:var(--mute)}
+a{color:inherit}
+</style></head>
+<body>
+<header>
+  <h1>Mes arrêts</h1><span id="clock"></span>
+  <button id="bAdd">Ajouter un arrêt</button>
+  <button id="bKey" title="Clé API">Clé API</button>
+</header>
+<main id="grid"></main>
+
+<dialog id="dKey">
+  <h2>Clé API PRIM</h2>
+  <p>Crée un compte gratuit sur <a href="https://prim.iledefrance-mobilites.fr/" target="_blank" rel="noopener">prim.iledefrance-mobilites.fr</a>, génère ton jeton, puis colle-le ici. Il reste sur ton ordinateur.</p>
+  <input id="key" type="password" placeholder="Colle ta clé API" autocomplete="off">
+  <p><button id="saveKey">Enregistrer</button> <button onclick="this.closest('dialog').close()">Fermer</button></p>
+</dialog>
+
+<dialog id="dAdd">
+  <h2>Ajouter un arrêt</h2>
+  <input id="q" placeholder="Nom de l'arrêt (ex. Châtelet, Villepinte…)" autocomplete="off">
+  <div class="res" id="res"></div>
+  <details><summary>Saisie manuelle</summary>
+    <input id="mRef" placeholder="Identifiant, ex. STIF:StopPoint:Q:22092:">
+    <input id="mLine" placeholder="Ligne (facultatif), ex. C01371">
+    <input id="mName" placeholder="Nom affiché">
+    <p><button id="mAdd">Ajouter</button></p>
+  </details>
+  <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const J = (u, m, b) => fetch(u, { method: m || 'GET', headers: { 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) }).then(r => r.json());
+const hm = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
+let cfg = { stops: [], hasKey: false }, data = { stops: {}, lines: {} };
+
+const mins = t => Math.round((new Date(t) - Date.now()) / 60000);
+const inTxt = t => { const m = mins(t); return m <= 0 ? 'À quai' : 'dans ' + m + ' min'; };
+const icon = m => /metro/i.test(m) ? '🚇' : /tram/i.test(m) ? '🚋' : /rail|train/i.test(m) ? '🚆' : '🚌';
+
+function logo(l) {
+  const b = `<span class="badge m-${esc((l.mode || '').toLowerCase())}" style="background:${esc(l.color)};color:${esc(l.text)}">${esc(l.name)}</span>`;
+  return l.picto ? `<img class="logo" src="${esc(l.picto)}" alt="${esc(l.name)}" data-fb="${esc(b)}" onerror="this.outerHTML=this.dataset.fb">` : b;
+}
+
+function render() {
+  $('#grid').innerHTML = cfg.stops.map(s => {
+    const l = data.lines[s.line] || { name: s.lineName || '?', color: '#667785', text: '#fff', mode: s.mode };
+    const d = data.stops[s.uid] || {}, a = d.arrivals || [];
+    const sp = !a.length ? '3s' : mins(a[0].t) <= 1 ? '.5s' : mins(a[0].t) <= 5 ? '1s' : '2s';
+    const body = d.error ? `<p class="in">${esc(d.error)}</p>`
+      : a.length ? a.map(x => `<div><span class="hm">${hm.format(new Date(x.t))}</span><span class="in" data-t="${esc(x.t)}">${inTxt(x.t)}</span></div>`).join('')
+      : `<p class="in">${data.stops[s.uid] ? 'Aucun passage prévu' : 'Chargement…'}</p>`;
+    return `<article class="card ${s.wide ? 'wide' : ''}" style="--c:${esc(l.color)};--d:${sp}">
+      <div class="top">${logo(l)}
+        <div class="name"><b>${esc(s.name)}</b><small>${esc(d.dests?.length ? '→ ' + d.dests.join(' · ') : '')}</small></div>
+        <div class="tools"><button data-a="wide" data-u="${s.uid}" title="Agrandir / réduire">⇔</button><button data-a="del" data-u="${s.uid}" title="Supprimer">✕</button></div></div>
+      <div class="road"><span class="veh">${icon(l.mode)}</span></div>
+      <div class="arr">${body}</div></article>`;
+  }).join('') || '<p>Aucun arrêt pour l’instant. Clique sur « Ajouter un arrêt ».</p>';
+}
+
+async function refresh() {
+  if (cfg.stops.length && cfg.hasKey) {
+    try { data = Object.assign({ stops: {}, lines: {} }, await J('/api/data')); } catch {}
+    if (splitStops()) return persist();
+  }
+  render();
+}
+// Un arrêt desservi dans les 2 sens est scindé automatiquement en une carte par sens
+function splitStops() {
+  let changed = false;
+  cfg.stops = cfg.stops.flatMap((s, i) => {
+    const dirs = data.stops[s.uid]?.dirs || [];
+    if (s.dir !== undefined || dirs.length < 2) return [s];
+    changed = true;
+    return dirs.map((k, j) => ({ ...s, uid: Date.now().toString(36) + i + j, dir: k }));
+  });
+  return changed;
+}
+const persist = async () => { await J('/api/config', 'PUT', { stops: cfg.stops }); refresh(); };
+const addStop = o => { cfg.stops.push({ uid: Date.now().toString(36), ...o }); $('#dAdd').close(); persist(); };
+
+$('#grid').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const s = cfg.stops.find(x => x.uid === b.dataset.u);
+  if (b.dataset.a === 'del') cfg.stops = cfg.stops.filter(x => x !== s);
+  if (b.dataset.a === 'wide') s.wide = !s.wide;
+  persist();
+};
+$('#bKey').onclick = () => $('#dKey').showModal();
+$('#bAdd').onclick = () => $('#dAdd').showModal();
+$('#saveKey').onclick = async () => {
+  const k = $('#key').value.trim(); if (!k) return;
+  await J('/api/config', 'PUT', { apiKey: k }); cfg.hasKey = true; $('#key').value = ''; $('#dKey').close(); refresh();
+};
+let timer, found = [];
+$('#q').oninput = () => {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const q = $('#q').value.trim(); if (q.length < 3) return;
+    found = await J('/api/search?q=' + encodeURIComponent(q));
+    $('#res').innerHTML = found.length ? found.map((r, i) =>
+      `<button data-i="${i}"><b>${esc(r.name)}</b> <small>${esc(r.mode)} ${esc(r.lineName)} · ${esc(r.town)}</small></button>`).join('')
+      : '<p>Aucun résultat. Utilise la saisie manuelle.</p>';
+  }, 350);
+};
+$('#res').onclick = e => { const b = e.target.closest('button'); if (b) addStop(found[b.dataset.i]); };
+$('#mAdd').onclick = () => {
+  const ref = $('#mRef').value.trim(); if (!ref) return;
+  addStop({ ref, line: $('#mLine').value.trim(), name: $('#mName').value.trim() || ref });
+};
+
+setInterval(() => {
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = inTxt(e.dataset.t); e.classList.toggle('soon', mins(e.dataset.t) <= 2); });
+  $('#clock').textContent = hm.format(new Date());
+}, 15000);
+$('#clock').textContent = hm.format(new Date());
+
+(async () => {
+  cfg = await J('/api/config');
+  if (!cfg.hasKey) $('#dKey').showModal();
+  refresh(); setInterval(refresh, 60000);
+})();
+</script>
+</body></html>

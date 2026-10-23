@@ -1,0 +1,6 @@
+/data/config.json
+/data/config.*.json
+/.opencode/
+/node_modules/
+npm-debug.log*
+.DS_Store

@@ -4,7 +4,7 @@ Affiche les 2 prochains passages de tes arrêts (bus, RER, métro, tram), en heu
 
 ## 1. Prérequis
 
-- **Node.js 18 ou plus** (https://nodejs.org). Aucune dépendance à installer.
+- **Node.js 24 LTS** (https://nodejs.org). Aucune dépendance à installer.
 
 ## 2. Récupérer une clé API
 

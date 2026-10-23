@@ -37,6 +37,7 @@ Ouvre **http://localhost:3000**. La configuration (dont la clé API) est conserv
 - **Ajouter un arrêt** : tape son nom (ex. « Villepinte ») et choisis la ligne/quai dans la liste.
 - **⇔** agrandit/réduit une carte, **✕** la supprime.
 - Tout est enregistré dans `data/config.json` (clé et arrêts) : tu retrouves ta configuration à chaque lancement.
+- `data/config.example.json` contient les arrêts actuels sans clé API ; le fichier local `data/config.json` reste ignoré par Git.
 
 ## 5. Si la recherche ne trouve rien
 

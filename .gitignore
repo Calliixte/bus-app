@@ -1,5 +1,6 @@
 /data/config.json
 /data/config.*.json
+!/data/config.example.json
 /.opencode/
 /node_modules/
 npm-debug.log*

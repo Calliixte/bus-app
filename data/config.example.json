@@ -1,0 +1,33 @@
+{
+  "apiKey": "",
+  "stops": [
+    {
+      "uid": "muts1juy",
+      "ref": "STIF:StopPoint:Q:3952:",
+      "line": "C01622",
+      "name": "Ratisbonne (Quai 3952)",
+      "lineName": "4202",
+      "mode": "Bus",
+      "town": "Évry-Courcouronnes"
+    },
+    {
+      "uid": "muts1nhw",
+      "ref": "STIF:StopPoint:Q:3953:",
+      "line": "C01622",
+      "name": "Ratisbonne (Quai 3953)",
+      "lineName": "4202",
+      "mode": "Bus",
+      "town": "Évry-Courcouronnes"
+    },
+    {
+      "uid": "muts1z5p",
+      "ref": "STIF:StopArea:SP:45860:",
+      "line": "C01728",
+      "dir": "Retour",
+      "name": "Grand Bourg (→ Juvisy · Paris Gare de Lyon)",
+      "lineName": "D",
+      "mode": "RapidTransit",
+      "town": "Ris-Orangis"
+    }
+  ]
+}

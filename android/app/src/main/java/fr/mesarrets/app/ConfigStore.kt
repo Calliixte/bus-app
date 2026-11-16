@@ -186,14 +186,21 @@ object ConfigStore {
 
     /**
      * Convertit un StopConfig individuel en mode « Toutes les lignes » sur son quai/arrêt.
+     * StopPoint (bus/tram/métro) : le quai physique détermine à lui seul le sens, on
+     * abandonne donc `dir` (c'était le DirectionRef d'une seule ligne, les autres lignes
+     * du quai peuvent utiliser des valeurs différentes pour le même sens physique).
+     * StopArea (RER/train) : un seul identifiant couvre les 2 sens, `dir` est le seul
+     * discriminant → on le conserve (« toutes les lignes — direction X »).
      */
     private fun applyAllLinesOption(stop: StopConfig, forceAllLines: Boolean): StopConfig {
         if (!forceAllLines && !stop.allLines && stop.line.isNotEmpty()) return stop
         val mergedRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
+        val isArea = mergedRefs.any { it.contains("StopArea", ignoreCase = true) }
         return stop.copy(
             refs = mergedRefs,
             line = "",
             allLines = true,
+            dir = if (isArea) stop.dir else null,
             lineName = "Toutes"
         )
     }
@@ -231,6 +238,9 @@ object ConfigStore {
                     paren.startsWith("Quai ", ignoreCase = true) -> paren.removePrefix("Quai ").removePrefix("quai ").trim()
                     paren.startsWith("Voie ", ignoreCase = true) -> "V." + paren.removePrefix("Voie ").removePrefix("voie ").trim()
                     paren.startsWith("Toutes", ignoreCase = true) -> "Toutes"
+                    // Cartes « toutes lignes — par sens » : flèche retirée pour garder
+                    // 2 onglets distinguables malgré la place limitée.
+                    paren.startsWith("→") -> paren.removePrefix("→").trim().take(8)
                     !s.lineName.isNullOrEmpty() && s.lineName != "Toutes" -> s.lineName
                     paren.isNotEmpty() -> paren.take(7)
                     else -> ""

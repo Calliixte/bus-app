@@ -92,6 +92,24 @@ data class DirInfo(
     }
 }
 
+/** Sens et destinations d'une ligne donnée sur un quai/arrêt. */
+data class LineDirs(
+    val dirs: List<String> = emptyList(),
+    val dests: List<String> = emptyList(),
+    val byDir: List<DirInfo> = emptyList()
+)
+
+/**
+ * Sens et destinations d'un quai/arrêt, toutes lignes confondues (dests, byDir)
+ * et déclinés par ligne (perLine, clé = identifiant court ex. "C01622").
+ */
+data class RefDirs(
+    val dirs: List<String> = emptyList(),
+    val dests: List<String> = emptyList(),
+    val byDir: List<DirInfo> = emptyList(),
+    val perLine: Map<String, LineDirs> = emptyMap()
+)
+
 data class StopDepartureResult(
     val arrivals: List<Arrival> = emptyList(),
     val dests: List<String> = emptyList(),

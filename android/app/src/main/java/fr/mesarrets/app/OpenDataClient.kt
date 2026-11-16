@@ -65,7 +65,9 @@ object OpenDataClient {
         if (clean.length < 3) return emptyList()
 
         val whereClause = URLEncoder.encode("search(stop_name,\"$clean\")", "UTF-8")
-        val urlStr = "${Constants.OPEN_DATA_BASE_URL}arrets-lignes/records?limit=20&where=$whereClause"
+        // limit élevé : un arrêt peut combiner beaucoup de (ligne, quai) ; indispensable
+        // pour lister TOUTES les lignes d'un quai dans les boutons « Toutes les lignes — par sens ».
+        val urlStr = "${Constants.OPEN_DATA_BASE_URL}arrets-lignes/records?limit=100&where=$whereClause"
         val json = fetchJson(urlStr)
         val results = json.optJSONArray("results") ?: return emptyList()
 

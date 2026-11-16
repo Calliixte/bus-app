@@ -306,9 +306,11 @@ function buildAllTlTabs() {
       tabs.push({ key: 'GROUP:' + bName, label: '🚏 ' + shortBase, stops: groupStops });
     }
     groupStops.forEach(s => {
-      const hint = parenHint(s.name).replace(/^Quai\s+/i, '').replace(/^Voie\s+/i, 'V.');
+      // Flèche retirée : les 2 cartes « toutes lignes — par sens » d'un même arrêt
+      // doivent rester distinguables malgré la place limitée (→ Gare de… vs → Gare du…).
+      const hint = parenHint(s.name).replace(/^Quai\s+/i, '').replace(/^Voie\s+/i, 'V.').replace(/^→\s*/, '');
       const lbl = groupStops.length > 1 && hint
-        ? `${shortBase}·${hint.slice(0, 7)}`
+        ? `${shortBase}·${hint.slice(0, 8)}`
         : (s.lineName && s.lineName !== 'Toutes' && groupStops.length === 1 ? `${shortBase} (${s.lineName})` : shortBase);
       tabs.push({ key: 'STOP:' + s.uid, label: lbl, stops: [s] });
     });
@@ -558,7 +560,7 @@ $('#saveKey').onclick = async () => {
   const k = $('#key').value.trim(); if (!k) return;
   await J('/api/config', 'PUT', { apiKey: k }); cfg.hasKey = true; $('#key').value = ''; $('#dKey').close(); refresh();
 };
-let timer, found = [], seq = 0;
+let timer, found = [], allPlatforms = [], seq = 0;
 const partLabel = p => p?.dests?.length ? '→ ' + p.dests.join(' · ')
   : p?.dirs?.length ? 'sens ' + p.dirs.join(' / ') : 'Quai ' + (p?.stopCode || '?');
 const toGroups = raw => {
@@ -581,7 +583,7 @@ $('#q').oninput = () => {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     const q = $('#q').value.trim();
-    if (q.length < 3) { found = []; $('#res').innerHTML = ''; return; }
+    if (q.length < 3) { found = []; allPlatforms = []; $('#res').innerHTML = ''; return; }
     const my = ++seq;
     let raw;
     try { raw = await J('/api/search?q=' + encodeURIComponent(q)); }
@@ -606,18 +608,38 @@ $('#q').oninput = () => {
       const extra = (p.dests?.length || p.dirs?.length) ? `(quai ${p.stopCode})` : '';
       return btn(dir, extra, gi, pi);
     };
-    const byStopName = new Map();
-    found.forEach((g, gi) => {
-      const k = g.name + '|' + (g.town || '');
-      if (!byStopName.has(k)) byStopName.set(k, { name: g.name, town: g.town, mode: g.mode, lines: [], refs: [], firstGi: gi });
-      const entry = byStopName.get(k);
-      if (g.lineName && !entry.lines.includes(g.lineName)) entry.lines.push(g.lineName);
-      g.parts.forEach(p => { if (p.ref && !entry.refs.includes(p.ref)) entry.refs.push(p.ref); });
-    });
-    const allLinesButtons = [...byStopName.values()].map(st =>
-      `<button class="all-lines-btn" data-all-stop="${esc(st.name)}" data-all-town="${esc(st.town || '')}" data-all-mode="${esc(st.mode || 'Bus')}" data-all-refs="${esc(st.refs.join(','))}">` +
-      `<b>🚏 ${esc(st.name)} — Toutes les lignes</b><small>${esc(st.lines.join(' · '))}${st.town ? ' · ' + esc(st.town) : ''}</small></button>`
-    ).join('');
+    // « Toutes les lignes — par sens » : un bouton par quai. Bus/tram/métro : chaque
+    // quai (stop_id) ne dessert qu'un sens, le quai est donc le discriminant de direction.
+    // RER/train (StopArea) : un seul identifiant pour les 2 sens → un bouton par sens
+    // détecté via le DirectionRef PRIM (allByDir).
+    allPlatforms = [];
+    const platByRef = new Map();
+    found.forEach(g => (g.parts || []).forEach(p => {
+      if (!p?.ref) return;
+      if (!platByRef.has(p.ref)) {
+        const st = { ref: p.ref, stopCode: p.stopCode || String(p.ref.split(':')[3] || '?'),
+          name: g.name, town: g.town || '', mode: g.mode || 'Bus',
+          lines: [], dests: p.allDests || [], byDir: p.allByDir || [] };
+        platByRef.set(p.ref, st); allPlatforms.push(st);
+      }
+      const st = platByRef.get(p.ref);
+      if (!st.dests.length && p.allDests?.length) { st.dests = p.allDests; st.byDir = p.allByDir || []; }
+      if (g.lineName && !st.lines.includes(g.lineName)) st.lines.push(g.lineName);
+    }));
+    const allLinesButtons = allPlatforms.map(st => {
+      const extra = [st.lines.length ? 'lignes ' + st.lines.join(' · ') : '', st.town].filter(Boolean).join(' · ');
+      const mk = (label, di) =>
+        `<button class="all-lines-btn" data-all-ref="${esc(st.ref)}"${di === undefined ? '' : ` data-all-dir="${di}"`}>` +
+        `<b>🚏 ${esc(st.name)} — Toutes les lignes</b><small>${esc(label)}${extra ? ' · ' + esc(extra) : ''}</small></button>`;
+      const isArea = /StopArea/i.test(st.ref);
+      if (isArea && st.byDir.length > 1) return st.byDir.map((bd, di) =>
+        mk(bd.dests?.length ? '→ ' + bd.dests.join(' · ') : 'sens ' + bd.dir, di)).join('');
+      // StopArea sans données PRIM (quota/plafond/clé absente) : les 2 sens ne peuvent
+      // pas être distingués → le dire au lieu d'afficher un simple « quai X ».
+      const label = st.dests?.length ? '→ ' + st.dests.join(' · ')
+        : (isArea ? 'tous sens (données temps réel indisponibles)' : 'quai ' + st.stopCode);
+      return mk(label);
+    }).join('');
 
     $('#res').innerHTML = found.length ? (allLinesButtons + found.map((g, gi) => {
       const mode = g.lineMode || g.mode;
@@ -630,18 +652,24 @@ $('#q').oninput = () => {
 };
 $('#res').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.allStop) {
-    const refs = (b.dataset.allRefs || '').split(',').filter(Boolean);
-    if (!refs.length) return;
+  if (b.dataset.allRef) {
+    const st = allPlatforms.find(x => x.ref === b.dataset.allRef);
+    if (!st) return;
+    // data-all-dir présent uniquement pour les StopArea (RER/train) à 2 sens.
+    const bd = b.dataset.allDir !== undefined && b.dataset.allDir !== '' ? st.byDir?.[+b.dataset.allDir] : null;
+    const dests = bd ? (bd.dests || []) : (st.dests || []);
+    const label = dests.length ? '→ ' + dests.join(' · ')
+      : (bd ? 'sens ' + bd.dir : (/StopArea/i.test(st.ref) ? 'tous sens' : 'quai ' + st.stopCode));
     addStop({
-      ref: refs[0],
-      refs,
+      ref: st.ref,
+      refs: [st.ref],
       line: '',
       allLines: true,
-      name: `${b.dataset.allStop} (Toutes les lignes)`,
+      dir: bd ? (bd.dir || undefined) : undefined,
+      name: `${st.name} (${label})`,
       lineName: 'Toutes',
-      mode: b.dataset.allMode || 'Bus',
-      town: b.dataset.allTown || ''
+      mode: st.mode || 'Bus',
+      town: st.town || ''
     });
     return;
   }

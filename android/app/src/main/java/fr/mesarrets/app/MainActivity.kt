@@ -90,7 +90,13 @@ class MainActivity : Activity() {
                 val provider = ComponentName(this@MainActivity, BusWidgetProvider::class.java)
                 val targetUid = if (allLines && !stopUid.startsWith(ConfigStore.PREFIX_ALL_STOP)) {
                     val stop = ConfigStore.getStops(this@MainActivity).find { it.uid == stopUid }
-                    if (stop != null) ConfigStore.PREFIX_ALL_STOP + ConfigStore.baseStopName(stop.name) else stopUid
+                    when {
+                        stop == null -> stopUid
+                        // Carte déjà « toutes les lignes — par sens » : épingler telle quelle,
+                        // sans fusionner avec l'autre sens via le groupe virtuel ALL_STOP:<nom>.
+                        stop.allLines || stop.line.isEmpty() -> stopUid
+                        else -> ConfigStore.PREFIX_ALL_STOP + ConfigStore.baseStopName(stop.name)
+                    }
                 } else {
                     stopUid
                 }

@@ -56,7 +56,12 @@ object StopsService {
         val dirs = mine.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
         val cutoff = System.currentTimeMillis() - 60_000L
 
-        val filteredByDir = if (!isAllLines && !stop.dir.isNullOrEmpty()) {
+        // Le filtre « sens » s'applique aussi en mode « Toutes les lignes » sur un
+        // StopArea RER/train (un seul identifiant pour les 2 sens). Sur un StopPoint
+        // (bus/tram/métro) le quai détermine déjà le sens : un `dir` hérité d'une seule
+        // ligne (DirectionRef propre à cette ligne) filtrerait à tort les autres lignes.
+        val areaMode = targetRefs.any { it.contains("StopArea", ignoreCase = true) }
+        val filteredByDir = if (!stop.dir.isNullOrEmpty() && (!isAllLines || areaMode)) {
             mine.filter { PrimClient.dirKey(it) == stop.dir }
         } else {
             mine
@@ -154,6 +159,48 @@ object StopsService {
             dirs = dirs,
             byDir = byDir
         )
+    }
+
+    /**
+     * Sens de circulation d'un quai/arrêt, TOUTES lignes confondues ET par ligne,
+     * à partir d'un seul appel PRIM sans filtre de ligne (cache 60 s).
+     *
+     * Discriminant de direction : pour les bus/trams/métros chaque quai (stop_id)
+     * ne dessert qu'un sens — les lignes d'un même quai vont donc toutes dans la
+     * même direction. Pour les RER/trains (StopArea), un seul identifiant couvre
+     * les 2 sens : c'est le DirectionRef PRIM qui les distingue (exposés via byDir).
+     */
+    fun refDirections(ref: String, key: String): RefDirs {
+        return Cache.cached("refdirs|$ref", Constants.DIRS_CACHE_TTL_MS) {
+            // L'échec est mis en cache 60 s (résultat vide) pour protéger le quota PRIM.
+            try {
+                var vs = PrimClient.visitsOf(ref, key)
+                if (vs.isEmpty()) {
+                    val alt = PrimClient.altRef(ref)
+                    if (alt != null) vs = PrimClient.visitsOf(alt, key)
+                }
+                fun destsOf(list: List<MonitoredVisit>) =
+                    list.map { PrimClient.destOf(it) }.filter { it.isNotEmpty() }.distinct().take(2)
+                fun dirsOf(list: List<MonitoredVisit>) =
+                    list.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
+
+                val dirs = dirsOf(vs)
+                val byDir = dirs.map { d -> DirInfo(d, destsOf(vs.filter { PrimClient.dirKey(it) == d })) }
+                val perLine = vs.map { it.lineId }.filter { WORD_REGEX.matches(it) }.distinct()
+                    .associateWith { lid ->
+                        val lv = vs.filter { it.lineId == lid }
+                        val ldirs = dirsOf(lv)
+                        LineDirs(
+                            dirs = ldirs,
+                            dests = destsOf(lv),
+                            byDir = ldirs.map { d -> DirInfo(d, destsOf(lv.filter { PrimClient.dirKey(it) == d })) }
+                        )
+                    }
+                RefDirs(dirs = dirs, dests = destsOf(vs), byDir = byDir, perLine = perLine)
+            } catch (_: Exception) {
+                RefDirs()
+            }
+        }
     }
 
     /**
@@ -285,7 +332,10 @@ object StopsService {
             val stopCode: String,
             var dirs: List<String> = emptyList(),
             var dests: List<String> = emptyList(),
-            var byDir: List<DirInfo> = emptyList()
+            var byDir: List<DirInfo> = emptyList(),
+            // Toutes lignes confondues sur le quai (boutons « Toutes les lignes — par sens »)
+            var allDests: List<String> = emptyList(),
+            var allByDir: List<DirInfo> = emptyList()
         )
 
         data class GroupMut(
@@ -359,26 +409,28 @@ object StopsService {
 
         val key = ConfigStore.getApiKey(context)
         if (key.isNotEmpty()) {
-            val jobs = mutableListOf<Pair<GroupMut, PartMut>>()
+            // Un seul appel PRIM par quai unique (toutes lignes confondues) : alimente
+            // les boutons « Toutes les lignes — par sens » ET les boutons par ligne.
+            // Plafonné à 10 quais + cache 60 s (y compris échec) pour protéger le quota.
+            val partsByRef = LinkedHashMap<String, MutableList<Pair<GroupMut, PartMut>>>()
             for (g in groups) {
                 for (p in g.parts) {
-                    jobs.add(g to p)
+                    partsByRef.getOrPut(p.ref) { mutableListOf() }.add(g to p)
                 }
             }
-            for ((g, p) in jobs.take(6)) {
-                try {
-                    val d = Cache.cached("dirs|${p.ref}|${g.line}", Constants.DIRS_CACHE_TTL_MS) {
-                        try {
-                            departures(StopConfig(uid = "tmp", ref = p.ref, line = g.line, name = g.name), key)
-                        } catch (_: Exception) {
-                            StopDepartureResult()
-                        }
-                    }
-                    p.dirs = d.dirs
-                    p.dests = d.dests
-                    p.byDir = d.byDir
+            for ((ref, pairs) in partsByRef.entries.take(10)) {
+                val rd = try {
+                    refDirections(ref, key)
                 } catch (_: Exception) {
-                    // conserve le libellé quai
+                    RefDirs() // conserve le libellé quai
+                }
+                for ((g, p) in pairs) {
+                    val ld = rd.perLine[g.line] ?: LineDirs()
+                    p.dirs = ld.dirs
+                    p.dests = ld.dests
+                    p.byDir = ld.byDir
+                    p.allDests = rd.dests
+                    p.allByDir = rd.byDir
                 }
             }
         }
@@ -389,6 +441,8 @@ object StopsService {
             for (p in g.parts) {
                 val byDirJson = JSONArray()
                 p.byDir.forEach { byDirJson.put(it.toJson()) }
+                val allByDirJson = JSONArray()
+                p.allByDir.forEach { allByDirJson.put(it.toJson()) }
                 partsJson.put(
                     JSONObject().apply {
                         put("ref", p.ref)
@@ -396,6 +450,8 @@ object StopsService {
                         put("dirs", JSONArray(p.dirs))
                         put("dests", JSONArray(p.dests))
                         put("byDir", byDirJson)
+                        put("allDests", JSONArray(p.allDests))
+                        put("allByDir", allByDirJson)
                     }
                 )
             }

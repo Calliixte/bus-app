@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Silhouette de bus / panneau temps réel stylisé -->
+    <path
+        android:fillColor="#00A88F"
+        android:pathData="M30,28h48c3.3,0 6,2.7 6,6v34c0,3.3 -2.7,6 -6,6h-4v6c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4v-6h-24v6c0,2.2 -1.8,4 -4,4s-4,-1.8 -4,-4v-6h-4c-3.3,0 -6,-2.7 -6,-6v-34c0,-3.3 2.7,-6 6,-6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,36h40v18h-40z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M38,62m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M70,62m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+</vector>

@@ -1,0 +1,12 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+*.apk
+!dist/mes-arrets.apk
+*.aab
+*.keystore
+*.jks
+out/

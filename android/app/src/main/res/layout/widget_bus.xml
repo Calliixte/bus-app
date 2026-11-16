@@ -1,0 +1,429 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingVertical="6dp">
+
+    <!-- Barre unique fusionnée (24dp) : Fenêtre glissante de 3 onglets + compteur/liste + boutons ⇄ et ↻ -->
+    <LinearLayout
+        android:id="@+id/widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/widget_tabs_box"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/widget_tab_1"
+                android:layout_width="0dp"
+                android:layout_height="22dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_tab_active_bg"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingHorizontal="4dp"
+                android:text="Tous"
+                android:textColor="#0C1216"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_tab_2"
+                android:layout_width="0dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_btn_bg"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingHorizontal="4dp"
+                android:text="Ratisbonne"
+                android:textColor="#7E93A1"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_tab_3"
+                android:layout_width="0dp"
+                android:layout_height="22dp"
+                android:layout_marginStart="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_btn_bg"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingHorizontal="4dp"
+                android:text="Gd Bourg"
+                android:textColor="#7E93A1"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_title_box"
+            android:layout_width="wrap_content"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_btn_bg"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="5dp">
+
+            <TextView
+                android:id="@+id/widget_updated_at"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-condensed"
+                android:maxLines="1"
+                android:text="1/5 ▾"
+                android:textColor="#EEF4F7"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_btn_switch"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="3dp"
+            android:background="@drawable/widget_btn_bg"
+            android:contentDescription="@string/widget_switch_stop"
+            android:gravity="center"
+            android:text="›"
+            android:textColor="#EEF4F7"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_btn_refresh"
+            android:layout_width="24dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="3dp"
+            android:background="@drawable/widget_btn_bg"
+            android:contentDescription="@string/widget_refresh"
+            android:gravity="center"
+            android:text="↻"
+            android:textColor="#EEF4F7"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Micro-Timeline chronologique (4 lignes ultra-compactes, zéro pied de page) -->
+    <FrameLayout
+        android:id="@+id/widget_timeline"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_weight="1">
+
+        <!-- Rail vertical 2dp (ImageView compatible RemoteViews) -->
+        <ImageView
+            android:id="@+id/widget_rail"
+            android:layout_width="2dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start|center_vertical"
+            android:layout_marginStart="4dp"
+            android:layout_marginVertical="5dp"
+            android:background="@drawable/widget_rail"
+            android:contentDescription="@null" />
+
+        <LinearLayout
+            android:id="@+id/widget_arrivals_box"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <!-- 1er passage (imminent) -->
+            <LinearLayout
+                android:id="@+id/widget_row_1"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_r1_dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r1_hm"
+                    android:layout_width="29dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:text="14:34"
+                    android:textColor="#EEF4F7"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+
+                <ImageView
+                    android:id="@+id/widget_r1_badge"
+                    android:layout_width="25dp"
+                    android:layout_height="17dp"
+                    android:layout_marginStart="3dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r1_dest"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Évry-Courcouronnes · Ratisbonne"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_r1_cd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="19dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_cd_soon_bg"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="38dp"
+                    android:paddingHorizontal="5dp"
+                    android:text="2 min"
+                    android:textColor="#FF6B4A"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 2e passage -->
+            <LinearLayout
+                android:id="@+id/widget_row_2"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_r2_dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r2_hm"
+                    android:layout_width="29dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:text="14:36"
+                    android:textColor="#7E93A1"
+                    android:textSize="11.5sp" />
+
+                <ImageView
+                    android:id="@+id/widget_r2_badge"
+                    android:layout_width="25dp"
+                    android:layout_height="17dp"
+                    android:layout_marginStart="3dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r2_dest"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Paris Gare de Lyon · Gd Bourg"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/widget_r2_cd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_cd_pill_bg"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="38dp"
+                    android:paddingHorizontal="5dp"
+                    android:text="4 min"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 3e passage -->
+            <LinearLayout
+                android:id="@+id/widget_row_3"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_r3_dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r3_hm"
+                    android:layout_width="29dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:text="14:37"
+                    android:textColor="#7E93A1"
+                    android:textSize="11.5sp" />
+
+                <ImageView
+                    android:id="@+id/widget_r3_badge"
+                    android:layout_width="25dp"
+                    android:layout_height="17dp"
+                    android:layout_marginStart="3dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r3_dest"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Viry-Châtillon · Ratisbonne"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/widget_r3_cd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_cd_pill_bg"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="38dp"
+                    android:paddingHorizontal="5dp"
+                    android:text="5 min"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- 4e passage -->
+            <LinearLayout
+                android:id="@+id/widget_row_4"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_r4_dot"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r4_hm"
+                    android:layout_width="29dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:text="14:38"
+                    android:textColor="#7E93A1"
+                    android:textSize="11.5sp" />
+
+                <ImageView
+                    android:id="@+id/widget_r4_badge"
+                    android:layout_width="25dp"
+                    android:layout_height="17dp"
+                    android:layout_marginStart="3dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_r4_dest"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-condensed"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="Corbeil-Essonnes · Ratisbonne"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/widget_r4_cd"
+                    android:layout_width="wrap_content"
+                    android:layout_height="18dp"
+                    android:layout_marginStart="4dp"
+                    android:background="@drawable/widget_cd_pill_bg"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:minWidth="38dp"
+                    android:paddingHorizontal="5dp"
+                    android:text="6 min"
+                    android:textColor="#EEF4F7"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Message d'état (chargement, aucun passage prévu, erreur clé API) -->
+            <TextView
+                android:id="@+id/widget_status_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:text="@string/widget_loading"
+                android:textColor="#7E93A1"
+                android:textSize="12sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </FrameLayout>
+
+</LinearLayout>

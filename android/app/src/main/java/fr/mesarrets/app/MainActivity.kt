@@ -1,0 +1,184 @@
+package fr.mesarrets.app
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import org.json.JSONObject
+import java.net.URI
+import java.net.URLDecoder
+import java.util.concurrent.Executors
+
+/**
+ * Activité principale : affiche le tableau de bord bento « Mes arrêts »
+ * (identique à la version web, adapté au format pliable du Galaxy Z Flip 7)
+ * et synchronise la configuration avec les widgets Android.
+ */
+class MainActivity : Activity() {
+    private lateinit var webView: WebView
+    private val ioExecutor = Executors.newFixedThreadPool(4)
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.mediaPlaybackRequiresUserGesture = false
+            webChromeClient = WebChromeClient()
+            webViewClient = WebViewClient()
+            addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+        }
+
+        setContentView(webView)
+        webView.loadUrl("file:///android_asset/index.html")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        BusWidgetProvider.updateAllWidgets(this, forceRefresh = false)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (this::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
+
+    inner class AndroidBridge {
+
+        @JavascriptInterface
+        fun request(reqId: Int, method: String, urlStr: String, bodyJson: String?) {
+            ioExecutor.execute {
+                val responseStr = try {
+                    handleApiRequest(method.uppercase(), urlStr, bodyJson)
+                } catch (e: Exception) {
+                    JSONObject().put("error", e.message ?: "Erreur interne").toString()
+                }
+                val escaped = JSONObject.quote(responseStr)
+                runOnUiThread {
+                    if (!isDestroyed && !isFinishing) {
+                        webView.evaluateJavascript("window.__onAndroidResponse($reqId, $escaped);", null)
+                    }
+                }
+            }
+        }
+
+        /**
+         * Épingle directement un arrêt sous forme de widget sur l'écran d'accueil
+         * du Galaxy Z Flip 7 (soit pour la ligne de la carte, soit pour toutes les lignes de l'arrêt).
+         */
+        @JavascriptInterface
+        fun pinWidget(stopUid: String, allLines: Boolean) {
+            runOnUiThread {
+                val mgr = AppWidgetManager.getInstance(this@MainActivity)
+                val provider = ComponentName(this@MainActivity, BusWidgetProvider::class.java)
+                val targetUid = if (allLines && !stopUid.startsWith(ConfigStore.PREFIX_ALL_STOP)) {
+                    val stop = ConfigStore.getStops(this@MainActivity).find { it.uid == stopUid }
+                    if (stop != null) ConfigStore.PREFIX_ALL_STOP + ConfigStore.baseStopName(stop.name) else stopUid
+                } else {
+                    stopUid
+                }
+                ConfigStore.setPendingPinStopUid(this@MainActivity, targetUid, allLines)
+
+                // Si un widget est déjà actif sur l'écran externe du Z Flip, le met à jour avec cet arrêt
+                val coverIds = BusWidgetProvider.getCoverWidgetIds(this@MainActivity, mgr)
+                if (coverIds.isNotEmpty()) {
+                    for (cid in coverIds) {
+                        ConfigStore.setWidgetStopUid(this@MainActivity, cid, targetUid)
+                        ConfigStore.setWidgetAllLines(this@MainActivity, cid, allLines)
+                    }
+                    BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Widget écran externe mis à jour avec cet arrêt",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && mgr.isRequestPinAppWidgetSupported) {
+                    val callbackIntent = Intent(this@MainActivity, BusWidgetProvider::class.java).apply {
+                        action = Constants.ACTION_REFRESH_WIDGET
+                    }
+                    val successCallback = android.app.PendingIntent.getBroadcast(
+                        this@MainActivity,
+                        targetUid.hashCode(),
+                        callbackIntent,
+                        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                    )
+                    val pinned = mgr.requestPinAppWidget(provider, null, successCallback)
+                    if (!pinned) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Ajoute le widget « Mes arrêts » depuis l'écran d'accueil",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                } else {
+                    BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Arrêt sélectionné pour le widget Mes arrêts",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        private fun handleApiRequest(method: String, urlStr: String, bodyJson: String?): String {
+            val uri = URI(urlStr)
+            val path = uri.path ?: "/"
+
+            return when {
+                path == "/api/config" && method == "GET" -> {
+                    ConfigStore.getConfigJson(this@MainActivity).toString()
+                }
+                path == "/api/config" && method == "PUT" -> {
+                    val body = if (!bodyJson.isNullOrEmpty()) JSONObject(bodyJson) else JSONObject()
+                    ConfigStore.updateFromJson(this@MainActivity, body)
+                    BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)
+                    JSONObject().put("ok", true).toString()
+                }
+                path == "/api/data" -> {
+                    val res = StopsService.getDataJson(this@MainActivity)
+                    BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = false)
+                    res.toString()
+                }
+                path == "/api/search" -> {
+                    val q = parseQueryParam(uri.rawQuery, "q")
+                    StopsService.getSearchJson(this@MainActivity, q).toString()
+                }
+                else -> JSONObject().put("error", "Not found").toString()
+            }
+        }
+
+        private fun parseQueryParam(rawQuery: String?, key: String): String {
+            if (rawQuery.isNullOrEmpty()) return ""
+            for (pair in rawQuery.split("&")) {
+                val idx = pair.indexOf('=')
+                if (idx > 0) {
+                    val k = URLDecoder.decode(pair.substring(0, idx), "UTF-8")
+                    if (k == key) {
+                        return URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+                    }
+                }
+            }
+            return ""
+        }
+    }
+}

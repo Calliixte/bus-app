@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mes arrêts</string>
+    <string name="widget_title">Mes arrêts — Prochains passages</string>
+    <string name="widget_cover_title">Mes arrêts (Écran externe Z Flip)</string>
+    <string name="widget_description">Affiche les prochains bus, métros, trams ou RER en temps réel à l’arrêt choisi (compatible écran interne et Flex Window Galaxy Z Flip 7).</string>
+    <string name="widget_config_title">Choisir l’arrêt du widget</string>
+    <string name="widget_refresh">Rafraîchir les horaires</string>
+    <string name="widget_switch_stop">Changer d’arrêt</string>
+    <string name="widget_loading">Chargement…</string>
+</resources>

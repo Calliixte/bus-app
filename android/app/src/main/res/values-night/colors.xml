@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0E1519</color>
+    <color name="card">#18232A</color>
+    <color name="ink">#EAF0F3</color>
+    <color name="mute">#8DA0AD</color>
+    <color name="line">#2A3943</color>
+    <color name="accent">#00A88F</color>
+    <color name="soon_badge">#FF6B4A</color>
+</resources>

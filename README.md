@@ -80,3 +80,39 @@ Les fichiers d'origine, avant découpage, sont conservés tels quels dans `.orig
 | Clé refusée | Clé erronée ou abonnement « Prochains passages » manquant |
 | Aucun passage prévu | Mauvais identifiant d'arrêt, ligne non couverte en temps réel, ou service terminé |
 | Erreur API PRIM (429) | Quota dépassé : espace les rafraîchissements |
+
+## 9. Application Android & Widget (Samsung Galaxy Z Flip 7)
+
+Le dossier **[`android/`](./android/README.md)** contient une version Android native et autonome de l'application (`minSdk 26`, `targetSdk 35`), adaptée au **Samsung Galaxy Z Flip 7** (écran pliable 22:9, Mode Flex à 90°, et écran externe *Flex Window*).
+
+Elle fonctionne sans serveur externe (la clé PRIM et les arrêts sont stockés sur le téléphone) et expose un **widget d'écran d'accueil** (`Mes arrêts — Prochains passages`) permettant d'afficher au choix **toutes les lignes passant à un arrêt sur un même widget** (avec le badge coloré de chaque ligne sur chaque passage) ou une ligne précise, de rafraîchir en 1 tap (**↻**) ou de basculer d'arrêt (**⇄**).
+
+### Récupérer le fichier APK (`mes-arrets.apk`)
+
+1. **Avec Docker (sans rien installer sur la machine)** :
+   ```bash
+   cd android
+   DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
+   ```
+   *(Ou sans BuildKit : `docker build --target builder -t mes-arrets-apk android && docker create --name tmp-apk mes-arrets-apk && mkdir -p android/dist && docker cp tmp-apk:/apk/mes-arrets.apk android/dist/mes-arrets.apk && docker rm tmp-apk`)*
+   → L'APK est généré dans **`android/dist/mes-arrets.apk`**.
+
+2. **Avec Android Studio** :
+   - Ouvre le dossier `android/` dans Android Studio.
+   - Menu **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+   - Récupère l'APK dans `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+3. **En ligne de commande (JDK 17 + Android SDK)** :
+   ```bash
+   cd android
+   ./gradlew assembleDebug
+   ```
+   → L'APK est généré dans `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+### Installer sur le Galaxy Z Flip 7 et ajouter le widget
+
+1. Sur le Galaxy Z Flip 7 (One UI 7/8), désactive temporairement **Paramètres → Sécurité et confidentialité → Bloqueur automatique** (*Auto Blocker*) pour autoriser l'installation d'un APK hors Play Store.
+2. Copie `mes-arrets.apk` sur le téléphone et ouvre-le depuis **Mes fichiers** (ou lance `adb install -r android/dist/mes-arrets.apk`).
+3. Ouvre **Mes arrêts**, enregistre ta clé API PRIM, puis appuie sur **📌** sur la carte d'un arrêt (ou fais un appui long sur l'écran d'accueil → **Widgets → Mes arrêts**) pour poser le widget.
+
+Consulte **[`android/README.md`](./android/README.md)** pour la documentation complète (dont l'ajout du widget sur l'écran externe *Flex Window* du Galaxy Z Flip 7).

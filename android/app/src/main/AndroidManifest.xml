@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:resizeableActivity="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.MesArrets">
+
+        <!-- Support de la continuité d'écran, de l'écran externe et du mode Flex sur Samsung Galaxy Z Flip 7 -->
+        <meta-data
+            android:name="android.allow_multiple_resumed_activities"
+            android:value="true" />
+        <meta-data
+            android:name="com.samsung.android.sdk.cover.support"
+            android:value="true" />
+
+        <!-- Activité principale : tableau de bord bento Mes arrêts (compatible écran externe Labs / MultiStar) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="com.samsung.android.activity.showWhenLocked"
+                android:value="true" />
+        </activity>
+
+        <!-- Activité de choix de l'arrêt / toutes les lignes pour un widget (ouverte en touchant le nom de l'arrêt sur le widget) -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:showWhenLocked="true"
+            android:launchMode="singleTop"
+            android:label="@string/widget_config_title"
+            android:theme="@style/Theme.MesArrets">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+            <meta-data
+                android:name="com.samsung.android.activity.showWhenLocked"
+                android:value="true" />
+        </activity>
+
+        <!-- 1. Widget polyvalent (écran d'accueil interne + écran externe Z Flip) -->
+        <receiver
+            android:name=".BusWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
+                <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
+                <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bus_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_widget_cover_info" />
+            <meta-data
+                android:name="com.samsung.android.sdk.subscreen.widget.support_visibility_callback"
+                android:value="true" />
+        </receiver>
+
+        <!-- 2. Widget dédié au format natif 352x339dp de la Flex Window Samsung (keyguard uniquement) -->
+        <receiver
+            android:name=".CoverBusWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cover_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
+                <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
+                <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/cover_bus_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_widget_cover_info" />
+            <meta-data
+                android:name="com.samsung.android.sdk.subscreen.widget.support_visibility_callback"
+                android:value="true" />
+        </receiver>
+
+    </application>
+
+</manifest>

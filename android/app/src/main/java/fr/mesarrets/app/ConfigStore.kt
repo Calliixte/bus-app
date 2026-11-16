@@ -1,0 +1,379 @@
+package fr.mesarrets.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Persistance locale de la configuration (clé API PRIM, liste des arrêts suivis,
+ * association widget -> arrêt et option « toutes les lignes ») dans SharedPreferences.
+ */
+object ConfigStore {
+    private const val PREFS_NAME = "mes_arrets_prefs"
+    private const val KEY_API_KEY = "api_key"
+    private const val KEY_STOPS = "stops_json"
+    private const val KEY_WIDGET_STOP_PREFIX = "widget_stop_"
+    private const val KEY_WIDGET_ALL_LINES_PREFIX = "widget_all_lines_"
+    private const val KEY_LAST_PINNED_STOP = "last_pinned_stop_uid"
+    private const val KEY_LAST_PINNED_ALL_LINES = "last_pinned_all_lines"
+
+    const val PREFIX_ALL_STOP = "ALL_STOP:"
+    const val UID_ALL_STOPS = "ALL_STOPS"
+
+    fun baseStopName(fullName: String): String {
+        return fullName.substringBefore(" (").trim()
+    }
+
+    fun getApiKey(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_API_KEY, "")?.trim() ?: ""
+    }
+
+    fun setApiKey(context: Context, apiKey: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_API_KEY, apiKey.trim()).commit()
+    }
+
+    fun getStops(context: Context): List<StopConfig> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_STOPS, null) ?: Constants.DEFAULT_STOPS_JSON
+        return try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<StopConfig>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optString("ref").isNotEmpty() || obj.optJSONArray("refs") != null) {
+                    list.add(StopConfig.fromJson(obj))
+                }
+            }
+            list
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveStops(context: Context, stops: List<StopConfig>) {
+        val arr = JSONArray()
+        stops.forEach { arr.put(it.toJson()) }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_STOPS, arr.toString()).commit()
+    }
+
+    fun getConfigJson(context: Context): JSONObject {
+        val key = getApiKey(context)
+        val stops = getStops(context)
+        val arr = JSONArray()
+        stops.forEach { arr.put(it.toJson()) }
+        return JSONObject().apply {
+            put("hasKey", key.isNotEmpty())
+            put("stops", arr)
+        }
+    }
+
+    fun updateFromJson(context: Context, body: JSONObject) {
+        if (body.has("apiKey") && !body.isNull("apiKey")) {
+            setApiKey(context, body.optString("apiKey", ""))
+            Cache.clearPrim()
+        }
+        if (body.has("stops") && body.opt("stops") is JSONArray) {
+            val arr = body.getJSONArray("stops")
+            val stops = mutableListOf<StopConfig>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                stops.add(StopConfig.fromJson(item))
+            }
+            saveStops(context, stops)
+        }
+    }
+
+    fun getWidgetStopUid(context: Context, appWidgetId: Int): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_WIDGET_STOP_PREFIX + appWidgetId, null)
+    }
+
+    fun setWidgetStopUid(context: Context, appWidgetId: Int, stopUid: String) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_WIDGET_STOP_PREFIX + appWidgetId, stopUid).commit()
+    }
+
+    fun getWidgetAllLines(context: Context, appWidgetId: Int): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val uid = getWidgetStopUid(context, appWidgetId) ?: ""
+        if (uid == UID_ALL_STOPS || uid.startsWith(PREFIX_ALL_STOP)) return true
+        return prefs.getBoolean(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId, false)
+    }
+
+    fun setWidgetAllLines(context: Context, appWidgetId: Int, allLines: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId, allLines).commit()
+    }
+
+    fun removeWidgetStopUid(context: Context, appWidgetId: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .remove(KEY_WIDGET_STOP_PREFIX + appWidgetId)
+            .remove(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId)
+            .commit()
+    }
+
+    fun setPendingPinStopUid(context: Context, stopUid: String, allLines: Boolean = false) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_LAST_PINNED_STOP, stopUid)
+            .putBoolean(KEY_LAST_PINNED_ALL_LINES, allLines)
+            .commit()
+    }
+
+    fun consumePendingPinStop(context: Context): Pair<String, Boolean>? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val uid = prefs.getString(KEY_LAST_PINNED_STOP, null) ?: return null
+        val allLines = prefs.getBoolean(KEY_LAST_PINNED_ALL_LINES, false)
+        prefs.edit()
+            .remove(KEY_LAST_PINNED_STOP)
+            .remove(KEY_LAST_PINNED_ALL_LINES)
+            .commit()
+        return uid to allLines
+    }
+
+    /**
+     * Construit un StopConfig regroupant tous les arrêts enregistrés (onglet « Tous »).
+     */
+    fun buildAllStopsConfig(stops: List<StopConfig>): StopConfig? {
+        if (stops.isEmpty()) return null
+        val allRefs = stops.flatMap { s ->
+            if (s.refs.isNotEmpty()) s.refs + s.ref else listOf(s.ref)
+        }.filter { it.isNotEmpty() }.distinct()
+        val first = stops.first()
+        val names = stops.map { baseStopName(it.name) }.distinct().joinToString(" · ")
+        return StopConfig(
+            uid = UID_ALL_STOPS,
+            ref = allRefs.firstOrNull() ?: first.ref,
+            refs = allRefs,
+            line = "",
+            allLines = true,
+            dir = null,
+            name = "Tous les arrêts ($names)",
+            lineName = "Tous",
+            mode = first.mode,
+            town = names
+        )
+    }
+
+    /**
+     * Construit un StopConfig regroupant toutes les lignes et tous les quais enregistrés
+     * pour un même nom d'arrêt (ex. "Ratisbonne").
+     */
+    fun buildAllLinesStopForName(stops: List<StopConfig>, stopBaseName: String): StopConfig? {
+        val matching = stops.filter { baseStopName(it.name).equals(stopBaseName, ignoreCase = true) }
+        if (matching.isEmpty()) return null
+        val allRefs = matching.flatMap { s ->
+            if (s.refs.isNotEmpty()) s.refs + s.ref else listOf(s.ref)
+        }.filter { it.isNotEmpty() }.distinct()
+        val first = matching.first()
+        return StopConfig(
+            uid = PREFIX_ALL_STOP + stopBaseName,
+            ref = allRefs.firstOrNull() ?: first.ref,
+            refs = allRefs,
+            line = "",
+            allLines = true,
+            dir = null,
+            name = "$stopBaseName (Toutes les lignes)",
+            lineName = "Toutes",
+            mode = first.mode,
+            town = first.town
+        )
+    }
+
+    /**
+     * Convertit un StopConfig individuel en mode « Toutes les lignes » sur son quai/arrêt.
+     */
+    private fun applyAllLinesOption(stop: StopConfig, forceAllLines: Boolean): StopConfig {
+        if (!forceAllLines && !stop.allLines && stop.line.isNotEmpty()) return stop
+        val mergedRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
+        return stop.copy(
+            refs = mergedRefs,
+            line = "",
+            allLines = true,
+            lineName = "Toutes"
+        )
+    }
+
+    /**
+     * Liste ordonnée et sans doublon de TOUS les onglets disponibles sur le widget :
+     * - "Tous" (si plusieurs arrêts)
+     * - Regroupement "🚏 <Nom>" (si plusieurs quais portent le même nom)
+     * - Chaque arrêt / quai individuel avec un libellé court distinctif.
+     */
+    fun getAllTabsForWidget(context: Context): List<Pair<String, String>> {
+        val stops = getStops(context)
+        if (stops.isEmpty()) return emptyList()
+
+        val tabs = mutableListOf<Pair<String, String>>()
+        val grouped = stops.groupBy { baseStopName(it.name) }
+
+        if (stops.size > 1) {
+            tabs.add(UID_ALL_STOPS to "Tous")
+        }
+
+        for ((bName, groupStops) in grouped) {
+            val shortBase = if (bName.length > 10) bName.take(9).trim() + "…" else bName
+            val alreadyHasAllLinesCard = groupStops.any { it.allLines || it.line.isEmpty() }
+            if (groupStops.size > 1 && !alreadyHasAllLinesCard) {
+                tabs.add((PREFIX_ALL_STOP + bName) to "🚏 $shortBase")
+            }
+            for (s in groupStops) {
+                val paren = if (s.name.contains(" (")) {
+                    s.name.substringAfter(" (").removeSuffix(")").trim()
+                } else {
+                    ""
+                }
+                val shortHint = when {
+                    paren.startsWith("Quai ", ignoreCase = true) -> paren.removePrefix("Quai ").removePrefix("quai ").trim()
+                    paren.startsWith("Voie ", ignoreCase = true) -> "V." + paren.removePrefix("Voie ").removePrefix("voie ").trim()
+                    paren.startsWith("Toutes", ignoreCase = true) -> "Toutes"
+                    !s.lineName.isNullOrEmpty() && s.lineName != "Toutes" -> s.lineName
+                    paren.isNotEmpty() -> paren.take(7)
+                    else -> ""
+                }
+                val label = if (groupStops.size > 1 && shortHint.isNotEmpty()) {
+                    "$shortBase·$shortHint"
+                } else if (!s.lineName.isNullOrEmpty() && s.lineName != "Toutes" && groupStops.size == 1) {
+                    "$shortBase (${s.lineName})"
+                } else {
+                    shortBase
+                }
+                tabs.add(s.uid to label)
+            }
+        }
+        return tabs.distinctBy { it.first }
+    }
+
+    /**
+     * Liste ordonnée des entrées du cycle (identique aux onglets).
+     */
+    fun buildCycleEntries(stops: List<StopConfig>): List<Pair<String, Boolean>> {
+        if (stops.isEmpty()) return emptyList()
+        val entries = mutableListOf<Pair<String, Boolean>>()
+        val grouped = stops.groupBy { baseStopName(it.name) }
+
+        if (stops.size > 1) {
+            entries.add(UID_ALL_STOPS to true)
+        }
+
+        for ((bName, groupStops) in grouped) {
+            val alreadyHasAllLinesCard = groupStops.any { it.allLines || it.line.isEmpty() }
+            if (groupStops.size > 1 && !alreadyHasAllLinesCard) {
+                entries.add((PREFIX_ALL_STOP + bName) to true)
+            }
+            for (s in groupStops) {
+                entries.add(s.uid to (s.allLines || s.line.isEmpty()))
+            }
+        }
+        return entries.distinctBy { it.first }
+    }
+
+    /**
+     * Retourne une fenêtre glissante de 3 onglets centrée sur l'arrêt actif, ainsi que
+     * la position actuelle sous forme "(indexActif + 1)/total".
+     * Permet de faire défiler tous les arrêts en touchant l'onglet de droite/gauche ou le bouton ⇄.
+     */
+    fun getVisibleTabsWindow(
+        context: Context,
+        currentStopUid: String?
+    ): Pair<List<Pair<String, String>>, String> {
+        val allTabs = getAllTabsForWidget(context)
+        if (allTabs.isEmpty()) return emptyList<Pair<String, String>>() to ""
+
+        val activeIdx = allTabs.indexOfFirst { it.first == currentStopUid }.let { if (it < 0) 0 else it }
+        val counterText = "${activeIdx + 1}/${allTabs.size}"
+
+        if (allTabs.size <= 3) {
+            return allTabs to counterText
+        }
+
+        // Fenêtre circulaire de 3 onglets : [précédent, actif, suivant]
+        val prevIdx = (activeIdx - 1 + allTabs.size) % allTabs.size
+        val nextIdx = (activeIdx + 1) % allTabs.size
+        val window = listOf(allTabs[prevIdx], allTabs[activeIdx], allTabs[nextIdx])
+        return window to counterText
+    }
+
+    /**
+     * Résout l'arrêt associé à un widget :
+     * - Consomme un éventuel arrêt en attente d'épinglage UNIQUEMENT si ce widget n'a pas encore d'arrêt.
+     * - Gère "ALL_STOPS", "ALL_STOP:<nom>", et les arrêts individuels.
+     */
+    fun resolveStopForWidget(context: Context, appWidgetId: Int): StopConfig? {
+        val stops = getStops(context)
+        if (stops.isEmpty()) return null
+
+        var savedUid = getWidgetStopUid(context, appWidgetId)
+        if (savedUid == null) {
+            val pending = consumePendingPinStop(context)
+            if (pending != null) {
+                val (pUid, pAllLines) = pending
+                setWidgetStopUid(context, appWidgetId, pUid)
+                setWidgetAllLines(context, appWidgetId, pAllLines)
+                savedUid = pUid
+            }
+        }
+
+        val forceAllLines = getWidgetAllLines(context, appWidgetId)
+
+        if (savedUid != null) {
+            if (savedUid == UID_ALL_STOPS) {
+                return buildAllStopsConfig(stops)
+            }
+            if (savedUid.startsWith(PREFIX_ALL_STOP)) {
+                val baseName = savedUid.removePrefix(PREFIX_ALL_STOP)
+                val grouped = buildAllLinesStopForName(stops, baseName)
+                if (grouped != null) return grouped
+            }
+            val match = stops.find { it.uid == savedUid }
+            if (match != null) {
+                return applyAllLinesOption(match, forceAllLines)
+            }
+        }
+
+        // Par défaut sur un nouveau widget : vue chronologique « Tous » s'il y a plusieurs arrêts
+        if (stops.size > 1) {
+            setWidgetStopUid(context, appWidgetId, UID_ALL_STOPS)
+            setWidgetAllLines(context, appWidgetId, true)
+            return buildAllStopsConfig(stops)
+        }
+
+        val first = stops.first()
+        setWidgetStopUid(context, appWidgetId, first.uid)
+        return applyAllLinesOption(first, forceAllLines)
+    }
+
+    /**
+     * Sélectionne directement un onglet sur le widget.
+     */
+    fun selectTabForWidget(context: Context, appWidgetId: Int, tabUid: String): StopConfig? {
+        val stops = getStops(context)
+        val isAll = tabUid == UID_ALL_STOPS ||
+            tabUid.startsWith(PREFIX_ALL_STOP) ||
+            stops.find { it.uid == tabUid }?.let { it.allLines || it.line.isEmpty() } == true
+        setWidgetStopUid(context, appWidgetId, tabUid)
+        setWidgetAllLines(context, appWidgetId, isAll)
+        return resolveStopForWidget(context, appWidgetId)
+    }
+
+    /**
+     * Passe à l'entrée suivante sur le widget (bouton ⇄) sans doublon.
+     */
+    fun cycleNextStopForWidget(context: Context, appWidgetId: Int): StopConfig? {
+        val stops = getStops(context)
+        val cycleUids = buildCycleEntries(stops)
+        if (cycleUids.isEmpty()) return null
+
+        val currentUid = getWidgetStopUid(context, appWidgetId)
+        val currentIndex = cycleUids.indexOfFirst { (u, _) -> u == currentUid }
+        val nextIndex = if (currentIndex < 0) 0 else (currentIndex + 1) % cycleUids.size
+        val (nextUid, nextAll) = cycleUids[nextIndex]
+        setWidgetStopUid(context, appWidgetId, nextUid)
+        setWidgetAllLines(context, appWidgetId, nextAll)
+        return resolveStopForWidget(context, appWidgetId)
+    }
+}

@@ -1,0 +1,419 @@
+package fr.mesarrets.app
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+
+/**
+ * Logique métier : prochains passages d'un arrêt suivi (ligne unique OU toutes les lignes
+ * passant à l'arrêt), repli StopPoint -> StopArea et recherche groupée.
+ */
+object StopsService {
+    private val WORD_REGEX = Regex("^\\w+$")
+
+    private fun parseEpochMillis(isoTime: String?): Long? {
+        if (isoTime.isNullOrEmpty()) return null
+        return try {
+            Instant.parse(isoTime).toEpochMilli()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Récupère les prochains passages d'un arrêt.
+     * Si stop.allLines est vrai (ou stop.line est vide), récupère toutes les lignes passant
+     * à cet arrêt (sur l'ensemble de ses quais/refs), garantit qu'au moins le prochain passage
+     * de chaque ligne présente est inclus, et enrichit chaque passage avec le badge de sa ligne.
+     */
+    fun departures(stop: StopConfig, key: String): StopDepartureResult {
+        val isAllLines = stop.allLines || stop.line.isEmpty()
+        val targetRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
+
+        val allVisits = mutableListOf<MonitoredVisit>()
+        for (ref in targetRefs) {
+            var vs = PrimClient.visitsOf(ref, key)
+            if (vs.isEmpty()) {
+                val alt = PrimClient.altRef(ref)
+                if (alt != null) {
+                    vs = PrimClient.visitsOf(alt, key)
+                }
+            }
+            allVisits.addAll(vs)
+        }
+
+        val mine = if (isAllLines) {
+            allVisits
+        } else {
+            allVisits.filter { m -> m.lineRef.contains(":${stop.line}:") }
+        }
+
+        if (allVisits.isNotEmpty() && mine.isEmpty()) {
+            return StopDepartureResult(arrivals = emptyList())
+        }
+
+        val dirs = mine.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
+        val cutoff = System.currentTimeMillis() - 60_000L
+
+        val filteredByDir = if (!isAllLines && !stop.dir.isNullOrEmpty()) {
+            mine.filter { PrimClient.dirKey(it) == stop.dir }
+        } else {
+            mine
+        }
+
+        data class TimedCandidate(
+            val ms: Long,
+            val iso: String,
+            val dest: String,
+            val lineId: String
+        )
+
+        val candidates = filteredByDir
+            .mapNotNull { m ->
+                val t = m.bestTime ?: return@mapNotNull null
+                val ms = parseEpochMillis(t) ?: return@mapNotNull null
+                if (ms <= cutoff) return@mapNotNull null
+                TimedCandidate(
+                    ms = ms,
+                    iso = t,
+                    dest = PrimClient.destOf(m),
+                    lineId = m.lineId.ifEmpty { stop.line }
+                )
+            }
+            .distinctBy { "${it.lineId}|${it.iso}|${it.dest}" }
+            .sortedBy { it.ms }
+
+        // En mode « Toutes les lignes », sélectionne d'abord le prochain passage de chaque ligne
+        // distincte pour qu'aucune ligne ne soit masquée par une ligne plus fréquente,
+        // puis complète chronologiquement jusqu'à 6 passages.
+        val selectedCandidates = if (isAllLines && candidates.size > 1) {
+            val picked = mutableListOf<TimedCandidate>()
+            val seenLineKeys = mutableSetOf<String>()
+            for (c in candidates) {
+                val k = c.lineId.ifEmpty { c.dest }
+                if (seenLineKeys.add(k)) {
+                    picked.add(c)
+                }
+            }
+            for (c in candidates) {
+                if (picked.size >= 6) break
+                if (!picked.contains(c)) {
+                    picked.add(c)
+                }
+            }
+            picked.sortedBy { it.ms }.take(6)
+        } else {
+            candidates.take(6)
+        }
+
+        val lineInfoMap = mutableMapOf<String, LineInfo>()
+        for (lid in selectedCandidates.map { it.lineId }.filter { WORD_REGEX.matches(it) }.distinct()) {
+            try {
+                lineInfoMap[lid] = OpenDataClient.lineInfo(lid)
+            } catch (_: Exception) {
+                // repli sur l'identifiant brut
+            }
+        }
+
+        val rows = selectedCandidates.map { c ->
+            val li = lineInfoMap[c.lineId]
+            Arrival(
+                t = c.iso,
+                dest = c.dest,
+                line = c.lineId,
+                lineName = li?.name ?: stop.lineName ?: c.lineId.ifEmpty { "?" },
+                lineColor = li?.color ?: "#667785",
+                lineText = li?.text ?: "#ffffff",
+                lineMode = li?.mode ?: stop.mode ?: "",
+                linePicto = li?.picto ?: ""
+            )
+        }
+
+        val byDir = dirs.map { d ->
+            val destsForDir = mine
+                .filter { PrimClient.dirKey(it) == d }
+                .map { PrimClient.destOf(it) }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .take(2)
+            DirInfo(dir = d, dests = destsForDir)
+        }
+
+        val summaryDests = if (isAllLines) {
+            val lineNames = rows.map { it.lineName }.filter { it.isNotEmpty() }.distinct()
+            if (lineNames.isNotEmpty()) listOf("Lignes " + lineNames.joinToString(" · "))
+            else rows.map { it.dest }.filter { it.isNotEmpty() }.distinct().take(2)
+        } else {
+            rows.map { it.dest }.filter { it.isNotEmpty() }.distinct().take(2)
+        }
+
+        return StopDepartureResult(
+            arrivals = rows,
+            dests = summaryDests,
+            dirs = dirs,
+            byDir = byDir
+        )
+    }
+
+    /**
+     * Lecture immédiate (0 ms, sans réseau) du dernier résultat calculé pour un arrêt de widget.
+     */
+    fun peekDeparturesForWidget(stopUid: String): StopDepartureResult? {
+        return Cache.peek("widget_dep|$stopUid", maxAgeMs = 300_000L)
+    }
+
+    /**
+     * Récupère les passages pour le widget (gère l'onglet « Tous » multi-arrêts ainsi que chaque arrêt)
+     * et mémorise le résultat dans le cache rapide pour un basculement d'onglet instantané.
+     */
+    fun departuresForWidget(context: Context, stop: StopConfig, key: String): StopDepartureResult {
+        val result = if (stop.uid == ConfigStore.UID_ALL_STOPS) {
+            val stopsList = ConfigStore.getStops(context)
+            val merged = mutableListOf<Pair<Long, Arrival>>()
+            var lastError: String? = null
+            for (s in stopsList) {
+                try {
+                    val dep = departures(s, key)
+                    val sBase = ConfigStore.baseStopName(s.name)
+                    for (a in dep.arrivals) {
+                        val ms = parseEpochMillis(a.t) ?: continue
+                        val enrichedDest = if (a.dest.isNotEmpty() && !a.dest.contains(sBase, ignoreCase = true)) {
+                            "${a.dest} · $sBase"
+                        } else if (a.dest.isEmpty()) {
+                            sBase
+                        } else {
+                            a.dest
+                        }
+                        merged.add(ms to a.copy(dest = enrichedDest))
+                    }
+                } catch (e: Exception) {
+                    lastError = e.message
+                }
+            }
+            if (merged.isEmpty() && lastError != null) {
+                StopDepartureResult(error = lastError)
+            } else {
+                val sorted = merged
+                    .distinctBy { (_, a) -> "${a.line}|${a.t}|${a.dest}" }
+                    .sortedBy { it.first }
+                // Garantit qu'au moins le prochain passage de chaque ligne/arrêt suivi est visible
+                val picked = mutableListOf<Arrival>()
+                val seenKeys = mutableSetOf<String>()
+                for ((_, a) in sorted) {
+                    val k = "${a.lineName}|${a.dest.substringAfterLast(" · ")}"
+                    if (seenKeys.add(k)) picked.add(a)
+                }
+                for ((_, a) in sorted) {
+                    if (picked.size >= 6) break
+                    if (!picked.contains(a)) picked.add(a)
+                }
+                val finalRows = picked
+                    .sortedBy { parseEpochMillis(it.t) ?: Long.MAX_VALUE }
+                    .take(6)
+                val lineNames = finalRows.map { it.lineName }.filter { it.isNotEmpty() }.distinct()
+                val summary = if (lineNames.isNotEmpty()) {
+                    listOf("Lignes " + lineNames.joinToString(" · "))
+                } else {
+                    emptyList()
+                }
+                StopDepartureResult(arrivals = finalRows, dests = summary)
+            }
+        } else {
+            departures(stop, key)
+        }
+        Cache.cached("widget_dep|${stop.uid}", 0L) { result }
+        return result
+    }
+
+    /**
+     * Équivalent de GET /api/data dans routes.js.
+     */
+    fun getDataJson(context: Context): JSONObject {
+        val key = ConfigStore.getApiKey(context)
+        if (key.isEmpty()) {
+            return JSONObject().put("error", "Pas de clé API")
+        }
+        val stopsList = ConfigStore.getStops(context)
+        val stopsJson = JSONObject()
+        val linesJson = JSONObject()
+        val discoveredLines = mutableSetOf<String>()
+
+        for (s in stopsList) {
+            if (WORD_REGEX.matches(s.line)) discoveredLines.add(s.line)
+            try {
+                val dep = departures(s, key)
+                dep.arrivals.forEach { a ->
+                    if (WORD_REGEX.matches(a.line)) discoveredLines.add(a.line)
+                }
+                val maxArr = 6
+                stopsJson.put(s.uid, dep.toJson(maxArrivals = maxArr))
+            } catch (e: Exception) {
+                stopsJson.put(s.uid, JSONObject().put("error", e.message ?: "Erreur"))
+            }
+        }
+
+        for (id in discoveredLines) {
+            try {
+                linesJson.put(id, OpenDataClient.lineInfo(id).toJson())
+            } catch (_: Exception) {
+                linesJson.put(id, JSONObject.NULL)
+            }
+        }
+
+        return JSONObject().apply {
+            put("stops", stopsJson)
+            put("lines", linesJson)
+        }
+    }
+
+    /**
+     * Équivalent de GET /api/search?q=... dans routes.js.
+     */
+    fun getSearchJson(context: Context, query: String): JSONArray {
+        val q = query.trim()
+        if (q.length < 3 || q.length > 50) return JSONArray()
+
+        val flat = try {
+            OpenDataClient.search(q)
+        } catch (_: Exception) {
+            return JSONArray()
+        }
+
+        data class PartMut(
+            val ref: String,
+            val stopCode: String,
+            var dirs: List<String> = emptyList(),
+            var dests: List<String> = emptyList(),
+            var byDir: List<DirInfo> = emptyList()
+        )
+
+        data class GroupMut(
+            val name: String,
+            val line: String,
+            val lineName: String,
+            val mode: String,
+            val town: String,
+            var color: String? = null,
+            var text: String? = null,
+            var picto: String? = null,
+            var lineMode: String? = null,
+            val parts: MutableList<PartMut> = mutableListOf()
+        )
+
+        val groups = mutableListOf<GroupMut>()
+        val seen = mutableMapOf<String, Int>()
+
+        for (r in flat) {
+            val k = "${r.name}|${r.line}"
+            val idx = seen.getOrPut(k) {
+                groups.add(
+                    GroupMut(
+                        name = r.name,
+                        line = r.line,
+                        lineName = r.lineName,
+                        mode = r.mode,
+                        town = r.town
+                    )
+                )
+                groups.lastIndex
+            }
+            val g = groups[idx]
+            if (g.parts.none { it.ref == r.ref }) {
+                g.parts.add(PartMut(ref = r.ref, stopCode = r.stopCode))
+            }
+        }
+
+        val lineIds = groups.map { it.line }.filter { WORD_REGEX.matches(it) }.distinct()
+        val infos = mutableMapOf<String, LineInfo>()
+        for (id in lineIds) {
+            try {
+                infos[id] = OpenDataClient.lineInfo(id)
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+
+        for (g in groups) {
+            val li = infos[g.line]
+            if (li != null) {
+                g.color = li.color
+                g.text = li.text
+                g.picto = li.picto
+                if (li.mode.isNotEmpty()) g.lineMode = li.mode
+            }
+        }
+
+        fun prio(m: String?): Int {
+            val lower = (m ?: "").lowercase()
+            return when {
+                Regex("rapid|rer|rail|train").containsMatchIn(lower) -> 0
+                lower.contains("metro") -> 1
+                lower.contains("tram") -> 2
+                lower.contains("bus") -> 3
+                else -> 4
+            }
+        }
+
+        groups.sortBy { prio(it.lineMode ?: it.mode) }
+
+        val key = ConfigStore.getApiKey(context)
+        if (key.isNotEmpty()) {
+            val jobs = mutableListOf<Pair<GroupMut, PartMut>>()
+            for (g in groups) {
+                for (p in g.parts) {
+                    jobs.add(g to p)
+                }
+            }
+            for ((g, p) in jobs.take(6)) {
+                try {
+                    val d = Cache.cached("dirs|${p.ref}|${g.line}", Constants.DIRS_CACHE_TTL_MS) {
+                        try {
+                            departures(StopConfig(uid = "tmp", ref = p.ref, line = g.line, name = g.name), key)
+                        } catch (_: Exception) {
+                            StopDepartureResult()
+                        }
+                    }
+                    p.dirs = d.dirs
+                    p.dests = d.dests
+                    p.byDir = d.byDir
+                } catch (_: Exception) {
+                    // conserve le libellé quai
+                }
+            }
+        }
+
+        val out = JSONArray()
+        for (g in groups) {
+            val partsJson = JSONArray()
+            for (p in g.parts) {
+                val byDirJson = JSONArray()
+                p.byDir.forEach { byDirJson.put(it.toJson()) }
+                partsJson.put(
+                    JSONObject().apply {
+                        put("ref", p.ref)
+                        put("stopCode", p.stopCode)
+                        put("dirs", JSONArray(p.dirs))
+                        put("dests", JSONArray(p.dests))
+                        put("byDir", byDirJson)
+                    }
+                )
+            }
+            out.put(
+                JSONObject().apply {
+                    put("name", g.name)
+                    put("line", g.line)
+                    put("lineName", g.lineName)
+                    put("mode", g.mode)
+                    put("town", g.town)
+                    put("color", g.color ?: JSONObject.NULL)
+                    put("text", g.text ?: JSONObject.NULL)
+                    put("picto", g.picto ?: JSONObject.NULL)
+                    if (g.lineMode != null) put("lineMode", g.lineMode)
+                    put("parts", partsJson)
+                }
+            )
+        }
+        return out
+    }
+}

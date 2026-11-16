@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="352dp"
+    android:height="339dp"
+    android:viewportWidth="352"
+    android:viewportHeight="339">
+    <!-- Fond de carte Bento sombre -->
+    <path
+        android:fillColor="#18232A"
+        android:pathData="M24,8h304c8.8,0 16,7.2 16,16v291c0,8.8 -7.2,16 -16,16H24c-8.8,0 -16,-7.2 -16,-16V24c0,-8.8 7.2,-16 16,-16z" />
+    <!-- Bandeau supérieur couleur ligne IDFM -->
+    <path
+        android:fillColor="#00A88F"
+        android:pathData="M24,8h304c8.8,0 16,7.2 16,16v4H8v-4c0,-8.8 7.2,-16 16,-16z" />
+    <!-- Badge de ligne -->
+    <path
+        android:fillColor="#00A88F"
+        android:pathData="M36,48h48c6.6,0 12,5.4 12,12v24c0,6.6 -5.4,12 -12,12H36c-6.6,0 -12,-5.4 -12,-12V60c0,-6.6 5.4,-12 12,-12z" />
+    <!-- Barres de texte simulées (horaires de bus) -->
+    <path
+        android:fillColor="#EAF0F3"
+        android:pathData="M104,54h160v16H104z" />
+    <path
+        android:fillColor="#8DA0AD"
+        android:pathData="M104,78h110v10H104z" />
+    <path
+        android:fillColor="#EAF0F3"
+        android:pathData="M32,130h120v36H32z" />
+    <path
+        android:fillColor="#8DA0AD"
+        android:pathData="M168,144h64v20H168z" />
+    <path
+        android:fillColor="#8DA0AD"
+        android:pathData="M32,190h96v26H32z" />
+    <path
+        android:fillColor="#8DA0AD"
+        android:pathData="M144,196h56v18H144z" />
+    <path
+        android:fillColor="#8DA0AD"
+        android:pathData="M32,240h96v24H32z" />
+</vector>

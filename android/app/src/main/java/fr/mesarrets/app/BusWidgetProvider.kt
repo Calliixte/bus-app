@@ -347,6 +347,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             emptyPending: PendingIntent
         ) {
             WidgetPassagesStore.set(context, appWidgetId, rows)
+            val endHm = TIME_FMT.format(Instant.now().plusSeconds(7200))
             views.setTextViewText(R.id.widget_empty, message ?: "Aucun passage prévu sur les 2 h")
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
             views.setViewVisibility(R.id.widget_rail, if (rows.isEmpty()) View.GONE else View.VISIBLE)
@@ -356,8 +357,13 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             views.setTextViewText(
                 R.id.widget_count,
-                if (rows.isEmpty()) "— · 2 h" else "${rows.size} passages · 2 h"
+                if (rows.isEmpty()) "— · 2 h" else "${rows.size} passages · → $endHm"
             )
+
+            val now = Instant.now()
+            views.setTextViewText(R.id.widget_hour_1, TIME_FMT.format(now))
+            views.setTextViewText(R.id.widget_hour_2, TIME_FMT.format(now.plusSeconds(3600)))
+            views.setTextViewText(R.id.widget_hour_3, endHm)
 
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

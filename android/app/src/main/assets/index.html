@@ -7,12 +7,14 @@
 :root{
   --bg:#e8ecef;--card:#fff;--card-alt:#f1f5f8;--ink:#14212b;--mute:#667785;--line:#d5dce1;
   --accent:#00a88f;--soon:#d9381e;--soon-bg:rgba(217,56,30,.12);
+  --brand-rgb:0,168,143;
   font-family:Barlow,system-ui,sans-serif
 }
 @media(prefers-color-scheme:dark){
   :root{
     --bg:#0c1216;--card:#141e25;--card-alt:#1a2730;--ink:#eef4f7;--mute:#7e93a1;--line:#23323d;
-    --accent:#00d4b4;--soon:#ff6b4a;--soon-bg:rgba(255,107,74,.16)
+    --accent:#00d4b4;--soon:#ff6b4a;--soon-bg:rgba(255,107,74,.16);
+    --brand-rgb:0,212,180
   }
 }
 :root{--r-xl:26px;--tap:48px;--gap:8px;--safe:24px}
@@ -28,8 +30,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 #grid{display:flex;flex-direction:column;gap:10px}
 /* Focus blocks One UI : 26 dp, héros + secondaires, dégradé « sentimental » */
 .fb{position:relative;display:flex;flex-direction:column;gap:7px;padding:16px;border-radius:var(--r-xl);background:var(--card);border:1px solid var(--line);overflow:hidden;cursor:pointer;min-height:var(--tap)}
-.fb.hero{padding:18px 16px 16px;gap:9px;background:linear-gradient(135deg,rgba(0,168,143,.20),var(--card) 58%,rgba(0,168,143,.05));border-color:rgba(0,168,143,.45);box-shadow:0 10px 28px rgba(0,0,0,.18)}
-.fb.hero::after{content:"";position:absolute;top:-40px;right:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(0,168,143,.16),transparent 70%);pointer-events:none}
+.fb.hero{padding:18px 16px 16px;gap:9px;background:linear-gradient(135deg,rgba(var(--brand-rgb),.20),var(--card) 58%,rgba(var(--brand-rgb),.05));border-color:rgba(var(--brand-rgb),.45);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.fb.hero::after{content:"";position:absolute;top:-40px;right:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(var(--brand-rgb),.16),transparent 70%);pointer-events:none}
 .fb.urgent{background:linear-gradient(135deg,rgba(217,56,30,.24),var(--card) 62%);border-color:rgba(217,56,30,.5)}
 .fb.wide{border-color:var(--accent)}
 .fb.urgent::after{background:radial-gradient(circle,rgba(217,56,30,.18),transparent 70%)}
@@ -536,15 +538,34 @@ const passageBadge = (x, s) => logo({
   picto: x.linePicto || data.lines[x.line]?.picto || ''
 });
 const dateFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+// « Sens 1 / Sens 2 » : l'ordre des cartes d'un même arrêt donne le numéro de sens.
+// C'est le vocabulaire de la recherche « toutes les lignes — direction 1 / 2 ».
+const sensNumbers = () => {
+  const counts = new Map(), out = {};
+  cfg.stops.forEach(s => {
+    const b = baseStopName(s.name);
+    const n = (counts.get(b) || 0) + 1;
+    counts.set(b, n);
+    out[s.uid] = n;
+  });
+  return { out, max: Math.max(1, ...counts.values()) };
+};
+const shortDest = v => String(v || '').split(' · ')[0].replace(/^→\s*/, '').trim().toUpperCase();
+const quaiOf = s => String(s.ref || '').split(':')[3] || '?';
+const lineOf = (x, s) => x?.lineName || data.lines[x?.line]?.name || s.lineName || '?';
 function updateClocks() {
-  $('#clock').textContent = dateFmt.format(new Date()) + ' · ' + cfg.stops.length + ' arrêt' + (cfg.stops.length > 1 ? 's' : '');
+  const { max } = sensNumbers();
+  const date = dateFmt.format(new Date()).replace(/,\s*/, ' · ');
+  $('#clock').textContent = date + ' · ' + cfg.stops.length + ' arrêt' + (cfg.stops.length > 1 ? 's' : '') + ' · ' + max + ' sens';
 }
 
-// B — Focus blocks + Now Bar : 1 bloc « héros » (prochain passage), blocs
-// secondaires compacts, pilule Now Bar, et toutes les actions en bas d'écran.
+// B1/B2 — Focus blocks + Now Bar : UN héros (prochain passage), un bloc
+// secondaire « Sens 2 », puis des lignes compactes. Hiérarchie 62 / 40 / 24 px.
 function render() {
   renderTimeline();
   updateClocks();
+  const { out: sensNo } = sensNumbers();
   const infos = cfg.stops.map(s => {
     const d = data.stops[s.uid] || {};
     const a = (d.arrivals || []).filter(x => x.t && new Date(x.t) > Date.now() - 60000);
@@ -554,49 +575,58 @@ function render() {
 
   $('#grid').innerHTML = infos.length ? infos.map((o, i) => {
     const { s, d, a } = o;
-    const isMulti = !!(s.allLines || !s.line);
+    const isHero = i === heroIdx;
     const first = a[0], t = first?.t;
-    const urgent = !!t && mins(t) <= 1;
-    const sensRaw = parenHint(s.name) || 'TOUTES LES LIGNES';
-    const sens = sensRaw.length > 30 ? sensRaw.slice(0, 29) + '…' : sensRaw;
-    const dest = d.dests?.length ? (isMulti ? d.dests.join(' · ') : '→ ' + d.dests.join(' · ')) : (s.town || s.name);
-    const big = t ? inTxt(t) : (d.error ? '—' : '…');
+    const urgent = isHero && !!t && mins(t) <= 1;
+    const base = baseStopName(s.name);
+    const n = sensNo[s.uid];
+    const dests = d.dests?.length ? d.dests : (first?.dest ? [first.dest] : []);
+    const destTxt = dests.length ? '→ ' + dests.join(' · ') : (s.town || base);
+    const short = shortDest(dests[0] || parenHint(s.name));
+    const line = lineOf(first, s);
+    const big = t ? (urgent ? 'À quai' : inTxt(t)) : (d.error ? '—' : '…');
     const em = t ? hm.format(new Date(t)) : '';
-    const cdSpan = t ? `<span data-t="${esc(t)}">${esc(big)}</span>` : esc(big);
+    const cdSpan = t && !urgent ? `<span data-t="${esc(t)}">${esc(inTxt(t))}</span>` : esc(big);
     const badges = a.slice(0, 5).map(x => passageBadge(x, s)).join('');
     const err = d.error ? `<div class="meta">${esc(d.error)}</div>` : '';
     const more = s.wide && a.length > 1
       ? `<div class="meta">${esc(a.slice(1, 3).map(x => hm.format(new Date(x.t)) + ' · ' + (x.dest || '')).join('   |   '))}</div>`
       : '';
 
-    if (i === heroIdx) return `<article class="fb hero ${urgent ? 'urgent' : ''} ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
-      <div class="top"><span class="stop">${esc(baseStopName(s.name))}</span><span class="sens">${esc(sens)}</span></div>
+    if (isHero) return `<article class="fb hero ${urgent ? 'urgent' : ''} ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+      <div class="top"><span class="stop">${esc(base)}</span><span class="sens">${urgent ? 'À QUAI · ' : ''}SENS ${n}${short ? ' · → ' + esc(short) : ''}</span></div>
       <div class="big">${cdSpan} <em>${esc(em)}</em></div>
-      <div class="dest">${esc(dest)}</div>
-      ${err || `<div class="meta"><span class="live"></span>Prochain passage · ${esc(first?.lineName || data.lines[first?.line]?.name || s.lineName || '?')}</div>`}
+      <div class="dest">${esc(destTxt)}</div>
+      ${err || `<div class="meta"><span class="live"></span>${urgent ? 'Partez maintenant' : 'Prochain passage'} · ${esc(line)}</div>`}
       ${more}<div class="badges">${badges}</div>
     </article>`;
 
     if (i === heroIdx + 1) return `<article class="fb ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
-      <div class="top"><span class="stop">${esc(baseStopName(s.name))}</span><span class="sens alt">${esc(sens)}</span></div>
+      <div class="top"><span class="stop">${esc(base)} · Sens ${n}</span><span class="sens alt">${short ? '→ ' + esc(short) : 'TOUTES LES LIGNES'}</span></div>
       <div class="big mid">${cdSpan} <em>${esc(em)}</em></div>
-      <div class="dest">${esc(dest)}</div>${err}${more}
+      <div class="dest">${esc(destTxt)}</div>${err}${more}
     </article>`;
 
     return `<article class="fb row ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
-      <div style="min-width:0"><div class="stop">${esc(baseStopName(s.name))}</div><div class="dest">${esc(dest)}</div>${more}</div>
-      <div style="display:flex;align-items:center;gap:8px;flex:none">${badges ? a.slice(0, 1).map(x => passageBadge(x, s)).join('') : ''}<b class="big">${cdSpan}</b></div>
+      <div style="min-width:0"><div class="stop">${esc(base)}</div><div class="dest">${esc(destTxt)}</div>${more}</div>
+      <div style="display:flex;align-items:center;gap:8px;flex:none">${a.length ? passageBadge(a[0], s) : ''}<b class="big">${cdSpan}</b></div>
     </article>`;
   }).join('') : '<p class="in">Aucun arrêt pour l’instant. Appuie sur « Ajouter ».</p>';
 
-  // Now Bar : prochain passage toutes cartes confondues
+  // Now Bar (spéc. B1/B2) : 🚌 ligne · destination · compte à rebours, ou « À quai ».
   const all = infos.flatMap(o => o.a.map(x => ({ x, s: o.s })))
     .sort((p, q) => new Date(p.x.t) - new Date(q.x.t));
   const nxt = all[0];
-  $('#nowBar').innerHTML = nxt ? `<div class="nowbar ${mins(nxt.x.t) <= 1 ? 'hot' : ''}" data-u="${esc(nxt.s.uid)}">
-    <span class="live"></span>${passageBadge(nxt.x, nxt.s)}
-    <span class="t">${esc(nxt.x.dest || nxt.s.name)} · <span data-t="${esc(nxt.x.t)}">${esc(inTxt(nxt.x.t))}</span></span>
-    <span class="hm">${esc(hm.format(new Date(nxt.x.t)))}</span></div>` : '';
+  if (!nxt) { $('#nowBar').innerHTML = ''; return; }
+  const hot = mins(nxt.x.t) <= 1;
+  const nbLine = lineOf(nxt.x, nxt.s);
+  const nbDest = nxt.x.dest || baseStopName(nxt.s.name);
+  const nbText = hot
+    ? `🚌 ${esc(nbLine)} · À quai · ${esc(nbDest)}`
+    : `🚌 ${esc(nbLine)} · ${esc(nbDest)} · <span data-t="${esc(nxt.x.t)}">${esc(inTxt(nxt.x.t))}</span>`;
+  $('#nowBar').innerHTML = `<div class="nowbar ${hot ? 'hot' : ''}" data-u="${esc(nxt.s.uid)}">
+    <span class="live"></span><span class="t">${nbText}</span>
+    <span class="hm">${esc(hm.format(new Date(nxt.x.t)))}</span></div>`;
 }
 
 async function refresh() {
@@ -620,23 +650,32 @@ function splitStops() {
 const persist = async () => { await J('/api/config', 'PUT', { stops: cfg.stops }); refresh(); };
 const addStop = o => { cfg.stops.push({ uid: Date.now().toString(36), ...o }); $('#dAdd').close(); persist(); };
 
-// Tap sur un focus block / Now Bar → feuille « détail du sens » (B3)
+// B3 — Feuille « détail du sens » : titre « Arrêt · Sens N », hint quai/lignes,
+// 3 passages, « Voir les 2 h ⌄ », action primaire « Épingler ce sens en widget ».
 function openDetail(uid) {
   const s = cfg.stops.find(x => x.uid === uid);
   if (!s) return;
   const d = data.stops[uid] || {};
-  const a = (d.arrivals || []).slice(0, 4);
+  const a = (d.arrivals || []).slice(0, 3);
+  const base = baseStopName(s.name);
+  const n = sensNumbers().out[uid] || 1;
+  const dests = d.dests?.length ? d.dests : [];
+  const lines = [...new Set((d.arrivals || []).map(x => x.lineName || x.line).filter(Boolean))];
+  const hint = [dests.length ? '→ ' + dests.join(' · ') : '',
+    'quai ' + quaiOf(s), lines.length + ' ligne' + (lines.length > 1 ? 's' : '')]
+    .filter(Boolean).join(' · ');
   const rows = d.error ? `<p class="in">${esc(d.error)}</p>`
-    : a.length ? a.map(x => `<div class="passage"><span class="cd">${esc(inTxt(x.t))}</span>${passageBadge(x, s)}
+    : a.length ? a.map((x, i) => `<div class="passage"><span class="cd">${i === 0 ? esc(inTxt(x.t)) : esc(Math.max(0, mins(x.t)))}</span>${passageBadge(x, s)}
         <span class="txt"><b>→ ${esc(x.dest || '')}</b><small>${esc(x.lineName || s.lineName || '')}</small></span>
         <span class="hm">${esc(hm.format(new Date(x.t)))}</span></div>`).join('')
       : `<p class="in">${data.stops[uid] ? 'Aucun passage prévu' : 'Chargement…'}</p>`;
-  $('#detailBody').innerHTML = `<h2>${esc(s.name)}</h2>
-    <p class="hint">${esc(d.dests?.join(' · ') || s.town || '')}</p>${rows}
-    <p class="sheet-note">Le widget de l'écran externe affiche les passages des 2 prochaines heures (liste scrollable).</p>
+  $('#detailBody').innerHTML = `<h2>${esc(base)} · Sens ${n}</h2>
+    <p class="hint">${esc(hint)}</p>${rows}
+    <button class="sheet-btn ghost" data-a="twohours">Voir les 2 prochaines heures ⌄</button>
+    <div id="twoHoursNote"></div>
     <button class="sheet-btn primary" data-a="pin">📌 Épingler ce sens en widget</button>
-    <button class="sheet-btn ghost" data-a="pin-all">🚏 Widget toutes les lignes de l'arrêt</button>
     <div class="row-actions">
+      <button class="sheet-btn ghost" data-a="pin-all">🚏 Toutes les lignes</button>
       <button class="sheet-btn ghost" data-a="wide">⇔ Agrandir</button>
       <button class="sheet-btn ghost" data-a="del">✕ Supprimer</button>
     </div>
@@ -658,6 +697,15 @@ $('#dDetail').onclick = e => {
   if (!s) return;
   const a = b.dataset.a;
   if (a === 'close') { $('#dDetail').close(); return; }
+  if (a === 'twohours') {
+    const el = $('#twoHoursNote');
+    if (el) {
+      el.innerHTML = el.innerHTML ? '' : `<p class="sheet-note">${esc(
+        (data.stops[uid]?.arrivals || []).map(x => hm.format(new Date(x.t)) + ' · ' + (x.lineName || '') + ' → ' + (x.dest || '')).join(' · ')
+      )} — et jusqu'à 2 h sur le widget de l'écran externe.</p>`;
+    }
+    return;
+  }
   if (a === 'pin' || a === 'pin-all') {
     const allLines = a === 'pin-all' || !!(s.allLines || !s.line);
     if (window.AndroidBridge && window.AndroidBridge.pinWidget) window.AndroidBridge.pinWidget(uid, allLines);

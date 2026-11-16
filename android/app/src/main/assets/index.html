@@ -15,23 +15,57 @@
     --accent:#00d4b4;--soon:#ff6b4a;--soon-bg:rgba(255,107,74,.16)
   }
 }
+:root{--r-xl:26px;--tap:48px;--gap:8px;--safe:24px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:16px;background:var(--bg);color:var(--ink)}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
-h1{flex:1;min-width:120px;margin:0;font:700 28px 'Barlow Condensed',sans-serif}
-#clock{font:600 20px 'Barlow Condensed',sans-serif;color:var(--mute);margin-right:4px}
-button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+body{margin:0;padding:16px 16px 92px;background:var(--bg);color:var(--ink)}
+/* One UI : zone de lecture en haut (titre seul), zone d'interaction en bas */
+header{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0 0 14px;padding:6px 4px 0}
+h1{margin:0;font:700 30px 'Barlow Condensed',sans-serif;letter-spacing:.3px}
+#clock{font:600 13px Barlow,sans-serif;color:var(--mute)}
+button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:var(--tap)}
 button:active{opacity:.75;transform:scale(.96)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));grid-auto-flow:dense;gap:14px}
-.card{display:flex;flex-direction:column;gap:10px;min-height:196px;padding:16px;background:var(--card);border-radius:22px;border-top:6px solid var(--c)}
-.card.wide{grid-column:span 2}
-@media(max-width:600px){.card.wide{grid-column:auto}}
+#grid{display:flex;flex-direction:column;gap:10px}
+/* Focus blocks One UI : 26 dp, héros + secondaires, dégradé « sentimental » */
+.fb{position:relative;display:flex;flex-direction:column;gap:7px;padding:16px;border-radius:var(--r-xl);background:var(--card);border:1px solid var(--line);overflow:hidden;cursor:pointer;min-height:var(--tap)}
+.fb.hero{padding:18px 16px 16px;gap:9px;background:linear-gradient(135deg,rgba(0,168,143,.20),var(--card) 58%,rgba(0,168,143,.05));border-color:rgba(0,168,143,.45);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.fb.hero::after{content:"";position:absolute;top:-40px;right:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(0,168,143,.16),transparent 70%);pointer-events:none}
+.fb.urgent{background:linear-gradient(135deg,rgba(217,56,30,.24),var(--card) 62%);border-color:rgba(217,56,30,.5)}
+.fb.wide{border-color:var(--accent)}
+.fb.urgent::after{background:radial-gradient(circle,rgba(217,56,30,.18),transparent 70%)}
+.fb.urgent .big{color:var(--soon)}
+.fb.urgent .sens{color:var(--soon);background:var(--soon-bg)}
+.fb .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fb .stop{flex:1;min-width:0;font:700 16px 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb .sens{max-width:54%;overflow:hidden;text-overflow:ellipsis;font:700 10.5px Barlow,sans-serif;letter-spacing:.4px;color:var(--accent);background:rgba(0,168,143,.13);border-radius:999px;padding:5px 10px;white-space:nowrap;flex:none}
+.fb .sens.alt{color:var(--soon);background:var(--soon-bg)}
+.fb .big{font:700 62px/1 'Barlow Condensed',sans-serif;letter-spacing:-1.5px}
+.fb .big.mid{font-size:40px}
+.fb .big em{font-style:normal;font-size:19px;color:var(--mute);margin-left:7px;letter-spacing:0}
+.fb .dest{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb .meta{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--mute)}
+.fb .badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+.fb .badge,.fb .logo{height:23px;width:auto;min-width:30px;font-size:12px;border-radius:7px;padding:0 6px}
+.fb.row{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px}
+.fb.row .big{font-size:24px}
+.fb.row .badge{height:22px}
+.live{width:9px;height:9px;border-radius:50%;background:var(--soon);box-shadow:0 0 0 4px var(--soon-bg);flex:none}
+.nowbar{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 15px;margin-top:12px;background:linear-gradient(100deg,rgba(0,168,143,.22),var(--card) 78%);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.2);cursor:pointer}
+.nowbar.hot{background:linear-gradient(100deg,rgba(217,56,30,.26),var(--card) 78%);border-color:rgba(217,56,30,.45)}
+.nowbar .t{font:700 17px 'Barlow Condensed',sans-serif;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nowbar .hm{font:600 12px Barlow,sans-serif;color:var(--mute);flex:none}
+.nowbar .badge,.nowbar .logo{height:24px;min-width:28px;font-size:12px;border-radius:7px;padding:0 5px}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;align-items:center;min-height:68px;background:var(--card);border-top:1px solid var(--line);padding:0 6px env(safe-area-inset-bottom)}
+.nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:var(--tap);border:0;background:none;color:var(--mute);font:600 10px Barlow,sans-serif;cursor:pointer;padding:4px 6px;border-radius:12px}
+.nav-item .ic{font-size:19px;line-height:1}
+.nav-item.on{color:var(--accent)}
+.nav-item:active{transform:scale(.96)}
 
-/* Mode Flex Galaxy Z Flip 7 (plié à 90° posé sur table) : sépare l'écran au niveau de la charnière */
-body.flex-mode{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding:12px}
+/* Mode Flex Galaxy Z Flip 7 (plié à 90° posé sur table) */
+body.flex-mode{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding:12px 12px 80px}
 body.flex-mode header{order:2;margin:8px 0;padding-top:8px;border-top:1px dashed var(--line)}
 body.flex-mode #grid{order:1;flex:1;overflow-y:auto;align-content:start}
+body.flex-mode #nowBar{order:3;flex:none}
 
 /* ==========================================================================
    OPTION A — EN-TÊTE ONGLETS FUSIONNÉS + MICRO-TIMELINE (Écran externe Z Flip 7)
@@ -40,7 +74,7 @@ body.flex-mode #grid{order:1;flex:1;overflow-y:auto;align-content:start}
 body.timeline-mode{
   display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:6px 8px;margin:0;user-select:none
 }
-body.timeline-mode header,body.timeline-mode #grid{display:none}
+body.timeline-mode header,body.timeline-mode #grid,body.timeline-mode #nowBar,body.timeline-mode .bottom-nav{display:none}
 body.timeline-mode #timelineView{
   display:flex;flex-direction:column;flex:1;max-height:205px;min-height:0;
   background:var(--bg);border:1px solid var(--line);border-radius:18px;
@@ -158,31 +192,55 @@ body.timeline-mode #timelineView{
 @keyframes drive{from{left:-12%}to{left:100%}}
 @media(prefers-reduced-motion:reduce){.road::after,.veh{animation:none}.veh{left:12px}}
 .in{color:var(--mute)}
-dialog{width:min(480px,94vw);max-height:88vh;overflow-y:auto;padding:20px;border:0;border-radius:20px;background:var(--card);color:var(--ink)}
+/* Bottom sheets One UI / Material 3 (28 dp) au lieu de modales centrées « PC » */
+dialog{width:min(480px,94vw);max-height:86vh;max-height:86dvh;overflow-y:auto;padding:20px;border:0;border-radius:20px;background:var(--card);color:var(--ink)}
+dialog.sheet-dlg{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;margin:0;padding:8px 20px 24px;border-radius:28px 28px 0 0;max-height:88vh;max-height:88dvh}
 dialog::backdrop{background:#0008}
-dialog h2{margin:0 0 10px;font:700 24px 'Barlow Condensed',sans-serif}
-input{width:100%;margin:4px 0;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px}
-.res button{display:flex;width:100%;gap:8px;margin-top:6px;text-align:left;align-items:center}
+.handle{width:34px;height:4px;border-radius:4px;background:var(--line);margin:4px auto 12px}
+dialog h2{margin:0 0 6px;font:700 22px 'Barlow Condensed',sans-serif}
+dialog .hint{font-size:12.5px;color:var(--mute);margin:0 0 12px}
+input{width:100%;margin:4px 0;padding:12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:var(--tap)}
+.res button{display:flex;width:100%;gap:10px;margin-top:8px;text-align:left;align-items:center;min-height:64px;padding:10px 12px;border-radius:16px}
 .res button.all-lines-btn{border-color:#00a88f;background:rgba(0,168,143,.1)}
-.res .ghead{display:flex;gap:8px;align-items:center;margin:12px 0 2px;font:700 15px 'Barlow Condensed',sans-serif}
+.res .ghead{display:flex;gap:8px;align-items:center;margin:14px 0 2px;font:700 15px 'Barlow Condensed',sans-serif}
 .res .ghead small{font-family:Barlow,sans-serif;font-weight:400}
 .res .ghead .logo,.res .ghead .badge{height:28px;min-width:28px;font-size:15px;border-radius:6px}
 .res .ghead .m-metro{border-radius:50%}
 .res small,dialog p,dialog summary{color:var(--mute)}
 a{color:inherit}
+/* Feuille « détail du sens » */
+.passage{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:8px 10px;border-radius:14px;background:var(--card-alt);border:1px solid var(--line);margin-bottom:8px}
+.passage .cd{font:700 22px 'Barlow Condensed',sans-serif;color:var(--accent);width:56px;flex:none}
+.passage .txt{flex:1;min-width:0}
+.passage .txt b{display:block;font:600 13px Barlow,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.passage .txt small{font-size:11px;color:var(--mute)}
+.passage .hm{font:600 13px 'Barlow Condensed',sans-serif;color:var(--mute);flex:none}
+.passage .badge,.passage .logo{height:24px;min-width:28px;font-size:12px;border-radius:7px;padding:0 5px}
+.sheet-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--tap);margin-top:8px;padding:10px 14px;border-radius:14px;text-align:left;font:600 14px Barlow,sans-serif}
+.sheet-btn.primary{background:var(--accent);color:#04110e;border-color:var(--accent);font-weight:700;justify-content:center}
+.sheet-btn.ghost{background:var(--card-alt);color:var(--ink)}
+.sheet-note{font-size:11.5px;color:var(--mute);margin:10px 0 0;line-height:1.45}
+.row-actions{display:flex;gap:8px;margin-top:8px}
+.row-actions .sheet-btn{flex:1;justify-content:center}
 </style></head>
 <body>
+<!-- Viewing area One UI : titre + date, zéro bouton en haut -->
 <header>
-  <h1>Mes arrêts</h1><span id="clock"></span>
-  <button id="bRefresh" title="Rafraîchir">↻</button>
-  <button id="bTimeline" title="Basculer en mode Compact Écran Externe (Option A)">Compact</button>
-  <button id="bFlex" title="Mode Flex (Galaxy Z Flip 7 plié à 90°)">Fold</button>
-  <button id="bAdd">+ Arrêt</button>
-  <button id="bKey" title="Clé API">Clé API</button>
+  <h1>Mes arrêts</h1>
+  <div id="clock"></div>
 </header>
 <main id="grid"></main>
+<div id="nowBar"></div>
 
-<!-- Option A — En-tête Onglets Fusionnés + Micro-Timeline (calibrée au-dessus des caméras du Z Flip 7) -->
+<!-- Zone d'interaction One UI : 4 entrées, cibles 48 dp, toujours sous le pouce -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="nav-item on" data-a="home"><span class="ic">⌂</span>Accueil</button>
+  <button class="nav-item" data-a="add"><span class="ic">＋</span>Ajouter</button>
+  <button class="nav-item" data-a="widgets"><span class="ic">▤</span>Widgets</button>
+  <button class="nav-item" data-a="settings"><span class="ic">⚙</span>Réglages</button>
+</nav>
+
+<!-- Option A — En-tête Onglets Fusionnés + Micro-Timeline (mode Compact) -->
 <section id="timelineView">
   <div class="pa-top">
     <div class="pa-tabs" id="tlTabs"></div>
@@ -197,14 +255,16 @@ a{color:inherit}
   </div>
 </section>
 
-<dialog id="dKey">
+<dialog id="dKey" class="sheet-dlg">
+  <div class="handle"></div>
   <h2>Clé API PRIM</h2>
   <p>Crée un compte gratuit sur <a href="https://prim.iledefrance-mobilites.fr/" target="_blank" rel="noopener">prim.iledefrance-mobilites.fr</a>, souscris à « Prochains passages » (requête unitaire), génère ton jeton et colle-le ici. Il reste stocké uniquement sur ton téléphone.</p>
   <input id="key" type="password" placeholder="Colle ta clé API" autocomplete="off">
   <p><button id="saveKey">Enregistrer</button> <button onclick="this.closest('dialog').close()">Fermer</button></p>
 </dialog>
 
-<dialog id="dAdd">
+<dialog id="dAdd" class="sheet-dlg">
+  <div class="handle"></div>
   <h2>Ajouter un arrêt</h2>
   <input id="q" placeholder="Nom de l'arrêt (ex. Châtelet, Villepinte…)" autocomplete="off">
   <div class="res" id="res"></div>
@@ -214,6 +274,33 @@ a{color:inherit}
     <input id="mName" placeholder="Nom affiché">
     <p><button id="mAdd">Ajouter</button></p>
   </details>
+  <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
+</dialog>
+
+<!-- B3 : détail du sens au tap sur un focus block -->
+<dialog id="dDetail" class="sheet-dlg">
+  <div class="handle"></div>
+  <div id="detailBody"></div>
+</dialog>
+
+<!-- Épinglage rapide des cartes en widget -->
+<dialog id="dWidgets" class="sheet-dlg">
+  <div class="handle"></div>
+  <h2>Widgets</h2>
+  <p class="hint">Épingle une carte sur l'écran d'accueil ou l'écran externe.</p>
+  <div id="widgetsList"></div>
+  <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
+</dialog>
+
+<!-- Actions secondaires déplacées hors de la zone de lecture -->
+<dialog id="dSettings" class="sheet-dlg">
+  <div class="handle"></div>
+  <h2>Réglages</h2>
+  <button class="sheet-btn ghost" id="bRefresh">↻ Rafraîchir les horaires</button>
+  <button class="sheet-btn ghost" id="bTimeline">▤ Mode Compact (écran externe)</button>
+  <button class="sheet-btn ghost" id="bFlex">◧ Mode Flex (Z Flip plié à 90°)</button>
+  <button class="sheet-btn ghost" id="bKey">🔑 Clé API PRIM</button>
+  <p class="sheet-note">Le widget de l'écran externe affiche les passages des 2 prochaines heures : glisse verticalement dans sa liste, ou utilise les boutons ⌄ / ↑.</p>
   <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
 </dialog>
 
@@ -440,38 +527,76 @@ function renderTimeline() {
   }).join('');
 }
 
+// Badge d'une ligne pour un passage (données temps réel enrichies > référentiel > repli)
+const passageBadge = (x, s) => logo({
+  name: x.lineName || data.lines[x.line]?.name || s.lineName || '?',
+  color: x.lineColor || data.lines[x.line]?.color || '#667785',
+  text: x.lineText || data.lines[x.line]?.text || '#fff',
+  mode: x.lineMode || data.lines[x.line]?.mode || s.mode,
+  picto: x.linePicto || data.lines[x.line]?.picto || ''
+});
+const dateFmt = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function updateClocks() {
+  $('#clock').textContent = dateFmt.format(new Date()) + ' · ' + cfg.stops.length + ' arrêt' + (cfg.stops.length > 1 ? 's' : '');
+}
+
+// B — Focus blocks + Now Bar : 1 bloc « héros » (prochain passage), blocs
+// secondaires compacts, pilule Now Bar, et toutes les actions en bas d'écran.
 function render() {
   renderTimeline();
-  $('#grid').innerHTML = cfg.stops.map(s => {
+  updateClocks();
+  const infos = cfg.stops.map(s => {
+    const d = data.stops[s.uid] || {};
+    const a = (d.arrivals || []).filter(x => x.t && new Date(x.t) > Date.now() - 60000);
+    return { s, d, a };
+  });
+  const heroIdx = Math.max(0, infos.findIndex(o => o.a.length));
+
+  $('#grid').innerHTML = infos.length ? infos.map((o, i) => {
+    const { s, d, a } = o;
     const isMulti = !!(s.allLines || !s.line);
-    const l = isMulti
-      ? { name: '🚏', color: '#00a88f', text: '#fff', mode: s.mode || 'Bus' }
-      : (data.lines[s.line] || { name: s.lineName || '?', color: '#667785', text: '#fff', mode: s.mode });
-    const d = data.stops[s.uid] || {}, a = (d.arrivals || []).slice(0, isMulti ? 4 : 2);
-    const sp = !a.length ? '3s' : mins(a[0].t) <= 1 ? '.5s' : mins(a[0].t) <= 5 ? '1s' : '2s';
-    const body = d.error ? `<p class="in">${esc(d.error)}</p>`
-      : a.length ? a.map((x, i) => {
-          const rowBadge = isMulti ? logo({
-            name: x.lineName || data.lines[x.line]?.name || '?',
-            color: x.lineColor || data.lines[x.line]?.color || '#667785',
-            text: x.lineText || data.lines[x.line]?.text || '#fff',
-            mode: x.lineMode || data.lines[x.line]?.mode || s.mode,
-            picto: x.linePicto || data.lines[x.line]?.picto || ''
-          }) : '';
-          const rowDest = isMulti && x.dest ? `<span class="rdest">→ ${esc(x.dest)}</span>` : '';
-          return `<div class="r r${i + 1}">${rowBadge}<span class="cd" data-t="${esc(x.t)}">${inTxt(x.t)}</span><span class="hm">${hm.format(new Date(x.t))}</span>${rowDest}</div>`;
-        }).join('')
-      : `<p class="in">${data.stops[s.uid] ? 'Aucun passage prévu' : 'Chargement…'}</p>`;
-    const subtitle = d.dests?.length ? (isMulti ? d.dests.join(' · ') : '→ ' + d.dests.join(' · ')) : '';
-    return `<article class="card ${s.wide ? 'wide' : ''}" style="--c:${esc(l.color)};--d:${sp}">
-      <div class="chead">
-        <div class="name"><b>${esc(s.name)}</b><small>${esc(subtitle)}</small></div>
-        <div class="tools"><button data-a="pin-all" data-u="${s.uid}" title="Widget avec toutes les lignes de cet arrêt">🚏</button><button data-a="pin" data-u="${s.uid}" title="Épingler cette carte en widget">📌</button><button data-a="wide" data-u="${s.uid}" title="Agrandir / réduire">⇔</button><button data-a="del" data-u="${s.uid}" title="Supprimer">✕</button></div></div>
-      <div class="cbody">
-        <div class="arr">${body}</div>
-        <div class="side">${logo(l)}<div class="road"><span class="veh">${icon(l.mode)}</span></div></div>
-      </div></article>`;
-  }).join('') || '<p>Aucun arrêt pour l’instant. Appuie sur « + Arrêt ».</p>';
+    const first = a[0], t = first?.t;
+    const urgent = !!t && mins(t) <= 1;
+    const sensRaw = parenHint(s.name) || 'TOUTES LES LIGNES';
+    const sens = sensRaw.length > 30 ? sensRaw.slice(0, 29) + '…' : sensRaw;
+    const dest = d.dests?.length ? (isMulti ? d.dests.join(' · ') : '→ ' + d.dests.join(' · ')) : (s.town || s.name);
+    const big = t ? inTxt(t) : (d.error ? '—' : '…');
+    const em = t ? hm.format(new Date(t)) : '';
+    const cdSpan = t ? `<span data-t="${esc(t)}">${esc(big)}</span>` : esc(big);
+    const badges = a.slice(0, 5).map(x => passageBadge(x, s)).join('');
+    const err = d.error ? `<div class="meta">${esc(d.error)}</div>` : '';
+    const more = s.wide && a.length > 1
+      ? `<div class="meta">${esc(a.slice(1, 3).map(x => hm.format(new Date(x.t)) + ' · ' + (x.dest || '')).join('   |   '))}</div>`
+      : '';
+
+    if (i === heroIdx) return `<article class="fb hero ${urgent ? 'urgent' : ''} ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+      <div class="top"><span class="stop">${esc(baseStopName(s.name))}</span><span class="sens">${esc(sens)}</span></div>
+      <div class="big">${cdSpan} <em>${esc(em)}</em></div>
+      <div class="dest">${esc(dest)}</div>
+      ${err || `<div class="meta"><span class="live"></span>Prochain passage · ${esc(first?.lineName || data.lines[first?.line]?.name || s.lineName || '?')}</div>`}
+      ${more}<div class="badges">${badges}</div>
+    </article>`;
+
+    if (i === heroIdx + 1) return `<article class="fb ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+      <div class="top"><span class="stop">${esc(baseStopName(s.name))}</span><span class="sens alt">${esc(sens)}</span></div>
+      <div class="big mid">${cdSpan} <em>${esc(em)}</em></div>
+      <div class="dest">${esc(dest)}</div>${err}${more}
+    </article>`;
+
+    return `<article class="fb row ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+      <div style="min-width:0"><div class="stop">${esc(baseStopName(s.name))}</div><div class="dest">${esc(dest)}</div>${more}</div>
+      <div style="display:flex;align-items:center;gap:8px;flex:none">${badges ? a.slice(0, 1).map(x => passageBadge(x, s)).join('') : ''}<b class="big">${cdSpan}</b></div>
+    </article>`;
+  }).join('') : '<p class="in">Aucun arrêt pour l’instant. Appuie sur « Ajouter ».</p>';
+
+  // Now Bar : prochain passage toutes cartes confondues
+  const all = infos.flatMap(o => o.a.map(x => ({ x, s: o.s })))
+    .sort((p, q) => new Date(p.x.t) - new Date(q.x.t));
+  const nxt = all[0];
+  $('#nowBar').innerHTML = nxt ? `<div class="nowbar ${mins(nxt.x.t) <= 1 ? 'hot' : ''}" data-u="${esc(nxt.s.uid)}">
+    <span class="live"></span>${passageBadge(nxt.x, nxt.s)}
+    <span class="t">${esc(nxt.x.dest || nxt.s.name)} · <span data-t="${esc(nxt.x.t)}">${esc(inTxt(nxt.x.t))}</span></span>
+    <span class="hm">${esc(hm.format(new Date(nxt.x.t)))}</span></div>` : '';
 }
 
 async function refresh() {
@@ -495,18 +620,82 @@ function splitStops() {
 const persist = async () => { await J('/api/config', 'PUT', { stops: cfg.stops }); refresh(); };
 const addStop = o => { cfg.stops.push({ uid: Date.now().toString(36), ...o }); $('#dAdd').close(); persist(); };
 
-$('#grid').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const s = cfg.stops.find(x => x.uid === b.dataset.u);
+// Tap sur un focus block / Now Bar → feuille « détail du sens » (B3)
+function openDetail(uid) {
+  const s = cfg.stops.find(x => x.uid === uid);
   if (!s) return;
-  if (b.dataset.a === 'pin' || b.dataset.a === 'pin-all') {
-    const allLines = b.dataset.a === 'pin-all' || !!(s.allLines || !s.line);
-    if (window.AndroidBridge && window.AndroidBridge.pinWidget) window.AndroidBridge.pinWidget(s.uid, allLines);
+  const d = data.stops[uid] || {};
+  const a = (d.arrivals || []).slice(0, 4);
+  const rows = d.error ? `<p class="in">${esc(d.error)}</p>`
+    : a.length ? a.map(x => `<div class="passage"><span class="cd">${esc(inTxt(x.t))}</span>${passageBadge(x, s)}
+        <span class="txt"><b>→ ${esc(x.dest || '')}</b><small>${esc(x.lineName || s.lineName || '')}</small></span>
+        <span class="hm">${esc(hm.format(new Date(x.t)))}</span></div>`).join('')
+      : `<p class="in">${data.stops[uid] ? 'Aucun passage prévu' : 'Chargement…'}</p>`;
+  $('#detailBody').innerHTML = `<h2>${esc(s.name)}</h2>
+    <p class="hint">${esc(d.dests?.join(' · ') || s.town || '')}</p>${rows}
+    <p class="sheet-note">Le widget de l'écran externe affiche les passages des 2 prochaines heures (liste scrollable).</p>
+    <button class="sheet-btn primary" data-a="pin">📌 Épingler ce sens en widget</button>
+    <button class="sheet-btn ghost" data-a="pin-all">🚏 Widget toutes les lignes de l'arrêt</button>
+    <div class="row-actions">
+      <button class="sheet-btn ghost" data-a="wide">⇔ Agrandir</button>
+      <button class="sheet-btn ghost" data-a="del">✕ Supprimer</button>
+    </div>
+    <button class="sheet-btn ghost" data-a="close">Fermer</button>`;
+  $('#dDetail').dataset.u = uid;
+  $('#dDetail').showModal();
+}
+const openDetailClick = c => { if (c) openDetail(c.dataset.u); };
+$('#grid').onclick = e => openDetailClick(e.target.closest('.fb[data-u]'));
+$('#nowBar').onclick = e => {
+  const c = e.target.closest('.nowbar[data-u]');
+  if (c) openDetail(c.dataset.u);
+};
+$('#dDetail').onclick = e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const uid = $('#dDetail').dataset.u;
+  const s = cfg.stops.find(x => x.uid === uid);
+  if (!s) return;
+  const a = b.dataset.a;
+  if (a === 'close') { $('#dDetail').close(); return; }
+  if (a === 'pin' || a === 'pin-all') {
+    const allLines = a === 'pin-all' || !!(s.allLines || !s.line);
+    if (window.AndroidBridge && window.AndroidBridge.pinWidget) window.AndroidBridge.pinWidget(uid, allLines);
+    $('#dDetail').close();
     return;
   }
-  if (b.dataset.a === 'del') cfg.stops = cfg.stops.filter(x => x !== s);
-  if (b.dataset.a === 'wide') s.wide = !s.wide;
+  if (a === 'del') cfg.stops = cfg.stops.filter(x => x !== s);
+  if (a === 'wide') s.wide = !s.wide;
+  $('#dDetail').close();
   persist();
+};
+function openWidgets() {
+  $('#widgetsList').innerHTML = cfg.stops.length ? cfg.stops.map(s =>
+    `<button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin">📌 ${esc(s.name)}</button>
+     <button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin-all">🚏 Toutes les lignes · ${esc(baseStopName(s.name))}</button>`
+  ).join('') : '<p class="in">Ajoute d’abord un arrêt.</p>';
+  $('#dWidgets').showModal();
+}
+$('#dWidgets').onclick = e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const s = cfg.stops.find(x => x.uid === b.dataset.u);
+  if (!s) return;
+  const allLines = b.dataset.a === 'pin-all' || !!(s.allLines || !s.line);
+  if (window.AndroidBridge && window.AndroidBridge.pinWidget) window.AndroidBridge.pinWidget(s.uid, allLines);
+  $('#dWidgets').close();
+};
+$('#bottomNav').onclick = e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'home') {
+    document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('on', x === b));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  if (a === 'add') $('#dAdd').showModal();
+  if (a === 'widgets') openWidgets();
+  if (a === 'settings') $('#dSettings').showModal();
 };
 
 $('#tlTabs').onclick = e => {
@@ -547,15 +736,15 @@ $('#tlCards').onclick = () => {
   document.body.classList.remove('timeline-mode');
 };
 
-$('#bRefresh').onclick = () => refresh();
+$('#bRefresh').onclick = () => { $('#dSettings').close(); refresh(); };
 $('#bTimeline').onclick = () => {
+  $('#dSettings').close();
   userToggledMode = true;
   document.body.classList.toggle('timeline-mode');
   renderTimeline();
 };
-$('#bFlex').onclick = () => document.body.classList.toggle('flex-mode');
-$('#bKey').onclick = () => $('#dKey').showModal();
-$('#bAdd').onclick = () => $('#dAdd').showModal();
+$('#bFlex').onclick = () => { $('#dSettings').close(); document.body.classList.toggle('flex-mode'); };
+$('#bKey').onclick = () => { $('#dSettings').close(); $('#dKey').showModal(); };
 $('#saveKey').onclick = async () => {
   const k = $('#key').value.trim(); if (!k) return;
   await J('/api/config', 'PUT', { apiKey: k }); cfg.hasKey = true; $('#key').value = ''; $('#dKey').close(); refresh();
@@ -687,17 +876,19 @@ $('#mAdd').onclick = () => {
   addStop({ ref, line, allLines: !line, name: $('#mName').value.trim() || ref });
 };
 
-function updateClocks() {
-  $('#clock').textContent = hm.format(new Date());
-}
 setInterval(() => {
+  // Compte à rebours temps réel (cartes + mode Compact) sans attendre le refresh 60 s.
   document.querySelectorAll('[data-t]').forEach(e => {
     e.textContent = inTxt(e.dataset.t);
     e.classList.toggle('soon', mins(e.dataset.t) <= 2);
   });
   updateClocks();
 }, 15000);
-updateClocks();
+
+// Un tap sur le fond d'une bottom sheet la ferme (le ::backdrop ne suffit pas seul).
+document.querySelectorAll('dialog.sheet-dlg').forEach(d => {
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+});
 
 (async () => {
   cfg = await J('/api/config');

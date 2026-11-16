@@ -7,12 +7,6 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.RectF
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,12 +17,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.roundToLong
 
 /**
- * Widget Android « Mes arrêts — Option A (En-tête Onglets Fusionnés + Micro-Timeline) »
- * conçu pour tenir parfaitement au-dessus des 2 caméras de l'écran externe du Galaxy Z Flip 7
- * ainsi que dans les emplacements compacts 4x2 de One UI 8.
+ * Widget Android « Mes arrêts — Glance timeline » : liste scrollable sur les 2
+ * prochaines heures (collection widget ListView), compatible avec l'écran externe
+ * FlexWindow du Galaxy Z Flip 7 (zone des caméras préservée, gestures One UI).
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -38,7 +31,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray
     ) {
         for (id in appWidgetIds) {
-            renderWidgetImmediate(context, appWidgetManager, id, isRefreshing = true)
+            renderWidgetImmediate(context, appWidgetManager, id)
         }
 
         val pendingResult = goAsync()
@@ -57,16 +50,31 @@ open class BusWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
+        val mgr = AppWidgetManager.getInstance(context)
+        val targetId = intent.getIntExtra(
+            AppWidgetManager.EXTRA_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
+        )
+
+        // Repli sans geste : boutons ↑ / ⌄ de la timeline 2 h (pas de re-fetch réseau).
+        if (action == Constants.ACTION_SCROLL_TOP || action == Constants.ACTION_SCROLL_NEXT) {
+            if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                val rv = RemoteViews(context.packageName, R.layout.widget_bus)
+                if (action == Constants.ACTION_SCROLL_TOP) {
+                    rv.setScrollPosition(R.id.widget_passages_list, 0)
+                } else {
+                    rv.setRelativeScrollPosition(R.id.widget_passages_list, 3)
+                }
+                mgr.partiallyUpdateAppWidget(targetId, rv)
+            }
+            return
+        }
+
         if (
             action == Constants.ACTION_REFRESH_WIDGET ||
             action == Constants.ACTION_NEXT_STOP ||
             action == Constants.ACTION_SELECT_TAB
         ) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val targetId = intent.getIntExtra(
-                AppWidgetManager.EXTRA_APPWIDGET_ID,
-                AppWidgetManager.INVALID_APPWIDGET_ID
-            )
             val allIds = getAllWidgetIds(context, mgr)
             val ids = if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                 intArrayOf(targetId)
@@ -94,7 +102,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             }
 
             for (id in ids) {
-                renderWidgetImmediate(context, mgr, id, isRefreshing = true)
+                renderWidgetImmediate(context, mgr, id)
             }
 
             val pendingResult = goAsync()
@@ -117,7 +125,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle
     ) {
-        renderWidgetImmediate(context, appWidgetManager, appWidgetId, isRefreshing = false)
+        renderWidgetImmediate(context, appWidgetManager, appWidgetId)
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         executor.execute {
@@ -132,6 +140,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
         for (id in appWidgetIds) {
             ConfigStore.removeWidgetStopUid(context, id)
+            WidgetPassagesStore.remove(context, id)
         }
     }
 
@@ -140,10 +149,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val PARIS_ZONE = ZoneId.of("Europe/Paris")
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
 
-        private val COLOR_BG_DARK = Color.parseColor("#0C1216")
-        private val COLOR_SOON = Color.parseColor("#FF6B4A")
-        private val COLOR_INK = Color.parseColor("#EEF4F7")
-        private val COLOR_MUTE = Color.parseColor("#7E93A1")
+        private val COLOR_BG_DARK = android.graphics.Color.parseColor("#0C1216")
+        private val COLOR_MUTE = WidgetFormat.MUTE
 
         fun getAllWidgetIds(context: Context, mgr: AppWidgetManager): IntArray {
             val innerIds = mgr.getAppWidgetIds(ComponentName(context, BusWidgetProvider::class.java))
@@ -161,7 +168,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val ids = getAllWidgetIds(appContext, mgr)
             if (forceRefresh) Cache.clearPrim()
             for (id in ids) {
-                renderWidgetImmediate(appContext, mgr, id, isRefreshing = forceRefresh)
+                renderWidgetImmediate(appContext, mgr, id)
             }
             executor.execute {
                 for (id in ids) {
@@ -174,47 +181,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val appContext = context.applicationContext
             val mgr = AppWidgetManager.getInstance(appContext)
             if (forceRefresh) Cache.clearPrim()
-            renderWidgetImmediate(appContext, mgr, appWidgetId, isRefreshing = forceRefresh)
+            renderWidgetImmediate(appContext, mgr, appWidgetId)
             executor.execute {
                 updateWidgetInternal(appContext, mgr, appWidgetId)
-            }
-        }
-
-        private fun parseColorSafe(hex: String?, fallback: String = "#00A88F"): Int {
-            return try {
-                if (!hex.isNullOrEmpty() && hex.startsWith("#")) Color.parseColor(hex)
-                else Color.parseColor(fallback)
-            } catch (_: Exception) {
-                Color.parseColor(fallback)
-            }
-        }
-
-        private fun formatCountdown(isoTime: String): Pair<String, Boolean> {
-            return try {
-                val targetMs = Instant.parse(isoTime).toEpochMilli()
-                val diffMin = ((targetMs - System.currentTimeMillis()) / 60_000.0).roundToLong()
-                if (diffMin <= 0) "À quai" to true
-                else if (diffMin >= 60) "${diffMin / 60}h${(diffMin % 60).toString().padStart(2, '0')}" to false
-                else "$diffMin min" to (diffMin <= 3)
-            } catch (_: Exception) {
-                "?" to false
-            }
-        }
-
-        private fun countdownMinutes(isoTime: String): Long {
-            return try {
-                val targetMs = Instant.parse(isoTime).toEpochMilli()
-                ((targetMs - System.currentTimeMillis()) / 60_000.0).roundToLong()
-            } catch (_: Exception) {
-                -1L
-            }
-        }
-
-        private fun formatParisHm(isoTime: String): String {
-            return try {
-                TIME_FMT.format(Instant.parse(isoTime))
-            } catch (_: Exception) {
-                ""
             }
         }
 
@@ -269,142 +238,14 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        /**
-         * Dessine le point du rail avec découpe sombre (#0C1216) et halo lumineux sur le 1er départ.
-         */
-        private fun createTimelineDotBitmap(colorHex: String?, isFirstRow: Boolean): Bitmap {
-            val size = 44
-            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            val mainColor = parseColorSafe(colorHex, "#00D4B4")
-            val cx = size / 2f
-            val cy = size / 2f
-
-            if (isFirstRow) {
-                val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.FILL
-                    color = mainColor
-                    alpha = 85
-                }
-                canvas.drawCircle(cx, cy, 20f, haloPaint)
-            }
-
-            val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = COLOR_BG_DARK
-            }
-            val dotRadius = if (isFirstRow) 12f else 9.5f
-            canvas.drawCircle(cx, cy, dotRadius + 3.5f, ringPaint)
-
-            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = mainColor
-            }
-            canvas.drawCircle(cx, cy, dotRadius, dotPaint)
-            return bmp
-        }
-
-        /**
-         * Dessine un badge de ligne rectangulaire compact (format pilule IDFM 112x76) très lisible.
-         */
-        private fun createLineBadgeBitmap(line: LineInfo): Bitmap {
-            val w = 112
-            val h = 76
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bmp)
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.FILL
-                color = parseColorSafe(line.color, "#00A88F")
-            }
-
-            val rect = RectF(2f, 2f, (w - 2).toFloat(), (h - 2).toFloat())
-            canvas.drawRoundRect(rect, 18f, 18f, bgPaint)
-
-            val rawName = line.name.ifEmpty { "?" }
-            val label = if (rawName.length == 1 && line.mode.lowercase().contains("rapid")) {
-                "RER $rawName"
+        /** Le widget de couverture a son propre receiver : les broadcasts doivent le cibler. */
+        private fun providerClassFor(mgr: AppWidgetManager, appWidgetId: Int): Class<*> {
+            val className = mgr.getAppWidgetInfo(appWidgetId)?.provider?.className
+            return if (className == CoverBusWidgetProvider::class.java.name) {
+                CoverBusWidgetProvider::class.java
             } else {
-                rawName.take(6)
+                BusWidgetProvider::class.java
             }
-            val textSize = when {
-                label.length <= 2 -> 44f
-                label.length <= 4 -> 38f
-                label.length == 5 -> 30f
-                else -> 25f
-            }
-
-            val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = parseColorSafe(line.text, "#FFFFFF")
-                this.textSize = textSize
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            }
-
-            val yPos = (h / 2f) - ((textPaint.descent() + textPaint.ascent()) / 2f)
-            canvas.drawText(label, w / 2f, yPos, textPaint)
-            return bmp
-        }
-
-        private fun hideAllArrivalRows(views: RemoteViews) {
-            views.setViewVisibility(R.id.widget_rail, View.GONE)
-            views.setViewVisibility(R.id.widget_row_1, View.GONE)
-            views.setViewVisibility(R.id.widget_row_2, View.GONE)
-            views.setViewVisibility(R.id.widget_row_3, View.GONE)
-            views.setViewVisibility(R.id.widget_row_4, View.GONE)
-        }
-
-        private fun bindArrivalRow(
-            views: RemoteViews,
-            rowId: Int,
-            dotId: Int,
-            badgeId: Int,
-            cdId: Int,
-            hmId: Int,
-            destId: Int,
-            arrival: Arrival,
-            fallbackLineInfo: LineInfo,
-            stopHint: String,
-            isFirstRow: Boolean
-        ) {
-            val (cd, imminent) = formatCountdown(arrival.t)
-            val minutes = countdownMinutes(arrival.t)
-
-            views.setViewVisibility(rowId, View.VISIBLE)
-            views.setTextViewText(cdId, cd)
-            views.setTextViewText(hmId, formatParisHm(arrival.t))
-
-            val destText = if (stopHint.isNotEmpty() && !arrival.dest.contains(" · ")) {
-                "${arrival.dest} · $stopHint"
-            } else {
-                arrival.dest
-            }
-            views.setTextViewText(destId, destText)
-
-            val dotColor = arrival.lineColor.ifEmpty { fallbackLineInfo.color }
-            views.setImageViewBitmap(dotId, createTimelineDotBitmap(dotColor, isFirstRow))
-
-            val isSoon = isFirstRow || imminent || (minutes in 0..4)
-            views.setInt(
-                cdId,
-                "setBackgroundResource",
-                if (isSoon) R.drawable.widget_cd_soon_bg else R.drawable.widget_cd_pill_bg
-            )
-            val cdColor = when {
-                isSoon -> COLOR_SOON
-                minutes > 20 -> COLOR_MUTE
-                else -> COLOR_INK
-            }
-            views.setTextColor(cdId, cdColor)
-            views.setTextColor(hmId, if (isFirstRow) COLOR_INK else COLOR_MUTE)
-
-            val rowLine = LineInfo(
-                name = arrival.lineName.ifEmpty { fallbackLineInfo.name.ifEmpty { "?" } },
-                color = arrival.lineColor.ifEmpty { fallbackLineInfo.color },
-                text = arrival.lineText.ifEmpty { fallbackLineInfo.text },
-                mode = arrival.lineMode.ifEmpty { fallbackLineInfo.mode }
-            )
-            views.setViewVisibility(badgeId, View.VISIBLE)
-            views.setImageViewBitmap(badgeId, createLineBadgeBitmap(rowLine))
         }
 
         private fun attachInteractionsAndTabs(
@@ -413,34 +254,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int,
             views: RemoteViews,
             currentStop: StopConfig?
-        ): Int {
-            val providerClassName = appWidgetManager.getAppWidgetInfo(appWidgetId)?.provider?.className
-            val isCoverWidget = providerClassName == CoverBusWidgetProvider::class.java.name
-            val targetProviderClass = if (isCoverWidget) CoverBusWidgetProvider::class.java else BusWidgetProvider::class.java
+        ) {
+            val providerClass = providerClassFor(appWidgetManager, appWidgetId)
 
-            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
-            val rawMinHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val minHeightDp = when {
-                isCoverWidget -> 180
-                rawMinHeight > 0 -> rawMinHeight
-                else -> 160
-            }
-
-            val refreshPending = buildBroadcastPendingIntent(
-                context,
-                targetProviderClass,
-                appWidgetId,
-                Constants.ACTION_REFRESH_WIDGET
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_refresh,
+                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_REFRESH_WIDGET)
             )
-            val switchPending = buildBroadcastPendingIntent(
-                context,
-                targetProviderClass,
-                appWidgetId,
-                Constants.ACTION_NEXT_STOP
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_switch,
+                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_NEXT_STOP)
             )
-
-            views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPending)
-            views.setOnClickPendingIntent(R.id.widget_btn_switch, switchPending)
 
             val configWidgetIntent = Intent(context, WidgetConfigActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -455,8 +279,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
             views.setOnClickPendingIntent(R.id.widget_title_box, configWidgetPending)
             views.setOnClickPendingIntent(R.id.widget_updated_at, configWidgetPending)
-            views.setOnClickPendingIntent(R.id.widget_timeline, refreshPending)
-            views.setOnClickPendingIntent(R.id.widget_arrivals_box, refreshPending)
 
             val (visibleTabs, counterText) = ConfigStore.getVisibleTabsWindow(context, currentStop?.uid)
             val tabIds = intArrayOf(R.id.widget_tab_1, R.id.widget_tab_2, R.id.widget_tab_3)
@@ -491,152 +313,98 @@ open class BusWidgetProvider : AppWidgetProvider() {
                         )
                         views.setTextColor(tabViewId, if (isTabActive) COLOR_BG_DARK else COLOR_MUTE)
 
-                        val tabPending = buildBroadcastPendingIntent(
-                            context,
-                            targetProviderClass,
-                            appWidgetId,
-                            Constants.ACTION_SELECT_TAB,
-                            extraTabUid = tabUid
+                        views.setOnClickPendingIntent(
+                            tabViewId,
+                            buildBroadcastPendingIntent(
+                                context,
+                                providerClass,
+                                appWidgetId,
+                                Constants.ACTION_SELECT_TAB,
+                                extraTabUid = tabUid
+                            )
                         )
-                        views.setOnClickPendingIntent(tabViewId, tabPending)
                     } else {
                         views.setViewVisibility(tabViewId, View.GONE)
                     }
                 }
             }
-
-            return minHeightDp
         }
 
-        private fun stopShortHint(stop: StopConfig): String {
-            if (stop.uid == ConfigStore.UID_ALL_STOPS) return ""
-            if (stop.name.contains(" (")) {
-                val hint = stop.name.substringAfter(" (").removeSuffix(")").trim()
-                if (!hint.startsWith("→") && !hint.startsWith("Toutes")) return hint
-            }
-            return ConfigStore.baseStopName(stop.name)
-        }
-
-        private fun populateDeparturesIntoViews(
+        /**
+         * Alimente la collection ListView : données en mémoire (WidgetPassagesStore),
+         * adapter RemoteViewsService, empty view, template de clic et replis de scroll.
+         * Le provider a déjà fait le réseau sur son executor avant d'appeler ceci.
+         */
+        @Suppress("DEPRECATION")
+        private fun bindCollection(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int,
             views: RemoteViews,
-            stop: StopConfig,
-            headerLineInfo: LineInfo,
-            result: StopDepartureResult?,
-            minHeightDp: Int,
-            nowHm: String,
-            isRefreshing: Boolean
+            rows: List<Arrival>,
+            message: String?,
+            rowPending: PendingIntent,
+            emptyPending: PendingIntent
         ) {
-            if (result == null) {
-                hideAllArrivalRows(views)
-                views.setViewVisibility(R.id.widget_status_text, View.VISIBLE)
-                views.setTextViewText(R.id.widget_status_text, "Actualisation…")
-                return
-            }
-
-            if (result.error != null) {
-                hideAllArrivalRows(views)
-                views.setViewVisibility(R.id.widget_status_text, View.VISIBLE)
-                views.setTextViewText(R.id.widget_status_text, result.error)
-                return
-            }
-
-            val arrivals = result.arrivals
-            if (arrivals.isEmpty()) {
-                hideAllArrivalRows(views)
-                views.setViewVisibility(R.id.widget_status_text, View.VISIBLE)
-                views.setTextViewText(R.id.widget_status_text, "Aucun passage prévu")
-                return
-            }
-
-            views.setViewVisibility(R.id.widget_status_text, View.GONE)
-            views.setViewVisibility(R.id.widget_rail, View.VISIBLE)
-            val hint = stopShortHint(stop)
-
-            bindArrivalRow(
-                views,
-                R.id.widget_row_1,
-                R.id.widget_r1_dot,
-                R.id.widget_r1_badge,
-                R.id.widget_r1_cd,
-                R.id.widget_r1_hm,
-                R.id.widget_r1_dest,
-                arrivals[0],
-                headerLineInfo,
-                hint,
-                isFirstRow = true
+            WidgetPassagesStore.set(context, appWidgetId, rows)
+            views.setTextViewText(R.id.widget_empty, message ?: "Aucun passage prévu sur les 2 h")
+            views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
+            views.setViewVisibility(R.id.widget_rail, if (rows.isEmpty()) View.GONE else View.VISIBLE)
+            views.setViewVisibility(
+                R.id.widget_scroll_controls,
+                if (rows.size > 3) View.VISIBLE else View.GONE
+            )
+            views.setTextViewText(
+                R.id.widget_count,
+                if (rows.isEmpty()) "— · 2 h" else "${rows.size} passages · 2 h"
             )
 
-            if (arrivals.size >= 2 && minHeightDp >= 75) {
-                bindArrivalRow(
-                    views,
-                    R.id.widget_row_2,
-                    R.id.widget_r2_dot,
-                    R.id.widget_r2_badge,
-                    R.id.widget_r2_cd,
-                    R.id.widget_r2_hm,
-                    R.id.widget_r2_dest,
-                    arrivals[1],
-                    headerLineInfo,
-                    hint,
-                    isFirstRow = false
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_row_2, View.GONE)
+            val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
+            views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
+            views.setEmptyView(R.id.widget_passages_list, R.id.widget_empty)
+            views.setPendingIntentTemplate(R.id.widget_passages_list, rowPending)
+            // Pas de reset de scroll ici : seul le bouton « ↑ Prochain » (ACTION_SCROLL_TOP)
+            // remet la liste en haut, pour ne pas y ramener l'utilisateur à chaque refresh.
 
-            if (arrivals.size >= 3 && minHeightDp >= 95) {
-                bindArrivalRow(
-                    views,
-                    R.id.widget_row_3,
-                    R.id.widget_r3_dot,
-                    R.id.widget_r3_badge,
-                    R.id.widget_r3_cd,
-                    R.id.widget_r3_hm,
-                    R.id.widget_r3_dest,
-                    arrivals[2],
-                    headerLineInfo,
-                    hint,
-                    isFirstRow = false
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_row_3, View.GONE)
-            }
+            val providerClass = providerClassFor(appWidgetManager, appWidgetId)
+            views.setOnClickPendingIntent(
+                R.id.widget_scroll_top,
+                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_SCROLL_TOP)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_scroll_down,
+                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_SCROLL_NEXT)
+            )
+            views.setOnClickPendingIntent(
+                R.id.widget_count,
+                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_REFRESH_WIDGET)
+            )
 
-            if (arrivals.size >= 4 && minHeightDp >= 115) {
-                bindArrivalRow(
-                    views,
-                    R.id.widget_row_4,
-                    R.id.widget_r4_dot,
-                    R.id.widget_r4_badge,
-                    R.id.widget_r4_cd,
-                    R.id.widget_r4_hm,
-                    R.id.widget_r4_dest,
-                    arrivals[3],
-                    headerLineInfo,
-                    hint,
-                    isFirstRow = false
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_row_4, View.GONE)
-            }
+            appWidgetManager.updateAppWidget(appWidgetId, views)
+            appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_passages_list)
         }
+
+        /** Template de clic des lignes : OBLIGATOIREMENT mutable pour les fillInIntent. */
+        private fun buildRowPendingIntent(context: Context, appWidgetId: Int, intent: Intent): PendingIntent =
+            PendingIntent.getActivity(
+                context,
+                appWidgetId * 10 + 9,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            )
 
         private fun renderWidgetImmediate(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int,
-            isRefreshing: Boolean
+            appWidgetId: Int
         ) {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_bus)
                 val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
-                val minHeightDp = attachInteractionsAndTabs(
-                    context,
-                    appWidgetManager,
-                    appWidgetId,
-                    views,
-                    stop
-                )
+                attachInteractionsAndTabs(context, appWidgetManager, appWidgetId, views, stop)
                 val apiKey = ConfigStore.getApiKey(context)
                 val nowHm = TIME_FMT.format(Instant.now())
 
@@ -645,48 +413,51 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     data = Uri.parse("mesarrets://open/$appWidgetId")
                 }
                 val openAppPending = buildActivityPendingIntent(context, appWidgetId * 10 + 3, openAppIntent)
-
-                if (stop == null) {
-                    hideAllArrivalRows(views)
-                    views.setViewVisibility(R.id.widget_status_text, View.VISIBLE)
-                    views.setTextViewText(R.id.widget_status_text, "Appuie ici pour ajouter un arrêt")
-                    views.setOnClickPendingIntent(R.id.widget_timeline, openAppPending)
-                    views.setOnClickPendingIntent(R.id.widget_arrivals_box, openAppPending)
-                    views.setTextViewText(R.id.widget_updated_at, nowHm)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                    return
-                }
-
-                val isAllLinesMode = stop.allLines || stop.line.isEmpty() || stop.uid == ConfigStore.UID_ALL_STOPS
-                val cachedLineInfo = if (!isAllLinesMode && stop.line.isNotEmpty()) {
-                    Cache.peek<LineInfo>("line${stop.line}")
-                        ?: LineInfo(name = stop.lineName ?: "?", mode = stop.mode ?: "")
-                } else {
-                    LineInfo(name = "🚏", color = "#00A88F", text = "#FFFFFF", mode = stop.mode ?: "")
-                }
-
-                if (apiKey.isEmpty()) {
-                    hideAllArrivalRows(views)
-                    views.setViewVisibility(R.id.widget_status_text, View.VISIBLE)
-                    views.setTextViewText(R.id.widget_status_text, "Clé API PRIM manquante — appuie ici")
-                    views.setOnClickPendingIntent(R.id.widget_timeline, openAppPending)
-                    views.setOnClickPendingIntent(R.id.widget_arrivals_box, openAppPending)
-                    views.setTextViewText(R.id.widget_updated_at, nowHm)
-                    appWidgetManager.updateAppWidget(appWidgetId, views)
-                    return
-                }
-
-                val cachedResult = StopsService.peekDeparturesForWidget(stop.uid)
-                populateDeparturesIntoViews(
-                    views = views,
-                    stop = stop,
-                    headerLineInfo = cachedLineInfo,
-                    result = cachedResult,
-                    minHeightDp = minHeightDp,
-                    nowHm = nowHm,
-                    isRefreshing = isRefreshing
+                val refreshPending = buildBroadcastPendingIntent(
+                    context,
+                    providerClassFor(appWidgetManager, appWidgetId),
+                    appWidgetId,
+                    Constants.ACTION_REFRESH_WIDGET
                 )
-                appWidgetManager.updateAppWidget(appWidgetId, views)
+
+                val rows: List<Arrival>
+                val message: String?
+                when {
+                    stop == null -> {
+                        rows = emptyList()
+                        message = "Appuie ici pour ajouter un arrêt"
+                    }
+                    apiKey.isEmpty() -> {
+                        rows = emptyList()
+                        message = "Clé API PRIM manquante — appuie ici"
+                    }
+                    else -> {
+                        val cached = StopsService.peekDeparturesForWidget(stop.uid)
+                        rows = cached?.arrivals ?: emptyList()
+                        message = when {
+                            cached == null -> "Actualisation…"
+                            cached.error != null -> cached.error
+                            rows.isEmpty() -> "Aucun passage prévu sur les 2 h"
+                            else -> null
+                        }
+                    }
+                }
+                // Le compteur d'onglets reste affiché : on ne le remplace par l'heure
+                // que dans les états sans arrêt / sans clé (comme dans l'ancienne version).
+                if (stop == null || apiKey.isEmpty()) {
+                    views.setTextViewText(R.id.widget_updated_at, nowHm)
+                }
+
+                bindCollection(
+                    context = context,
+                    appWidgetManager = appWidgetManager,
+                    appWidgetId = appWidgetId,
+                    views = views,
+                    rows = rows,
+                    message = message,
+                    rowPending = buildRowPendingIntent(context, appWidgetId, openAppIntent),
+                    emptyPending = if (stop == null || apiKey.isEmpty()) openAppPending else refreshPending
+                )
             } catch (_: Throwable) {
                 // Ignore
             }
@@ -697,32 +468,31 @@ open class BusWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
+            try {
+                updateWidgetInternalBody(context, appWidgetManager, appWidgetId)
+            } catch (_: Throwable) {
+                // Ne jamais laisser tomber le worker de l'executor : repli sur le rendu immédiat.
+                try {
+                    renderWidgetImmediate(context, appWidgetManager, appWidgetId)
+                } catch (_: Throwable) {
+                    // Ignore
+                }
+            }
+        }
+
+        private fun updateWidgetInternalBody(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ) {
             val views = RemoteViews(context.packageName, R.layout.widget_bus)
             val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
-            val minHeightDp = attachInteractionsAndTabs(
-                context,
-                appWidgetManager,
-                appWidgetId,
-                views,
-                stop
-            )
+            attachInteractionsAndTabs(context, appWidgetManager, appWidgetId, views, stop)
             val apiKey = ConfigStore.getApiKey(context)
-            val nowHm = TIME_FMT.format(Instant.now())
 
             if (stop == null || apiKey.isEmpty()) {
-                renderWidgetImmediate(context, appWidgetManager, appWidgetId, isRefreshing = false)
+                renderWidgetImmediate(context, appWidgetManager, appWidgetId)
                 return
-            }
-
-            val isAllLinesMode = stop.allLines || stop.line.isEmpty() || stop.uid == ConfigStore.UID_ALL_STOPS
-            val headerLineInfo = if (!isAllLinesMode && stop.line.isNotEmpty()) {
-                try {
-                    OpenDataClient.lineInfo(stop.line)
-                } catch (_: Exception) {
-                    LineInfo(name = stop.lineName ?: "?", mode = stop.mode ?: "")
-                }
-            } else {
-                LineInfo(name = "🚏", color = "#00A88F", text = "#FFFFFF", mode = stop.mode ?: "")
             }
 
             val result = try {
@@ -736,16 +506,28 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 return
             }
 
-            populateDeparturesIntoViews(
-                views = views,
-                stop = stop,
-                headerLineInfo = headerLineInfo,
-                result = result,
-                minHeightDp = minHeightDp,
-                nowHm = nowHm,
-                isRefreshing = false
+            val openAppIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                data = Uri.parse("mesarrets://open/$appWidgetId")
+            }
+            val refreshPending = buildBroadcastPendingIntent(
+                context,
+                providerClassFor(appWidgetManager, appWidgetId),
+                appWidgetId,
+                Constants.ACTION_REFRESH_WIDGET
             )
-            appWidgetManager.updateAppWidget(appWidgetId, views)
+
+            bindCollection(
+                context = context,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                views = views,
+                rows = result.arrivals,
+                message = result.error
+                    ?: if (result.arrivals.isEmpty()) "Aucun passage prévu sur les 2 h" else null,
+                rowPending = buildRowPendingIntent(context, appWidgetId, openAppIntent),
+                emptyPending = refreshPending
+            )
         }
     }
 }

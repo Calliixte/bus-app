@@ -12,6 +12,10 @@ import java.time.Instant
 object StopsService {
     private val WORD_REGEX = Regex("^\\w+$")
 
+    /** Widget de couverture : timeline scrollable sur les 2 prochaines heures. */
+    const val WIDGET_HORIZON_MIN = 120
+    const val WIDGET_MAX_ROWS = 30
+
     private fun parseEpochMillis(isoTime: String?): Long? {
         if (isoTime.isNullOrEmpty()) return null
         return try {
@@ -26,9 +30,21 @@ object StopsService {
      * Si stop.allLines est vrai (ou stop.line est vide), récupère toutes les lignes passant
      * à cet arrêt (sur l'ensemble de ses quais/refs), garantit qu'au moins le prochain passage
      * de chaque ligne présente est inclus, et enrichit chaque passage avec le badge de sa ligne.
+     *
+     * @param maxRows nombre maximum de passages conservés (6 pour les cartes de l'appli).
+     * @param horizonMinutes si > 0, conserve TOUS les passages dans les N prochaines
+     *   minutes (120 pour le widget scrollable « 2 h »), sans élagage « une ligne d'abord ».
      */
-    fun departures(stop: StopConfig, key: String): StopDepartureResult {
+    fun departures(
+        stop: StopConfig,
+        key: String,
+        maxRows: Int = 6,
+        horizonMinutes: Int = 0
+    ): StopDepartureResult {
         val isAllLines = stop.allLines || stop.line.isEmpty()
+        val wide = horizonMinutes > 0
+        val nowMs = System.currentTimeMillis()
+        val endMs = nowMs + horizonMinutes * 60_000L
         val targetRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
 
         val allVisits = mutableListOf<MonitoredVisit>()
@@ -79,6 +95,7 @@ object StopsService {
                 val t = m.bestTime ?: return@mapNotNull null
                 val ms = parseEpochMillis(t) ?: return@mapNotNull null
                 if (ms <= cutoff) return@mapNotNull null
+                if (wide && ms > endMs) return@mapNotNull null
                 TimedCandidate(
                     ms = ms,
                     iso = t,
@@ -89,10 +106,11 @@ object StopsService {
             .distinctBy { "${it.lineId}|${it.iso}|${it.dest}" }
             .sortedBy { it.ms }
 
-        // En mode « Toutes les lignes », sélectionne d'abord le prochain passage de chaque ligne
-        // distincte pour qu'aucune ligne ne soit masquée par une ligne plus fréquente,
-        // puis complète chronologiquement jusqu'à 6 passages.
-        val selectedCandidates = if (isAllLines && candidates.size > 1) {
+        // En mode « Toutes les lignes » (hors horizon 2 h du widget), sélectionne
+        // d'abord le prochain passage de chaque ligne distincte pour qu'aucune ligne
+        // ne soit masquée, puis complète chronologiquement. Sur 2 h on garde tout
+        // l'ordre chronologique : c'est une timeline que l'utilisateur fait défiler.
+        val selectedCandidates = if (isAllLines && !wide && candidates.size > 1) {
             val picked = mutableListOf<TimedCandidate>()
             val seenLineKeys = mutableSetOf<String>()
             for (c in candidates) {
@@ -102,14 +120,14 @@ object StopsService {
                 }
             }
             for (c in candidates) {
-                if (picked.size >= 6) break
+                if (picked.size >= maxRows) break
                 if (!picked.contains(c)) {
                     picked.add(c)
                 }
             }
-            picked.sortedBy { it.ms }.take(6)
+            picked.sortedBy { it.ms }.take(maxRows)
         } else {
-            candidates.take(6)
+            candidates.take(maxRows)
         }
 
         val lineInfoMap = mutableMapOf<String, LineInfo>()
@@ -221,7 +239,7 @@ object StopsService {
             var lastError: String? = null
             for (s in stopsList) {
                 try {
-                    val dep = departures(s, key)
+                    val dep = departures(s, key, maxRows = WIDGET_MAX_ROWS, horizonMinutes = WIDGET_HORIZON_MIN)
                     val sBase = ConfigStore.baseStopName(s.name)
                     for (a in dep.arrivals) {
                         val ms = parseEpochMillis(a.t) ?: continue
@@ -244,20 +262,9 @@ object StopsService {
                 val sorted = merged
                     .distinctBy { (_, a) -> "${a.line}|${a.t}|${a.dest}" }
                     .sortedBy { it.first }
-                // Garantit qu'au moins le prochain passage de chaque ligne/arrêt suivi est visible
-                val picked = mutableListOf<Arrival>()
-                val seenKeys = mutableSetOf<String>()
-                for ((_, a) in sorted) {
-                    val k = "${a.lineName}|${a.dest.substringAfterLast(" · ")}"
-                    if (seenKeys.add(k)) picked.add(a)
-                }
-                for ((_, a) in sorted) {
-                    if (picked.size >= 6) break
-                    if (!picked.contains(a)) picked.add(a)
-                }
-                val finalRows = picked
-                    .sortedBy { parseEpochMillis(it.t) ?: Long.MAX_VALUE }
-                    .take(6)
+                // Timeline sur 2 h : ordre chronologique pur (le scroll permet de tout voir),
+                // plus d'élagage « une ligne/arrêt d'abord » qui casserait la chronologie.
+                val finalRows = sorted.map { it.second }.take(WIDGET_MAX_ROWS)
                 val lineNames = finalRows.map { it.lineName }.filter { it.isNotEmpty() }.distinct()
                 val summary = if (lineNames.isNotEmpty()) {
                     listOf("Lignes " + lineNames.joinToString(" · "))
@@ -267,7 +274,7 @@ object StopsService {
                 StopDepartureResult(arrivals = finalRows, dests = summary)
             }
         } else {
-            departures(stop, key)
+            departures(stop, key, maxRows = WIDGET_MAX_ROWS, horizonMinutes = WIDGET_HORIZON_MIN)
         }
         Cache.cached("widget_dep|${stop.uid}", 0L) { result }
         return result

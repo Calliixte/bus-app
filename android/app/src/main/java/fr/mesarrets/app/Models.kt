@@ -80,6 +80,20 @@ data class Arrival(
         if (lineMode.isNotEmpty()) put("lineMode", lineMode)
         if (linePicto.isNotEmpty()) put("linePicto", linePicto)
     }
+
+    companion object {
+        /** Relit un passage persisté pour la collection du widget après redémarrage du process. */
+        fun fromJson(o: JSONObject): Arrival = Arrival(
+            t = o.optString("t", ""),
+            dest = o.optString("dest", ""),
+            line = o.optString("line", ""),
+            lineName = o.optString("lineName", ""),
+            lineColor = o.optString("lineColor", "#667785"),
+            lineText = o.optString("lineText", "#ffffff"),
+            lineMode = o.optString("lineMode", ""),
+            linePicto = o.optString("linePicto", "")
+        )
+    }
 }
 
 data class DirInfo(

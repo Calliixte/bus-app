@@ -9,15 +9,17 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 ## 1. Fonctionnalités
 
 - **Tableau de bord Bento identique à la version web** : prochains passages en temps réel (`À quai`, `X min` + heure exacte `Europe/Paris`), badge et couleurs officielles de la ligne, animation de véhicule (`🚌`, `🚇`, `🚋`, `🚂🚃🚃`), thème clair/sombre automatique.
+- **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
 - **Widget Android « Mes arrêts — Prochains passages »** :
+  - **Timeline scrollable sur les 2 prochaines heures** : le widget n'affiche plus 4 lignes fixes mais une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Glisser verticalement dans le widget pour voir la suite ; boutons **⌄ Suite** / **↑ Prochain** en repli sans geste ; compteur « N passages · 2 h ».
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
-  - **Mode « Ligne unique »** : affiche jusqu'aux **3 ou 4 prochains passages** d'une ligne précise à l'arrêt choisi.
+  - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
   - Bouton **↻** sur le widget pour rafraîchir instantanément les horaires en temps réel sans ouvrir l'application.
   - Bouton **⇄** sur le widget pour basculer rapidement d'un arrêt enregistré au suivant (alterne entre la vue « Toutes les lignes de l'arrêt » et les cartes par ligne).
-  - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans l'application pour épingler directement un widget sur l'écran d'accueil.
+  - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans les feuilles de détail / widgets de l'application pour épingler directement un widget sur l'écran d'accueil.
 - **Optimisé pour le Samsung Galaxy Z Flip 7** :
-  - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : bouton **Fold** dans l'en-tête permettant de basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
+  - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : option **Mode Flex** dans la feuille « Réglages » pour basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
   - **Écran externe (Flex Window)** : le widget est redimensionnable (`2×1`, `2×2`, `3×2`, `4×2`) et compatible avec l'écran externe du Galaxy Z Flip 7 (via les widgets de couverture One UI / Good Lock *MultiStar*).
 
 ---

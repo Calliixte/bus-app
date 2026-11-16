@@ -15,8 +15,12 @@ object Constants {
     const val ACTION_REFRESH_WIDGET = "fr.mesarrets.app.ACTION_REFRESH_WIDGET"
     const val ACTION_NEXT_STOP = "fr.mesarrets.app.ACTION_NEXT_STOP"
     const val ACTION_SELECT_TAB = "fr.mesarrets.app.ACTION_SELECT_TAB"
+    // Scroll de la timeline « 2 h » du widget (repli sans geste, cibles 48 dp)
+    const val ACTION_SCROLL_TOP = "fr.mesarrets.app.ACTION_SCROLL_TOP"
+    const val ACTION_SCROLL_NEXT = "fr.mesarrets.app.ACTION_SCROLL_NEXT"
     const val EXTRA_STOP_UID = "extra_stop_uid"
     const val EXTRA_TAB_UID = "extra_tab_uid"
+    const val EXTRA_PASSAGE_POSITION = "extra_passage_position"
 
     // Arrêts préconfigurés par défaut (identiques à data/config.example.json)
     const val DEFAULT_STOPS_JSON = """

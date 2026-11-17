@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget dédié au FlexWindow : plein écran 352 × 339 dp, comme le Code Lab
-     Samsung. Le padding bas de 64 dp est appliqué par le provider pour laisser
-     libres les caméras et l'horloge système ; la liste va jusque-là. -->
+<!-- Widget dédié au FlexWindow du Galaxy Z Flip 7.
+
+     Le canvas logique du cover est de 361,14 × 399,24 dp (948 × 1048 px à
+     420 dpi). On demande donc la totalité de ce canvas, sans plafond de
+     redimensionnement : les anciennes bornes 352 × 339 dp (Code Lab Flip 5)
+     laissaient une marge sur les côtés et sous la liste sur le Flip 7.
+
+     Le padding bas de 64 dp est appliqué par le provider pour laisser libres
+     les caméras et l'horloge système ; la liste va jusque-là. Le sélecteur
+     One UI 8 propose généralement un seul emplacement plein écran aux
+     widgets tiers : cette déclaration sert à remplir cet emplacement. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="352dp"
-    android:minHeight="339dp"
-    android:minResizeWidth="352dp"
-    android:minResizeHeight="339dp"
-    android:maxResizeWidth="352dp"
-    android:maxResizeHeight="339dp"
+    android:minWidth="361dp"
+    android:minHeight="399dp"
+    android:minResizeWidth="361dp"
+    android:minResizeHeight="399dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_bus"
     android:initialKeyguardLayout="@layout/widget_bus"
     android:previewLayout="@layout/widget_bus"
     android:previewImage="@drawable/widget_preview_cover"
-    android:resizeMode="horizontal|vertical"
+    android:resizeMode="none"
     android:widgetCategory="keyguard"
     android:description="@string/widget_description" />

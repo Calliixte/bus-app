@@ -54,7 +54,11 @@
                 android:value="true" />
         </activity>
 
-        <!-- 1. Widget polyvalent (écran d'accueil interne + écran externe Z Flip) -->
+        <!-- 1. Widget de l'écran d'accueil interne uniquement.
+             Il ne porte volontairement pas la métadonnée Samsung sub_screen :
+             sur le cover, c'est CoverBusWidgetProvider qui est proposé, avec
+             le canvas complet 361 × 399 dp. Cela évite d'ajouter par erreur
+             le widget 4 × 2 de l'écran interne sur le FlexWindow. -->
         <receiver
             android:name=".BusWidgetProvider"
             android:exported="true"
@@ -68,15 +72,12 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/bus_widget_info" />
-            <meta-data
-                android:name="com.samsung.android.appwidget.provider"
-                android:resource="@xml/samsung_widget_cover_info" />
-            <meta-data
-                android:name="com.samsung.android.sdk.subscreen.widget.support_visibility_callback"
-                android:value="true" />
         </receiver>
 
-        <!-- 2. Widget dédié au format natif 352x339dp de la Flex Window Samsung (keyguard uniquement) -->
+        <!-- 2. Widget dédié au FlexWindow Samsung (keyguard uniquement).
+             minWidth/minHeight couvrent le canvas logique complet du Flip 7 ;
+             le host One UI 8 n'expose que l'emplacement plein écran 4 × 4 aux
+             widgets tiers. -->
         <receiver
             android:name=".CoverBusWidgetProvider"
             android:exported="true"

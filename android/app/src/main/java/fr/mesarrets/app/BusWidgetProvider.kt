@@ -10,6 +10,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.widget.RemoteViews
 import java.time.Instant
 import java.time.ZoneId
@@ -20,7 +21,7 @@ import kotlin.math.roundToInt
 
 /**
  * Widget Android « Mes arrêts » v3 : miroir de l'interface interne (B1/B2)
- * recomposé pour le FlexWindow 352 × 339 dp du Galaxy Z Flip 7.
+ * recomposé pour le canvas FlexWindow 361 × 399 dp du Galaxy Z Flip 7.
  *
  * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable sur 2 h (héros 80 dp,
  * secondaire 48 dp, lignes 48 dp) qui occupe toute la hauteur restante. Le
@@ -137,6 +138,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private const val TAG = "BusWidget"
         private val executor = Executors.newSingleThreadExecutor()
         private val PARIS_ZONE = ZoneId.of("Europe/Paris")
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
@@ -144,10 +146,45 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
         // Padding du canvas FlexWindow : 12 dp de côtés, 8 dp en haut, 64 dp en bas
         // pour les caméras et l'horloge système. L'écran d'accueil garde 8 dp.
+        // Si le host alloue malgré tout un emplacement court (< 300 dp), la zone
+        // caméras est hors du widget : on rend les 8 dp à la liste.
         private const val PAD_SIDE_DP = 12
         private const val PAD_TOP_DP = 8
         private const val PAD_BOTTOM_COVER_DP = 64
         private const val PAD_BOTTOM_HOME_DP = 8
+        private const val COVER_FULL_HEIGHT_MIN_DP = 300
+
+        /** Hauteur réellement allouée par le host, en dp (0 si inconnue). */
+        private fun allocatedHeightDp(mgr: AppWidgetManager, appWidgetId: Int): Int {
+            val options = try {
+                mgr.getAppWidgetOptions(appWidgetId)
+            } catch (_: Throwable) {
+                null
+            } ?: return 0
+            val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            return maxOf(min, max)
+        }
+
+        private fun logAllocatedSize(
+            mgr: AppWidgetManager,
+            appWidgetId: Int,
+            cover: Boolean
+        ) {
+            try {
+                val options = mgr.getAppWidgetOptions(appWidgetId)
+                Log.i(
+                    TAG,
+                    "widget $appWidgetId cover=$cover " +
+                        "min=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)}" +
+                        "x${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)} " +
+                        "max=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)}" +
+                        "x${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)}"
+                )
+            } catch (_: Throwable) {
+                // Le host ne fournit pas toujours les options.
+            }
+        }
 
         fun getAllWidgetIds(context: Context, mgr: AppWidgetManager): IntArray {
             val innerIds = mgr.getAppWidgetIds(ComponentName(context, BusWidgetProvider::class.java))
@@ -246,10 +283,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
         }
 
         /**
-         * Détecte le FlexWindow : soit le receiver cover dédié, soit le host Samsung
-         * qui annonce le plein écran 352 × 339 dp (minWidth/minHeight ≥ 300).
-         * Un widget d'accueil redimensionné à 352 × 339 garde minWidth = 110 dp,
-         * donc il n'est pas confondu avec le cover.
+         * Détecte le FlexWindow : le receiver cover dédié est la source fiable.
+         * L'ancien heuristic (minWidth/minHeight ≥ 300) reste utile pour un
+         * widget d'accueil déjà présent sur le cover avant la séparation des
+         * deux receivers.
          */
         private fun isCoverWidget(
             mgr: AppWidgetManager,
@@ -271,20 +308,26 @@ open class BusWidgetProvider : AppWidgetProvider() {
             return minWidth >= 300 && minHeight >= 300
         }
 
-        /** Applique le fond et les marges du canvas (64 dp de zone caméras sur le cover). */
+        /** Applique le fond et les marges du canvas (64 dp de zone caméras sur le cover plein écran). */
         private fun applyRootChrome(
             context: Context,
             views: RemoteViews,
-            cover: Boolean
+            cover: Boolean,
+            heightDp: Int
         ) {
             val density = context.resources.displayMetrics.density
             fun dp(value: Int) = (value * density).roundToInt()
+            val bottomDp = when {
+                !cover -> PAD_BOTTOM_HOME_DP
+                heightDp in 1 until COVER_FULL_HEIGHT_MIN_DP -> PAD_BOTTOM_HOME_DP
+                else -> PAD_BOTTOM_COVER_DP
+            }
             views.setViewPadding(
                 R.id.widget_root,
                 dp(PAD_SIDE_DP),
                 dp(PAD_TOP_DP),
                 dp(PAD_SIDE_DP),
-                dp(if (cover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP)
+                dp(bottomDp)
             )
             views.setInt(
                 R.id.widget_root,
@@ -423,7 +466,14 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 val nowHm = TIME_FMT.format(now)
                 val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
 
-                applyRootChrome(context, views, isCoverWidget(appWidgetManager, appWidgetId))
+                val cover = isCoverWidget(appWidgetManager, appWidgetId)
+                logAllocatedSize(appWidgetManager, appWidgetId, cover)
+                applyRootChrome(
+                    context,
+                    views,
+                    cover,
+                    allocatedHeightDp(appWidgetManager, appWidgetId)
+                )
 
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -553,7 +603,13 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val now = Instant.now()
             val nowHm = TIME_FMT.format(now)
             val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
-            applyRootChrome(context, views, isCoverWidget(appWidgetManager, appWidgetId))
+            val cover = isCoverWidget(appWidgetManager, appWidgetId)
+            applyRootChrome(
+                context,
+                views,
+                cover,
+                allocatedHeightDp(appWidgetManager, appWidgetId)
+            )
 
             val subtitle = when {
                 result.error != null -> context.getString(R.string.widget_subtitle_error)

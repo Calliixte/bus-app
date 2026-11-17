@@ -9,10 +9,6 @@
     <string name="widget_switch_stop">Changer d’arrêt</string>
     <string name="widget_title_action">Modifier l’arrêt du widget</string>
     <string name="widget_loading">Chargement…</string>
-    <string name="widget_scroll_top">Prochain</string>
-    <string name="widget_scroll_next">Suite</string>
-    <string name="widget_scroll_top_action">Revenir au prochain passage</string>
-    <string name="widget_scroll_next_action">Voir les passages suivants</string>
     <string name="widget_subtitle_count">%1$d passages · %2$s → %3$s</string>
     <string name="widget_subtitle_horizon">2 h · %1$s → %2$s</string>
     <string name="widget_subtitle_loading">Actualisation… · %1$s → %2$s</string>

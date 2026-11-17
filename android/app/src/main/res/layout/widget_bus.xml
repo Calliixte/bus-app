@@ -2,7 +2,8 @@
 <!--
   Widget « Mes arrêts » v3 : miroir de l'écran interne (B1/B2), recomposé pour
   le FlexWindow 352 × 339 dp et pour les cibles tactiles de 48 dp.
-  En-tête 48 dp + liste (héros 80 / secondaire 48 / lignes 48) + dock 48 dp.
+  En-tête 48 dp + liste (héros 80 / secondaire 48 / lignes 48).
+  Toute la hauteur restante va à la liste : 213 dp sur le cover, 134 dp en 4 × 2.
   Le padding bas est appliqué par le provider : 64 dp sur le cover, 8 dp sur
   l'écran d'accueil. Aucun contrôle interactif dans la zone caméras.
 -->
@@ -114,7 +115,9 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Liste « 2 prochaines heures » : collection widget scrollable.
+    <!-- Liste « 2 prochaines heures » : collection widget scrollable, elle
+         occupe toute la hauteur sous l'en-tête. Le scroll natif est le seul
+         geste de navigation ; aucun bouton ne rogne la liste.
          setEmptyView() exige que la TextView vide soit sœur de la ListView. -->
     <FrameLayout
         android:id="@+id/widget_list_box"
@@ -146,79 +149,5 @@
             android:textSize="12sp"
             android:visibility="gone" />
     </FrameLayout>
-
-    <!-- Dock 48 dp : repli sans geste du scroll natif, cibles pleine largeur. -->
-    <LinearLayout
-        android:id="@+id/widget_dock"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginTop="6dp"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:id="@+id/widget_scroll_top"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_dock_btn_bg"
-            android:contentDescription="@string/widget_scroll_top_action"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:text="↑"
-                android:textColor="#00D4B4"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:text="@string/widget_scroll_top"
-                android:textColor="#EEF4F7"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/widget_scroll_down"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:background="@drawable/widget_dock_btn_bg"
-            android:contentDescription="@string/widget_scroll_next_action"
-            android:gravity="center"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:text="⌄"
-                android:textColor="#00D4B4"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="7dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:text="@string/widget_scroll_next"
-                android:textColor="#EEF4F7"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
 
 </LinearLayout>

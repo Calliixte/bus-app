@@ -64,8 +64,6 @@
                 <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
                 <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
                 <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />
-                <action android:name="fr.mesarrets.app.ACTION_SCROLL_TOP" />
-                <action android:name="fr.mesarrets.app.ACTION_SCROLL_NEXT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
@@ -88,8 +86,6 @@
                 <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
                 <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
                 <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />
-                <action android:name="fr.mesarrets.app.ACTION_SCROLL_TOP" />
-                <action android:name="fr.mesarrets.app.ACTION_SCROLL_NEXT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

@@ -22,9 +22,10 @@ import kotlin.math.roundToInt
  * Widget Android « Mes arrêts » v3 : miroir de l'interface interne (B1/B2)
  * recomposé pour le FlexWindow 352 × 339 dp du Galaxy Z Flip 7.
  *
- * En-tête 48 dp (arrêt + ⇄/↻), collection scrollable sur 2 h (héros 80 dp,
- * secondaire 48 dp, lignes 48 dp), dock 48 dp. Le padding bas de 64 dp réserve
- * la zone caméras du cover ; l'écran d'accueil garde 8 dp.
+ * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable sur 2 h (héros 80 dp,
+ * secondaire 48 dp, lignes 48 dp) qui occupe toute la hauteur restante. Le
+ * padding bas de 64 dp réserve la zone caméras du cover ; l'écran d'accueil
+ * garde 8 dp.
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -58,20 +59,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-
-        // Repli sans geste : boutons ↑ / ⌄ de la timeline 2 h (pas de re-fetch réseau).
-        if (action == Constants.ACTION_SCROLL_TOP || action == Constants.ACTION_SCROLL_NEXT) {
-            if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                val rv = RemoteViews(context.packageName, R.layout.widget_bus)
-                if (action == Constants.ACTION_SCROLL_TOP) {
-                    rv.setScrollPosition(R.id.widget_passages_list, 0)
-                } else {
-                    rv.setRelativeScrollPosition(R.id.widget_passages_list, 3)
-                }
-                mgr.partiallyUpdateAppWidget(targetId, rv)
-            }
-            return
-        }
 
         if (
             action == Constants.ACTION_REFRESH_WIDGET ||
@@ -367,7 +354,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
         /**
          * Alimente la collection ListView : données persistées, adapter
-         * RemoteViewsService, empty view, template de clic et dock de scroll.
+         * RemoteViewsService, empty view et template de clic.
          * Le provider a déjà fait le réseau sur son executor avant d'appeler ceci.
          */
         private fun bindCollection(
@@ -394,18 +381,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
             views.setEmptyView(R.id.widget_passages_list, R.id.widget_empty)
             views.setPendingIntentTemplate(R.id.widget_passages_list, rowPending)
-            // Pas de reset de scroll ici : seul le bouton « ↑ Prochain »
-            // ramène la liste en tête, pour ne pas déplacer l'utilisateur à chaque refresh.
-
-            val providerClass = providerClassFor(appWidgetManager, appWidgetId)
-            views.setOnClickPendingIntent(
-                R.id.widget_scroll_top,
-                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_SCROLL_TOP)
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_scroll_down,
-                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_SCROLL_NEXT)
-            )
+            // Pas de reset de scroll au refresh : le scroll natif de la liste est
+            // le seul geste de navigation, on ne déplace pas l'utilisateur.
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
             appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_passages_list)

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Héros 80 dp, item 0 de la collection : même focus block que l'écran interne
-     B1/B2. Il scrolle avec la liste ; « ↑ Prochain » le ramène en tête. -->
+     B1/B2. Il scrolle avec la liste, comme n'importe quel passage. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hero_root"
     android:layout_width="match_parent"

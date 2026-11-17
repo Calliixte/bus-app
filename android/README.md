@@ -11,9 +11,9 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Tableau de bord Bento identique à la version web** : prochains passages en temps réel (`À quai`, `X min` + heure exacte `Europe/Paris`), badge et couleurs officielles de la ligne, animation de véhicule (`🚌`, `🚇`, `🚋`, `🚂🚃🚃`), thème clair/sombre automatique.
 - **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
-  - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp, dock **↑ Prochain** / **⌄ Suite** de 48 dp. Plus d’onglets ni de boutons de 22 dp : toutes les cibles sont utilisables au pouce.
-  - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll et « ↑ Prochain » le ramène. Le scroll natif reste le geste principal ; les deux boutons du dock sont le repli sans geste.
-  - **FlexWindow plein écran 352 × 339 dp** sur l’écran externe (taille documentée par le Code Lab Samsung), avec **64 dp réservés en bas** pour les caméras et l’horloge système. L’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp) : en-tête, héros et dock restent visibles, la liste défile.
+  - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Plus d’onglets, de dock ni de boutons de 22 dp : la liste occupe toute la hauteur sous l’en-tête.
+  - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
+  - **FlexWindow plein écran 352 × 339 dp** sur l’écran externe (taille documentée par le Code Lab Samsung), avec **64 dp réservés en bas** pour les caméras et l’horloge système. La liste dispose ainsi de **213 dp** de haut. L’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -124,12 +124,12 @@ Tu peux ajouter le widget de plusieurs façons :
      - Choisis dans la première section **« 🚏 [Nom de l'arrêt] — Toutes les lignes »** pour regrouper toutes les lignes et tous les quais de cet arrêt sur le même widget.
      - Ou coche **« Afficher toutes les lignes passant par le quai sélectionné »** avant de choisir un quai précis.
      - Ou sélectionne simplement une ligne particulière.
-   - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement. En 4×2, l’en-tête, le héros et le dock restent visibles ; la suite des passages se fait au scroll.
+   - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement. En 4×2, l’en-tête, le héros et le passage secondaire restent visibles ; la suite se fait au scroll, sans bouton.
 
 ### Étape 3 : Afficher le widget ou l'application sur l'écran externe (Flex Window) du Galaxy Z Flip 7
 
 Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions importantes sur l'écran externe :
-1. **Taille du widget** : le receiver cover dédié demande le plein écran `352×339dp` documenté par le Code Lab Samsung Flex Window, avec un padding bas de 64 dp pour les caméras et l’horloge. Le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`). Si le sélecteur de ton modèle n’expose que les formats 4×2 / 2×2, le même layout s’y adapte (en-tête + héros + dock).
+1. **Taille du widget** : le receiver cover dédié demande le plein écran `352×339dp` documenté par le Code Lab Samsung Flex Window, avec un padding bas de 64 dp pour les caméras et l’horloge. La liste va jusqu’à cette limite. Le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`). Si le sélecteur de ton modèle n’expose que les formats 4×2 / 2×2, le même layout s’y adapte (en-tête + héros + secondaire).
 2. **Liste blanche (allowlist) du sélecteur de widgets natif Samsung** : le menu natif *Paramètres → Écran externe → Widgets* de One UI 8 filtre les applications tierces selon une liste blanche interne (seuls les widgets signés par Samsung et quelques partenaires comme Spotify/Google/Outlook y apparaissent directement).
 
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :

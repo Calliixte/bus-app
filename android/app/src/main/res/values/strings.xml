@@ -7,5 +7,25 @@
     <string name="widget_config_title">Choisir l’arrêt du widget</string>
     <string name="widget_refresh">Rafraîchir les horaires</string>
     <string name="widget_switch_stop">Changer d’arrêt</string>
+    <string name="widget_title_action">Modifier l’arrêt du widget</string>
     <string name="widget_loading">Chargement…</string>
+    <string name="widget_scroll_top">Prochain</string>
+    <string name="widget_scroll_next">Suite</string>
+    <string name="widget_scroll_top_action">Revenir au prochain passage</string>
+    <string name="widget_scroll_next_action">Voir les passages suivants</string>
+    <string name="widget_subtitle_count">%1$d passages · %2$s → %3$s</string>
+    <string name="widget_subtitle_horizon">2 h · %1$s → %2$s</string>
+    <string name="widget_subtitle_loading">Actualisation… · %1$s → %2$s</string>
+    <string name="widget_subtitle_error">Erreur · appuie pour réessayer</string>
+    <string name="widget_subtitle_no_stop">Appuie pour choisir un arrêt</string>
+    <string name="widget_subtitle_no_key">Clé API PRIM manquante</string>
+    <string name="widget_empty_no_stop">Appuie ici pour ajouter un arrêt</string>
+    <string name="widget_empty_no_key">Clé API PRIM manquante — appuie ici</string>
+    <string name="widget_empty_no_passage">Aucun passage prévu sur les 2 h</string>
+    <string name="widget_empty_loading">Actualisation…</string>
+    <string name="widget_hero_next">Prochain</string>
+    <string name="widget_hero_dock">À quai</string>
+    <string name="widget_hero_leave_now">partez maintenant</string>
+    <string name="widget_passage_a11y">%1$s vers %2$s, %3$s, à %4$s</string>
+    <string name="widget_a11y_next">Prochain passage</string>
 </resources>

@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget dédié au FlexWindow : plein écran 352 × 339 dp, comme le Code Lab
+     Samsung. Le padding bas de 64 dp est appliqué par le provider pour laisser
+     libres les caméras et l'horloge système. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="110dp"
-    android:minHeight="110dp"
-    android:minResizeWidth="110dp"
-    android:minResizeHeight="70dp"
-    android:maxResizeWidth="360dp"
-    android:maxResizeHeight="220dp"
-    android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:minWidth="352dp"
+    android:minHeight="339dp"
+    android:minResizeWidth="352dp"
+    android:minResizeHeight="339dp"
+    android:maxResizeWidth="352dp"
+    android:maxResizeHeight="339dp"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_bus"
+    android:initialKeyguardLayout="@layout/widget_bus"
     android:previewLayout="@layout/widget_bus"
-    android:previewImage="@drawable/widget_preview"
+    android:previewImage="@drawable/widget_preview_cover"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="keyguard"
     android:description="@string/widget_description" />

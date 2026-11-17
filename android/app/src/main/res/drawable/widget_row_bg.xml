@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ligne de timeline (48 dp), volontairement plus discrète que le héros. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#121C23" />
+    <corners android:radius="12dp" />
+</shape>

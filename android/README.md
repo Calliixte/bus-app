@@ -10,8 +10,10 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 
 - **Tableau de bord Bento identique à la version web** : prochains passages en temps réel (`À quai`, `X min` + heure exacte `Europe/Paris`), badge et couleurs officielles de la ligne, animation de véhicule (`🚌`, `🚇`, `🚋`, `🚂🚃🚃`), thème clair/sombre automatique.
 - **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
-- **Widget Android « Mes arrêts — Prochains passages »** :
-  - **Timeline scrollable sur les 2 prochaines heures** : le widget n'affiche plus 4 lignes fixes mais une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Glisser verticalement dans le widget pour voir la suite ; boutons **⌄ Suite** / **↑ Prochain** en repli sans geste ; compteur « N passages · 2 h ».
+- **Widget Android v3 « Mes arrêts — Prochains passages »** :
+  - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp, dock **↑ Prochain** / **⌄ Suite** de 48 dp. Plus d’onglets ni de boutons de 22 dp : toutes les cibles sont utilisables au pouce.
+  - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll et « ↑ Prochain » le ramène. Le scroll natif reste le geste principal ; les deux boutons du dock sont le repli sans geste.
+  - **FlexWindow plein écran 352 × 339 dp** sur l’écran externe (taille documentée par le Code Lab Samsung), avec **64 dp réservés en bas** pour les caméras et l’horloge système. L’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp) : en-tête, héros et dock restent visibles, la liste défile.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -20,7 +22,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
   - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans les feuilles de détail / widgets de l'application pour épingler directement un widget sur l'écran d'accueil.
 - **Optimisé pour le Samsung Galaxy Z Flip 7** :
   - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : option **Mode Flex** dans la feuille « Réglages » pour basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
-  - **Écran externe (Flex Window)** : le widget est redimensionnable (`2×1`, `2×2`, `3×2`, `4×2`) et compatible avec l'écran externe du Galaxy Z Flip 7 (via les widgets de couverture One UI / Good Lock *MultiStar*).
+  - **Écran externe (Flex Window)** : le widget cover dédié expose le plein écran `352×339dp` du Code Lab Samsung, avec la zone caméras préservée. Le widget d’écran d’accueil reste redimensionnable en 4×2 / 2×2.
 
 ---
 
@@ -39,16 +41,7 @@ cd android
 DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
 ```
 
-*(Alternative compatible avec toutes les versions de Docker sans BuildKit)* :
-
-```bash
-cd android
-docker build --target builder -t mes-arrets-android .
-docker create --name extract-apk mes-arrets-android
-mkdir -p dist
-docker cp extract-apk:/apk/mes-arrets.apk ./dist/mes-arrets.apk
-docker rm extract-apk
-```
+*(Le Dockerfile utilise les cache mounts BuildKit pour conserver les dépendances Gradle entre deux builds : Docker 23+ avec BuildKit, activé par défaut.)*
 
 Le fichier installable se trouve alors dans **`android/dist/mes-arrets.apk`**.
 
@@ -131,12 +124,12 @@ Tu peux ajouter le widget de plusieurs façons :
      - Choisis dans la première section **« 🚏 [Nom de l'arrêt] — Toutes les lignes »** pour regrouper toutes les lignes et tous les quais de cet arrêt sur le même widget.
      - Ou coche **« Afficher toutes les lignes passant par le quai sélectionné »** avant de choisir un quai précis.
      - Ou sélectionne simplement une ligne particulière.
-   - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement (affiche jusqu'à 4 passages avec le badge de chaque ligne).
+   - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement. En 4×2, l’en-tête, le héros et le dock restent visibles ; la suite des passages se fait au scroll.
 
 ### Étape 3 : Afficher le widget ou l'application sur l'écran externe (Flex Window) du Galaxy Z Flip 7
 
 Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions importantes sur l'écran externe :
-1. **Suppression des widgets 4×4 plein écran** : One UI 8 a remplacé les anciens widgets `4×4` (`352×339dp`) des Z Flip 5/6 par une grille limitée aux formats `4×2` / `2×2` (`minHeight="110dp"`, `targetCellHeight="2"`). Les fichiers `cover_bus_widget_info.xml` et `bus_widget_info.xml` utilisent désormais ces dimensions `4×2` / `2×2`.
+1. **Taille du widget** : le receiver cover dédié demande le plein écran `352×339dp` documenté par le Code Lab Samsung Flex Window, avec un padding bas de 64 dp pour les caméras et l’horloge. Le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`). Si le sélecteur de ton modèle n’expose que les formats 4×2 / 2×2, le même layout s’y adapte (en-tête + héros + dock).
 2. **Liste blanche (allowlist) du sélecteur de widgets natif Samsung** : le menu natif *Paramètres → Écran externe → Widgets* de One UI 8 filtre les applications tierces selon une liste blanche interne (seuls les widgets signés par Samsung et quelques partenaires comme Spotify/Google/Outlook y apparaissent directement).
 
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :
@@ -171,5 +164,7 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `OpenDataClient.kt` | Référentiel des lignes (couleurs/mode) et recherche d'arrêts sans clé |
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |
 | `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex |
-| `BusWidgetProvider.kt` | Widget Android (`AppWidgetProvider` + `RemoteViews`), badge Bitmap et rafraîchissement |
+| `BusWidgetProvider.kt` | Widget v3 : en-tête, padding FlexWindow/caméras, broadcasts, rafraîchissement |
+| `PassagesRemoteViewsService.kt` | Collection 2 h : héros / secondaire / lignes, 3 layouts, clics fill-in |
+| `WidgetFormat.kt` | Formatage `HH:mm`, countdown, tokens de couleur du widget |
 | `WidgetConfigActivity.kt` | Écran de sélection de l'arrêt lors de l'ajout ou de la reconfiguration d'un widget |

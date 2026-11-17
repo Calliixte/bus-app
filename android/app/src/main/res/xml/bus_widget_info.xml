@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Widget 4 × 2 de l'écran d'accueil. Même layout que le FlexWindow, avec un
+     padding bas de 8 dp. minResizeHeight = 204 dp : en dessous, l'en-tête, le
+     héros (80 dp) et le dock (48 dp) ne tiennent plus ensemble. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
     android:minHeight="70dp"
-    android:minResizeWidth="70dp"
-    android:minResizeHeight="50dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="204dp"
     android:maxResizeWidth="520dp"
     android:maxResizeHeight="400dp"
     android:targetCellWidth="4"

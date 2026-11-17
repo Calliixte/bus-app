@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Boutons icône ⇄ / ↻ de l'en-tête (48 × 48 dp). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="#141E25" />
-    <corners android:radius="6dp" />
+    <stroke
+        android:width="1dp"
+        android:color="#23323D" />
+    <corners android:radius="14dp" />
 </shape>

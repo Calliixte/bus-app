@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+
 # Compile l'APK Android dans un conteneur isolé (aucun SDK Android ni Android Studio requis sur la machine hôte)
 FROM eclipse-temurin:17-jdk AS builder
 
@@ -26,10 +28,12 @@ WORKDIR /build
 
 COPY gradle ./gradle
 COPY gradlew settings.gradle build.gradle gradle.properties ./
-RUN chmod +x ./gradlew && ./gradlew --version
+RUN --mount=type=cache,target=/root/.gradle \
+    chmod +x ./gradlew && ./gradlew --version
 
 COPY app ./app
-RUN ./gradlew assembleDebug --no-daemon \
+RUN --mount=type=cache,target=/root/.gradle \
+    ./gradlew assembleDebug --no-daemon \
     && mkdir -p /apk \
     && cp app/build/outputs/apk/debug/app-debug.apk /apk/mes-arrets.apk
 

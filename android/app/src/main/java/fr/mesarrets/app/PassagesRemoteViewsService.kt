@@ -7,6 +7,7 @@ import org.json.JSONArray
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import android.widget.RemoteViewsService.RemoteViewsFactory
+import java.util.Locale
 
 /**
  * Données de la timeline « 2 prochaines heures » du widget, par appWidgetId.
@@ -49,9 +50,10 @@ object WidgetPassagesStore {
 }
 
 /**
- * Collection widget Android : une ListView scrollable verticalement dans le widget
- * de l'écran externe (FlexWindow). Le Code Lab Samsung Flex Window implémente le
- * même principe ; les swipes horizontaux restent gérés par le lanceur de couverture.
+ * Collection widget Android : une ListView scrollable verticalement dans le
+ * widget FlexWindow. Trois types de vues hétérogènes composent la même
+ * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1),
+ * puis lignes compactes.
  */
 class PassagesRemoteViewsService : RemoteViewsService() {
 
@@ -85,61 +87,176 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         override fun getCount(): Int = items.size
 
         override fun getViewAt(position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_passage_row)
-            if (position < 0 || position >= items.size) return rv
+            if (position < 0 || position >= items.size) {
+                return RemoteViews(context.packageName, R.layout.widget_passage_row)
+            }
+            return when (position) {
+                POSITION_HERO -> buildHero(items[position], position)
+                POSITION_SECONDARY -> buildSecondary(items[position], position)
+                else -> buildRow(items[position], position)
+            }
+        }
 
-            val a = items[position]
-            val (cd, imminent) = WidgetFormat.countdown(a.t)
-            val min = WidgetFormat.minutes(a.t)
-            val soon = imminent || (min in 0..4)
+        /** Héros 80 dp : même focus block que B1/B2, Now Bar absorbée. */
+        private fun buildHero(a: Arrival, position: Int): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_hero)
+            val minutes = WidgetFormat.minutes(a.t)
+            val due = minutes <= 0
+            val soon = minutes in 0..3
+            val (cd, _) = WidgetFormat.countdown(a.t)
+            val badge = a.lineName.ifEmpty { "?" }
+            val dest = a.dest.ifEmpty { "—" }
+            val label = if (due) {
+                context.getString(R.string.widget_hero_dock)
+            } else {
+                context.getString(R.string.widget_hero_next)
+            }.uppercase(Locale.FRANCE)
+
+            rv.setTextViewText(R.id.hero_cd, cd)
+            rv.setTextViewText(R.id.hero_hm, WidgetFormat.hm(a.t))
+            rv.setTextViewText(R.id.hero_meta, "$label · $badge")
+            rv.setTextViewText(
+                R.id.hero_dest,
+                if (due) {
+                    "→ $dest · " + context.getString(R.string.widget_hero_leave_now)
+                } else {
+                    "→ $dest"
+                }
+            )
+            bindBadge(rv, R.id.hero_badge, badge, a.lineColor, a.lineText)
+
+            if (soon) {
+                rv.setInt(R.id.hero_root, "setBackgroundResource", R.drawable.widget_hero_bg_hot)
+                rv.setTextColor(R.id.hero_cd, WidgetFormat.SOON)
+                rv.setTextColor(R.id.hero_meta, WidgetFormat.SOON)
+                rv.setTextColor(R.id.hero_dot, WidgetFormat.SOON)
+            } else {
+                rv.setInt(R.id.hero_root, "setBackgroundResource", R.drawable.widget_hero_bg)
+                rv.setTextColor(R.id.hero_cd, WidgetFormat.INK)
+                rv.setTextColor(R.id.hero_meta, WidgetFormat.BRAND)
+                rv.setTextColor(R.id.hero_dot, WidgetFormat.BRAND)
+            }
+
+            rv.setOnClickFillInIntent(
+                R.id.hero_root,
+                Intent().putExtra(Constants.EXTRA_PASSAGE_POSITION, position)
+            )
+            val spoken = context.getString(
+                R.string.widget_passage_a11y,
+                badge,
+                dest,
+                cd,
+                WidgetFormat.hm(a.t)
+            )
+            rv.setContentDescription(
+                R.id.hero_root,
+                if (due) spoken else context.getString(R.string.widget_a11y_next) + ". " + spoken
+            )
+            return rv
+        }
+
+        /** Secondaire 48 dp : le passage suivant, même poids de carte que les lignes. */
+        private fun buildSecondary(a: Arrival, position: Int): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_secondary)
+            val minutes = WidgetFormat.minutes(a.t)
+            val soon = minutes in 0..3
+            val (cd, _) = WidgetFormat.countdown(a.t)
+            val badge = a.lineName.ifEmpty { "?" }
+
+            rv.setTextViewText(R.id.sec_cd, cd)
+            rv.setTextColor(R.id.sec_cd, if (soon) WidgetFormat.SOON else WidgetFormat.INK)
+            rv.setTextViewText(R.id.sec_dest, "→ " + a.dest.ifEmpty { "—" })
+            rv.setTextViewText(R.id.sec_hm, WidgetFormat.hm(a.t))
+            bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText)
+
+            rv.setOnClickFillInIntent(
+                R.id.sec_root,
+                Intent().putExtra(Constants.EXTRA_PASSAGE_POSITION, position)
+            )
+            rv.setContentDescription(
+                R.id.sec_root,
+                context.getString(
+                    R.string.widget_passage_a11y,
+                    badge,
+                    a.dest.ifEmpty { "—" },
+                    cd,
+                    WidgetFormat.hm(a.t)
+                )
+            )
+            return rv
+        }
+
+        /** Ligne 48 dp : heure, badge, destination, countdown. */
+        private fun buildRow(a: Arrival, position: Int): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_passage_row)
+            val minutes = WidgetFormat.minutes(a.t)
+            val soon = minutes in 0..3
+            val (cd, _) = WidgetFormat.countdown(a.t)
+            val badge = a.lineName.ifEmpty { "?" }
 
             rv.setTextViewText(R.id.row_hm, WidgetFormat.hm(a.t))
-            rv.setTextViewText(R.id.row_dest, a.dest.ifEmpty { "—" })
+            rv.setTextViewText(R.id.row_dest, "→ " + a.dest.ifEmpty { "—" })
             rv.setTextViewText(R.id.row_cd, cd)
             rv.setTextColor(
                 R.id.row_cd,
                 when {
                     soon -> WidgetFormat.SOON
-                    min > 20 -> WidgetFormat.MUTE
+                    minutes > 20 -> WidgetFormat.MUTE
                     else -> WidgetFormat.INK
                 }
             )
-            rv.setInt(
-                R.id.row_cd,
-                "setBackgroundResource",
-                if (soon) R.drawable.widget_cd_soon_bg else R.drawable.widget_cd_pill_bg
-            )
+            bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText)
 
-            rv.setTextViewText(R.id.row_badge, a.lineName.ifEmpty { "?" })
-            rv.setInt(R.id.row_badge, "setBackgroundColor", WidgetFormat.color(a.lineColor))
-            rv.setTextColor(R.id.row_badge, WidgetFormat.color(a.lineText, "#FFFFFF"))
-            rv.setTextColor(
-                R.id.row_dot,
-                if (position == 0) WidgetFormat.SOON
-                else WidgetFormat.color(a.lineColor, "#00D4B4")
-            )
-
-            // Un seul template de PendingIntent pour toute la collection : chaque ligne
-            // n'ajoute que sa position via un fillInIntent (documenté par Android).
             rv.setOnClickFillInIntent(
                 R.id.row_root,
                 Intent().putExtra(Constants.EXTRA_PASSAGE_POSITION, position)
             )
+            rv.setContentDescription(
+                R.id.row_root,
+                context.getString(
+                    R.string.widget_passage_a11y,
+                    badge,
+                    a.dest.ifEmpty { "—" },
+                    cd,
+                    WidgetFormat.hm(a.t)
+                )
+            )
             return rv
+        }
+
+        private fun bindBadge(
+            rv: RemoteViews,
+            viewId: Int,
+            label: String,
+            color: String,
+            textColor: String
+        ) {
+            rv.setTextViewText(viewId, label)
+            rv.setInt(viewId, "setBackgroundColor", WidgetFormat.color(color))
+            rv.setTextColor(viewId, WidgetFormat.color(textColor, "#FFFFFF"))
         }
 
         override fun getLoadingView(): RemoteViews =
             RemoteViews(context.packageName, R.layout.widget_passage_row).apply {
                 setTextViewText(R.id.row_hm, "")
                 setTextViewText(R.id.row_badge, "…")
-                setTextViewText(R.id.row_dest, "")
-                setTextViewText(R.id.row_cd, "…")
+                setInt(R.id.row_badge, "setBackgroundColor", WidgetFormat.MUTE)
+                setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
+                setTextViewText(R.id.row_cd, "")
             }
 
-        override fun getViewTypeCount(): Int = 1
+        override fun getViewTypeCount(): Int = VIEW_TYPE_COUNT
 
         override fun getItemId(position: Int): Long = position.toLong()
 
         override fun hasStableIds(): Boolean = false
+
+        companion object {
+            // Le RemoteViewsAdapter déduit le type de vue du layoutId de chaque
+            // RemoteViews : 3 layouts distincts = 3 types, pas de getItemViewType.
+            private const val POSITION_HERO = 0
+            private const val POSITION_SECONDARY = 1
+            private const val VIEW_TYPE_COUNT = 3
+        }
     }
 }

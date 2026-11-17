@@ -1,76 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Une ligne de la timeline « 2 prochaines heures » du widget (collection ListView).
+<!-- Ligne 48 dp de la timeline « 2 prochaines heures » (items 2…n).
      Uniquement des vues compatibles RemoteViews : LinearLayout / TextView. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row_root"
     android:layout_width="match_parent"
-    android:layout_height="44dp"
+    android:layout_height="48dp"
+    android:background="@drawable/widget_row_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="10dp"
-    android:paddingEnd="4dp">
-
-    <TextView
-        android:id="@+id/row_dot"
-        android:layout_width="12dp"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:text="●"
-        android:textColor="#00D4B4"
-        android:textSize="11sp" />
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
 
     <TextView
         android:id="@+id/row_hm"
-        android:layout_width="32dp"
+        android:layout_width="34dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="3dp"
-        android:fontFamily="sans-serif-condensed"
+        android:fontFamily="monospace"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:text="9:44"
+        android:text="9:55"
         android:textColor="#7E93A1"
-        android:textSize="10.5sp"
-        android:textStyle="bold" />
+        android:textSize="10sp" />
 
     <TextView
         android:id="@+id/row_badge"
         android:layout_width="wrap_content"
-        android:layout_height="20dp"
-        android:layout_marginStart="4dp"
-        android:background="#00A88F"
-        android:gravity="center"
-        android:minWidth="30dp"
-        android:maxLines="1"
+        android:layout_height="18dp"
+        android:layout_marginStart="6dp"
+        android:background="#3164A8"
         android:ellipsize="end"
-        android:paddingHorizontal="4dp"
-        android:text="4202"
+        android:fontFamily="sans-serif-condensed"
+        android:gravity="center"
+        android:maxLines="1"
+        android:minWidth="26dp"
+        android:paddingHorizontal="5dp"
+        android:text="D"
         android:textColor="#FFFFFF"
-        android:textSize="10.5sp"
+        android:textSize="10sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/row_dest"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginStart="8dp"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:text="Aunettes"
-        android:textColor="#EEF4F7"
-        android:textSize="11sp" />
+        android:text="→ Juvisy · Paris Gare de Lyon"
+        android:textColor="#A4B6C1"
+        android:textSize="12sp" />
 
     <TextView
         android:id="@+id/row_cd"
-        android:layout_width="46dp"
-        android:layout_height="22dp"
-        android:layout_marginStart="4dp"
-        android:background="@drawable/widget_cd_pill_bg"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="end"
         android:fontFamily="sans-serif-condensed"
-        android:gravity="center"
+        android:gravity="end"
+        android:includeFontPadding="false"
         android:maxLines="1"
-        android:text="3 min"
+        android:text="14 min"
         android:textColor="#EEF4F7"
-        android:textSize="11sp"
+        android:textSize="14sp"
         android:textStyle="bold" />
 
 </LinearLayout>

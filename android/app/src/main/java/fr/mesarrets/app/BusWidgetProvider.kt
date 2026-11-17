@@ -10,18 +10,21 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import android.widget.RemoteViews
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.roundToInt
 
 /**
- * Widget Android « Mes arrêts — Glance timeline » : liste scrollable sur les 2
- * prochaines heures (collection widget ListView), compatible avec l'écran externe
- * FlexWindow du Galaxy Z Flip 7 (zone des caméras préservée, gestures One UI).
+ * Widget Android « Mes arrêts » v3 : miroir de l'interface interne (B1/B2)
+ * recomposé pour le FlexWindow 352 × 339 dp du Galaxy Z Flip 7.
+ *
+ * En-tête 48 dp (arrêt + ⇄/↻), collection scrollable sur 2 h (héros 80 dp,
+ * secondaire 48 dp, lignes 48 dp), dock 48 dp. Le padding bas de 64 dp réserve
+ * la zone caméras du cover ; l'écran d'accueil garde 8 dp.
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -89,6 +92,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     }
                 }
                 Constants.ACTION_SELECT_TAB -> {
+                    // Compatibilité avec les anciens widgets encore configurés
+                    // avec les onglets ; la v3 passe par ⇄ et l'écran de config.
                     val tabUid = intent.getStringExtra(Constants.EXTRA_TAB_UID)
                     if (!tabUid.isNullOrEmpty()) {
                         for (id in ids) {
@@ -148,9 +153,14 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val executor = Executors.newSingleThreadExecutor()
         private val PARIS_ZONE = ZoneId.of("Europe/Paris")
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
+        private const val HORIZON_SECONDS = 7200L
 
-        private val COLOR_BG_DARK = android.graphics.Color.parseColor("#0C1216")
-        private val COLOR_MUTE = WidgetFormat.MUTE
+        // Padding du canvas FlexWindow : 12 dp de côtés, 8 dp en haut, 64 dp en bas
+        // pour les caméras et l'horloge système. L'écran d'accueil garde 8 dp.
+        private const val PAD_SIDE_DP = 12
+        private const val PAD_TOP_DP = 8
+        private const val PAD_BOTTOM_COVER_DP = 64
+        private const val PAD_BOTTOM_HOME_DP = 8
 
         fun getAllWidgetIds(context: Context, mgr: AppWidgetManager): IntArray {
             val innerIds = mgr.getAppWidgetIds(ComponentName(context, BusWidgetProvider::class.java))
@@ -248,12 +258,78 @@ open class BusWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun attachInteractionsAndTabs(
+        /**
+         * Détecte le FlexWindow : soit le receiver cover dédié, soit le host Samsung
+         * qui annonce le plein écran 352 × 339 dp (minWidth/minHeight ≥ 300).
+         * Un widget d'accueil redimensionné à 352 × 339 garde minWidth = 110 dp,
+         * donc il n'est pas confondu avec le cover.
+         */
+        private fun isCoverWidget(
+            mgr: AppWidgetManager,
+            appWidgetId: Int
+        ): Boolean {
+            val providerName = try {
+                mgr.getAppWidgetInfo(appWidgetId)?.provider?.className
+            } catch (_: Throwable) {
+                null
+            }
+            if (providerName == CoverBusWidgetProvider::class.java.name) return true
+            val options = try {
+                mgr.getAppWidgetOptions(appWidgetId)
+            } catch (_: Throwable) {
+                null
+            } ?: return false
+            val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            return minWidth >= 300 && minHeight >= 300
+        }
+
+        /** Applique le fond et les marges du canvas (64 dp de zone caméras sur le cover). */
+        private fun applyRootChrome(
+            context: Context,
+            views: RemoteViews,
+            cover: Boolean
+        ) {
+            val density = context.resources.displayMetrics.density
+            fun dp(value: Int) = (value * density).roundToInt()
+            views.setViewPadding(
+                R.id.widget_root,
+                dp(PAD_SIDE_DP),
+                dp(PAD_TOP_DP),
+                dp(PAD_SIDE_DP),
+                dp(if (cover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP)
+            )
+            views.setInt(
+                R.id.widget_root,
+                "setBackgroundResource",
+                if (cover) R.drawable.widget_screen_bg_cover else R.drawable.widget_screen_bg
+            )
+        }
+
+        /** Titre compact : « Ratisbonne · Q3952 » pour distinguer deux quais au même arrêt. */
+        private fun widgetTitle(stop: StopConfig): String {
+            val base = ConfigStore.baseStopName(stop.name)
+            val hint = stop.name.substringAfter(" (", "").removeSuffix(")").trim()
+            val hintParts = hint.split(" ", limit = 2)
+            val shortHint = when {
+                hintParts.size == 2 && hintParts[0].equals("Quai", ignoreCase = true) ->
+                    "Q" + hintParts[1].trim()
+                hintParts.size == 2 && hintParts[0].equals("Voie", ignoreCase = true) ->
+                    "V" + hintParts[1].trim()
+                else -> ""
+            }
+            return if (shortHint.isNotEmpty() && base.isNotEmpty()) "$base · $shortHint" else base
+        }
+
+        /** En-tête v3 : titre d'arrêt (config), sous-titre live, ⇄ et ↻. */
+        private fun bindHeader(
             context: Context,
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int,
             views: RemoteViews,
-            currentStop: StopConfig?
+            stop: StopConfig?,
+            subtitle: String,
+            liveDotColor: Int
         ) {
             val providerClass = providerClassFor(appWidgetManager, appWidgetId)
 
@@ -278,64 +354,22 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
 
             views.setOnClickPendingIntent(R.id.widget_title_box, configWidgetPending)
-            views.setOnClickPendingIntent(R.id.widget_updated_at, configWidgetPending)
 
-            val (visibleTabs, counterText) = ConfigStore.getVisibleTabsWindow(context, currentStop?.uid)
-            val tabIds = intArrayOf(R.id.widget_tab_1, R.id.widget_tab_2, R.id.widget_tab_3)
-            val currentStopUid = currentStop?.uid
-            val currentBase = currentStop?.let { ConfigStore.baseStopName(it.name) } ?: ""
-
-            views.setTextViewText(
-                R.id.widget_updated_at,
-                if (counterText.isNotEmpty()) "$counterText ▾" else "▾"
+            val title = stop?.let { widgetTitle(it) } ?: context.getString(R.string.app_name)
+            views.setTextViewText(R.id.widget_stop_name, title)
+            views.setTextViewText(R.id.widget_subtitle, subtitle)
+            views.setTextColor(R.id.widget_live_dot, liveDotColor)
+            views.setContentDescription(
+                R.id.widget_title_box,
+                context.getString(R.string.widget_title_action) + " — " + title
             )
-
-            if (visibleTabs.isEmpty()) {
-                views.setViewVisibility(R.id.widget_tab_1, View.VISIBLE)
-                views.setTextViewText(R.id.widget_tab_1, currentBase.ifEmpty { "Mes arrêts" })
-                views.setInt(R.id.widget_tab_1, "setBackgroundResource", R.drawable.widget_tab_active_bg)
-                views.setTextColor(R.id.widget_tab_1, COLOR_BG_DARK)
-                views.setOnClickPendingIntent(R.id.widget_tab_1, configWidgetPending)
-                views.setViewVisibility(R.id.widget_tab_2, View.GONE)
-                views.setViewVisibility(R.id.widget_tab_3, View.GONE)
-            } else {
-                for (i in tabIds.indices) {
-                    val tabViewId = tabIds[i]
-                    if (i < visibleTabs.size) {
-                        val (tabUid, tabLabel) = visibleTabs[i]
-                        val isTabActive = currentStopUid == tabUid
-                        views.setViewVisibility(tabViewId, View.VISIBLE)
-                        views.setTextViewText(tabViewId, tabLabel)
-                        views.setInt(
-                            tabViewId,
-                            "setBackgroundResource",
-                            if (isTabActive) R.drawable.widget_tab_active_bg else R.drawable.widget_btn_bg
-                        )
-                        views.setTextColor(tabViewId, if (isTabActive) COLOR_BG_DARK else COLOR_MUTE)
-
-                        views.setOnClickPendingIntent(
-                            tabViewId,
-                            buildBroadcastPendingIntent(
-                                context,
-                                providerClass,
-                                appWidgetId,
-                                Constants.ACTION_SELECT_TAB,
-                                extraTabUid = tabUid
-                            )
-                        )
-                    } else {
-                        views.setViewVisibility(tabViewId, View.GONE)
-                    }
-                }
-            }
         }
 
         /**
-         * Alimente la collection ListView : données en mémoire (WidgetPassagesStore),
-         * adapter RemoteViewsService, empty view, template de clic et replis de scroll.
+         * Alimente la collection ListView : données persistées, adapter
+         * RemoteViewsService, empty view, template de clic et dock de scroll.
          * Le provider a déjà fait le réseau sur son executor avant d'appeler ceci.
          */
-        @Suppress("DEPRECATION")
         private fun bindCollection(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -347,23 +381,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
             emptyPending: PendingIntent
         ) {
             WidgetPassagesStore.set(context, appWidgetId, rows)
-            val endHm = TIME_FMT.format(Instant.now().plusSeconds(7200))
-            views.setTextViewText(R.id.widget_empty, message ?: "Aucun passage prévu sur les 2 h")
-            views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
-            views.setViewVisibility(R.id.widget_rail, if (rows.isEmpty()) View.GONE else View.VISIBLE)
-            views.setViewVisibility(
-                R.id.widget_scroll_controls,
-                if (rows.size > 3) View.VISIBLE else View.GONE
-            )
             views.setTextViewText(
-                R.id.widget_count,
-                if (rows.isEmpty()) "— · 2 h" else "${rows.size} passages · → $endHm"
+                R.id.widget_empty,
+                message ?: context.getString(R.string.widget_empty_no_passage)
             )
-
-            val now = Instant.now()
-            views.setTextViewText(R.id.widget_hour_1, TIME_FMT.format(now))
-            views.setTextViewText(R.id.widget_hour_2, TIME_FMT.format(now.plusSeconds(3600)))
-            views.setTextViewText(R.id.widget_hour_3, endHm)
+            views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -372,8 +394,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
             views.setEmptyView(R.id.widget_passages_list, R.id.widget_empty)
             views.setPendingIntentTemplate(R.id.widget_passages_list, rowPending)
-            // Pas de reset de scroll ici : seul le bouton « ↑ Prochain » (ACTION_SCROLL_TOP)
-            // remet la liste en haut, pour ne pas y ramener l'utilisateur à chaque refresh.
+            // Pas de reset de scroll ici : seul le bouton « ↑ Prochain »
+            // ramène la liste en tête, pour ne pas déplacer l'utilisateur à chaque refresh.
 
             val providerClass = providerClassFor(appWidgetManager, appWidgetId)
             views.setOnClickPendingIntent(
@@ -383,10 +405,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(
                 R.id.widget_scroll_down,
                 buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_SCROLL_NEXT)
-            )
-            views.setOnClickPendingIntent(
-                R.id.widget_count,
-                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_REFRESH_WIDGET)
             )
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
@@ -402,6 +420,19 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             )
 
+        private fun liveDotColor(rows: List<Arrival>): Int = when {
+            rows.isEmpty() -> WidgetFormat.MUTE
+            WidgetFormat.isSoon(rows.first().t) -> WidgetFormat.SOON
+            else -> WidgetFormat.BRAND
+        }
+
+        private fun subtitleWithCount(context: Context, rows: List<Arrival>, nowHm: String, endHm: String) =
+            if (rows.isEmpty()) {
+                context.getString(R.string.widget_subtitle_horizon, nowHm, endHm)
+            } else {
+                context.getString(R.string.widget_subtitle_count, rows.size, nowHm, endHm)
+            }
+
         private fun renderWidgetImmediate(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -410,9 +441,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_bus)
                 val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
-                attachInteractionsAndTabs(context, appWidgetManager, appWidgetId, views, stop)
                 val apiKey = ConfigStore.getApiKey(context)
-                val nowHm = TIME_FMT.format(Instant.now())
+                val now = Instant.now()
+                val nowHm = TIME_FMT.format(now)
+                val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
+
+                applyRootChrome(context, views, isCoverWidget(appWidgetManager, appWidgetId))
 
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -428,31 +462,48 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
                 val rows: List<Arrival>
                 val message: String?
+                val subtitle: String
                 when {
                     stop == null -> {
                         rows = emptyList()
-                        message = "Appuie ici pour ajouter un arrêt"
+                        message = context.getString(R.string.widget_empty_no_stop)
+                        subtitle = context.getString(R.string.widget_subtitle_no_stop)
                     }
                     apiKey.isEmpty() -> {
                         rows = emptyList()
-                        message = "Clé API PRIM manquante — appuie ici"
+                        message = context.getString(R.string.widget_empty_no_key)
+                        subtitle = context.getString(R.string.widget_subtitle_no_key)
                     }
                     else -> {
                         val cached = StopsService.peekDeparturesForWidget(stop.uid)
                         rows = cached?.arrivals ?: emptyList()
                         message = when {
-                            cached == null -> "Actualisation…"
+                            cached == null -> context.getString(R.string.widget_empty_loading)
                             cached.error != null -> cached.error
-                            rows.isEmpty() -> "Aucun passage prévu sur les 2 h"
+                            rows.isEmpty() -> context.getString(R.string.widget_empty_no_passage)
                             else -> null
+                        }
+                        subtitle = when {
+                            cached == null -> context.getString(
+                                R.string.widget_subtitle_loading,
+                                nowHm,
+                                endHm
+                            )
+                            cached.error != null -> context.getString(R.string.widget_subtitle_error)
+                            else -> subtitleWithCount(context, rows, nowHm, endHm)
                         }
                     }
                 }
-                // Le compteur d'onglets reste affiché : on ne le remplace par l'heure
-                // que dans les états sans arrêt / sans clé (comme dans l'ancienne version).
-                if (stop == null || apiKey.isEmpty()) {
-                    views.setTextViewText(R.id.widget_updated_at, nowHm)
-                }
+
+                bindHeader(
+                    context = context,
+                    appWidgetManager = appWidgetManager,
+                    appWidgetId = appWidgetId,
+                    views = views,
+                    stop = stop,
+                    subtitle = subtitle,
+                    liveDotColor = liveDotColor(rows)
+                )
 
                 bindCollection(
                     context = context,
@@ -493,7 +544,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
         ) {
             val views = RemoteViews(context.packageName, R.layout.widget_bus)
             val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
-            attachInteractionsAndTabs(context, appWidgetManager, appWidgetId, views, stop)
             val apiKey = ConfigStore.getApiKey(context)
 
             if (stop == null || apiKey.isEmpty()) {
@@ -523,6 +573,25 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 Constants.ACTION_REFRESH_WIDGET
             )
 
+            val now = Instant.now()
+            val nowHm = TIME_FMT.format(now)
+            val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
+            applyRootChrome(context, views, isCoverWidget(appWidgetManager, appWidgetId))
+
+            val subtitle = when {
+                result.error != null -> context.getString(R.string.widget_subtitle_error)
+                else -> subtitleWithCount(context, result.arrivals, nowHm, endHm)
+            }
+            bindHeader(
+                context = context,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                views = views,
+                stop = stop,
+                subtitle = subtitle,
+                liveDotColor = liveDotColor(result.arrivals)
+            )
+
             bindCollection(
                 context = context,
                 appWidgetManager = appWidgetManager,
@@ -530,7 +599,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 views = views,
                 rows = result.arrivals,
                 message = result.error
-                    ?: if (result.arrivals.isEmpty()) "Aucun passage prévu sur les 2 h" else null,
+                    ?: if (result.arrivals.isEmpty()) {
+                        context.getString(R.string.widget_empty_no_passage)
+                    } else {
+                        null
+                    },
                 rowPending = buildRowPendingIntent(context, appWidgetId, openAppIntent),
                 emptyPending = refreshPending
             )

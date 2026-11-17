@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Focus block « prochain passage » : voile marque + carte, comme B1. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#4000D4B4"
+        android:centerColor="#17232B"
+        android:endColor="#141E25" />
+    <stroke
+        android:width="1dp"
+        android:color="#4D00D4B4" />
+    <corners android:radius="20dp" />
+</shape>

@@ -85,7 +85,7 @@ Les fichiers d'origine, avant découpage, sont conservés tels quels dans `.orig
 
 Le dossier **[`android/`](./android/README.md)** contient une version Android native et autonome de l'application (`minSdk 26`, `targetSdk 35`), adaptée au **Samsung Galaxy Z Flip 7** (écran pliable 22:9, Mode Flex à 90°, et écran externe *Flex Window*).
 
-Elle fonctionne sans serveur externe (la clé PRIM et les arrêts sont stockés sur le téléphone) et expose un **widget d'écran d'accueil** (`Mes arrêts — Prochains passages`) permettant d'afficher au choix **toutes les lignes passant à un arrêt sur un même widget** (avec le badge coloré de chaque ligne sur chaque passage) ou une ligne précise, de rafraîchir en 1 tap (**↻**) ou de basculer d'arrêt (**⇄**).
+Elle fonctionne sans serveur externe (la clé PRIM et les arrêts sont stockés sur le téléphone) et expose un **widget** (`Mes arrêts — Prochains passages`) qui reprend la hiérarchie de l’écran interne : en-tête 48 dp avec **⇄** / **↻**, héros 80 dp pour le prochain passage, secondaire et lignes de 48 dp, dock **↑ Prochain / ⌄ Suite**. Sur le **FlexWindow**, il occupe le plein écran `352×339 dp` avec 64 dp réservés aux caméras ; sur l’écran d’accueil, il reste en 4×2. Il permet d'afficher au choix **toutes les lignes passant à un arrêt sur un même widget** (avec le badge coloré de chaque ligne sur chaque passage) ou une ligne précise.
 
 ### Récupérer le fichier APK (`mes-arrets.apk`)
 
@@ -94,7 +94,7 @@ Elle fonctionne sans serveur externe (la clé PRIM et les arrêts sont stockés 
    cd android
    DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
    ```
-   *(Ou sans BuildKit : `docker build --target builder -t mes-arrets-apk android && docker create --name tmp-apk mes-arrets-apk && mkdir -p android/dist && docker cp tmp-apk:/apk/mes-arrets.apk android/dist/mes-arrets.apk && docker rm tmp-apk`)*
+   *(Docker 23+ avec BuildKit, activé par défaut : le cache Gradle est conservé entre deux builds.)*
    → L'APK est généré dans **`android/dist/mes-arrets.apk`**.
 
 2. **Avec Android Studio** :

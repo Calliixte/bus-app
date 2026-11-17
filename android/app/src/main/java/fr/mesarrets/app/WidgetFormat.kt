@@ -15,6 +15,7 @@ object WidgetFormat {
     val SOON: Int = Color.parseColor("#FF6B4A")
     val INK: Int = Color.parseColor("#EEF4F7")
     val MUTE: Int = Color.parseColor("#7E93A1")
+    val BRAND: Int = Color.parseColor("#00D4B4")
 
     fun hm(isoTime: String): String = try {
         TIME_FMT.format(Instant.parse(isoTime))
@@ -40,6 +41,9 @@ object WidgetFormat {
     } catch (_: Exception) {
         -1L
     }
+
+    /** Urgence visuelle : même seuil que la timeline historique (≤ 3 min). */
+    fun isSoon(isoTime: String): Boolean = minutes(isoTime) in 0..3
 
     fun color(hex: String?, fallback: String = "#00A88F"): Int = try {
         if (!hex.isNullOrEmpty() && hex.startsWith("#")) Color.parseColor(hex)

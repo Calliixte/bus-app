@@ -8,5 +8,8 @@ local.properties
 !dist/mes-arrets.apk
 *.aab
 *.keystore
+# Clé de debug volontairement versionnée pour garder une signature stable
+# entre les releases (permet adb install -r sans désinstallation).
+!debug.keystore
 *.jks
 out/

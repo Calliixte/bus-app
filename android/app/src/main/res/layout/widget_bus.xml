@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Widget « Mes arrêts » v3 : miroir de l'écran interne (B1/B2), recomposé pour
-  le FlexWindow 361 × 399 dp du Z Flip 7 et pour les cibles tactiles de 48 dp.
+  le FlexWindow du Z Flip 7 et pour les cibles tactiles de 48 dp.
   En-tête 48 dp + liste (héros 80 / secondaire 48 / lignes 48).
-  Toute la hauteur restante va à la liste : 273 dp sur le cover, 134 dp en 4 × 2.
+  Aucune hauteur fixe : la liste (weight 1) occupe toute la surface allouée
+  par le host, soit 213 dp dans un slot cover 352 × 339 dp, davantage si le
+  host donne le canvas complet, et 134 dp sur l'écran d'accueil 4 × 2.
   Le padding bas est appliqué par le provider : 64 dp sur le cover, 8 dp sur
   l'écran d'accueil. Aucun contrôle interactif dans la zone caméras.
 -->

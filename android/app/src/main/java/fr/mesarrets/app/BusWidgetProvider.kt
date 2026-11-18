@@ -4,6 +4,7 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -21,12 +22,14 @@ import kotlin.math.roundToInt
 
 /**
  * Widget Android « Mes arrêts » v3 : miroir de l'interface interne (B1/B2)
- * recomposé pour le canvas FlexWindow 361 × 399 dp du Galaxy Z Flip 7.
+ * recomposé pour le FlexWindow du Galaxy Z Flip 7.
  *
+ * Le layout ne suppose aucune taille fixe : la racine est en match_parent et la
+ * liste en weight 1, donc il remplit toute la surface que le host Samsung
+ * alloue à l'emplacement 4 × 4 (demandé via targetCell dans le provider cover).
  * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable sur 2 h (héros 80 dp,
- * secondaire 48 dp, lignes 48 dp) qui occupe toute la hauteur restante. Le
- * padding bas de 64 dp réserve la zone caméras du cover ; l'écran d'accueil
- * garde 8 dp.
+ * secondaire 48 dp, lignes 48 dp). Le padding bas de 64 dp réserve la zone
+ * caméras du cover ; l'écran d'accueil garde 8 dp.
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -176,6 +179,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 Log.i(
                     TAG,
                     "widget $appWidgetId cover=$cover " +
+                        "host=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, -1)} " +
                         "min=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)}" +
                         "x${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)} " +
                         "max=${options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)}" +
@@ -284,9 +288,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
         /**
          * Détecte le FlexWindow : le receiver cover dédié est la source fiable.
-         * L'ancien heuristic (minWidth/minHeight ≥ 300) reste utile pour un
-         * widget d'accueil déjà présent sur le cover avant la séparation des
-         * deux receivers.
+         * Les signaux secondaires servent au widget d'accueil que l'utilisateur
+         * aurait ajouté sur le cover : un grand emplacement, ou un host qui
+         * s'annonce keyguard (le cover Samsung rapporte cette catégorie) avec
+         * une hauteur d'au moins 300 dp. Un widget 4 × 2 sur l'écran de
+         * verrouillage interne reste trop court pour être confondu.
          */
         private fun isCoverWidget(
             mgr: AppWidgetManager,
@@ -305,7 +311,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
             } ?: return false
             val minWidth = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
             val minHeight = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            return minWidth >= 300 && minHeight >= 300
+            val keyguardHost = options.getInt(
+                AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, -1
+            ) == AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD
+            return (minWidth >= 300 && minHeight >= 300) ||
+                (keyguardHost && minHeight >= COVER_FULL_HEIGHT_MIN_DP)
         }
 
         /** Applique le fond et les marges du canvas (64 dp de zone caméras sur le cover plein écran). */

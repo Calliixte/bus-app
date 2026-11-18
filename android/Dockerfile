@@ -31,6 +31,11 @@ COPY gradlew settings.gradle build.gradle gradle.properties ./
 RUN --mount=type=cache,target=/root/.gradle \
     chmod +x ./gradlew && ./gradlew --version
 
+# Clé de debug stable, versionnée dans le dépôt. Sans elle, Gradle génère un
+# nouveau ~/.android/debug.keystore à chaque build et l'APK ne peut plus être
+# installé par-dessus la version précédente (signatures incompatibles).
+COPY debug.keystore /root/.android/debug.keystore
+
 COPY app ./app
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew assembleDebug --no-daemon \

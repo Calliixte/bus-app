@@ -13,7 +13,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Plus d’onglets, de dock ni de boutons de 22 dp : la liste occupe toute la hauteur sous l’en-tête.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
-  - **FlexWindow plein écran 361 × 399 dp** sur l’écran externe : c’est le canvas logique complet du Z Flip 7 (948 × 1048 px à 420 dpi), avec **64 dp réservés en bas** pour les caméras et l’horloge système. La liste dispose ainsi de **273 dp** de haut. Le widget d’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
+  - **FlexWindow plein écran** sur l’écran externe : le widget cover garde la déclaration `352 × 339 dp` attendue par le sélecteur Samsung et demande l’emplacement **4 × 4** via `targetCellWidth/Height` ; le layout (`match_parent` + liste en `weight 1`) remplit ensuite toute la surface que le host alloue, sans taille codée en dur. **64 dp réservés en bas** pour les caméras et l’horloge système. Le widget d’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -22,7 +22,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
   - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans les feuilles de détail / widgets de l'application pour épingler directement un widget sur l'écran d'accueil.
 - **Optimisé pour le Samsung Galaxy Z Flip 7** :
   - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : option **Mode Flex** dans la feuille « Réglages » pour basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
-  - **Écran externe (Flex Window)** : le widget cover dédié expose le canvas complet `361×399dp` du Z Flip 7, avec la zone caméras préservée. Il est le seul widget proposé sur le cover ; le widget d’écran d’accueil reste redimensionnable en 4×2 / 2×2 sur l’écran interne.
+  - **Écran externe (Flex Window)** : le widget cover dédié (« Mes arrêts (Écran externe Z Flip) ») demande l’emplacement 4 × 4 avec la zone caméras préservée. Le widget d’écran d’accueil porte lui aussi la métadonnée Samsung `sub_screen` : selon le filtre du sélecteur One UI, les deux entrées peuvent apparaître sur le cover — choisir **« Mes arrêts (Écran externe Z Flip) »**, l’autre restant le format 4×2 de l’écran interne. Le widget cover porte aussi la catégorie `home_screen` (compatibilité avec le filtre du sélecteur), il peut donc apparaître dans la liste des widgets de l’écran interne : sur celui-ci, choisir « Mes arrêts — Prochains passages ».
 
 ---
 
@@ -42,6 +42,8 @@ DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
 ```
 
 *(Le Dockerfile utilise les cache mounts BuildKit pour conserver les dépendances Gradle entre deux builds : Docker 23+ avec BuildKit, activé par défaut.)*
+
+Le `debug.keystore` versionné dans `android/` est copié dans le conteneur : tous les builds partagent la **même signature**, ce qui permet d'installer une nouvelle version par-dessus l'ancienne (`adb install -r`) sans désinstaller — et donc sans perdre la clé API ni les arrêts enregistrés.
 
 Le fichier installable se trouve alors dans **`android/dist/mes-arrets.apk`**.
 
@@ -129,7 +131,7 @@ Tu peux ajouter le widget de plusieurs façons :
 ### Étape 3 : Afficher le widget ou l'application sur l'écran externe (Flex Window) du Galaxy Z Flip 7
 
 Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions importantes sur l'écran externe :
-1. **Taille du widget** : le receiver cover dédié demande le canvas complet `361×399dp` du Z Flip 7 (et non plus les `352×339dp` du Code Lab Flip 5, qui laissaient une marge sur les côtés et sous la liste), avec un padding bas de 64 dp pour les caméras et l’horloge. La liste dispose de 273 dp. Le sélecteur One UI 8 propose généralement un seul emplacement plein écran aux widgets tiers ; le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`) et n’est plus proposé sur le cover.
+1. **Taille du widget** : le receiver cover dédié déclare `352×339dp` (la taille de grille que le sélecteur Samsung accepte pour un widget tiers) et demande l’emplacement **4 × 4** avec `targetCellWidth/Height="4"`, en `widgetCategory="home_screen|keyguard"` pour apparaître quel que soit le filtre du sélecteur. Déclarer directement le canvas physique `361×399dp` fait disparaître le widget de la liste sur le Flip 7. Le layout n’a aucune hauteur fixe : il remplit la surface réellement allouée, avec 64 dp de padding bas pour les caméras et l’horloge. Le sélecteur One UI 8 propose généralement un seul emplacement plein écran aux widgets tiers ; le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`) et garde la métadonnée `sub_screen` comme filet de sécurité.
 2. **Liste blanche (allowlist) du sélecteur de widgets natif Samsung** : le menu natif *Paramètres → Écran externe → Widgets* de One UI 8 filtre les applications tierces selon une liste blanche interne (seuls les widgets signés par Samsung et quelques partenaires comme Spotify/Google/Outlook y apparaissent directement).
 
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :
@@ -142,11 +144,23 @@ L'application **Mes arrêts** intègre un mode d'affichage spécialement adapté
 
 #### Méthode 2 — Via Good Lock « LockStar » (officiel Samsung)
 1. Ouvre **Good Lock** (Galaxy Store) → installe et ouvre le module **LockStar**.
-2. Sélectionne l'écran externe (*Cover Screen*), appuie sur **+ → Widgets d'application** et ajoute le widget **Mes arrêts (Écran externe Z Flip)**. C’est le seul des deux widgets de l’application visible sur le cover.
+2. Sélectionne l'écran externe (*Cover Screen*), appuie sur **+ → Widgets d'application** et ajoute le widget **Mes arrêts (Écran externe Z Flip)** (celui qui demande le 4 × 4). Si les deux entrées de l’application sont listées, ne prends pas « Mes arrêts — Prochains passages », qui est le format 4 × 2 de l’écran interne.
 
 #### Méthode 3 — Via « CoverWidgets » (pour intégrer le widget Android directement comme page de l'écran externe)
 1. Installe **[CoverWidgets](https://play.google.com/store/apps/details?id=apps.ijp.coverwidgets)** depuis le Play Store (conçu spécifiquement pour contourner la liste blanche des widgets d'écran externe de One UI 8 sur Z Flip 7).
 2. Choisis un emplacement dans CoverWidgets → sélectionne le widget **Mes arrêts (Écran externe Z Flip)** → active l'emplacement dans *Paramètres → Écran externe → Widgets*.
+
+#### En cas de doute sur la taille réellement allouée
+
+Le provider journalise la catégorie du host et les dimensions reçues :
+
+```
+adb logcat -s BusWidget
+```
+
+Chaque ligne `widget <id> cover=… host=… min=WxH max=WxH` indique ce que Samsung a
+donné au widget ; le padding caméras de 64 dp n'est appliqué que si la hauteur
+allouée atteint 300 dp.
 
 ---
 

@@ -1,25 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget dédié au FlexWindow du Galaxy Z Flip 7.
 
-     Le canvas logique du cover est de 361,14 × 399,24 dp (948 × 1048 px à
-     420 dpi). On demande donc la totalité de ce canvas, sans plafond de
-     redimensionnement : les anciennes bornes 352 × 339 dp (Code Lab Flip 5)
-     laissaient une marge sur les côtés et sous la liste sur le Flip 7.
+     minWidth/minHeight restent volontairement aux 352 × 339 dp du Code Lab
+     Samsung : c'est la taille que le sélecteur cover de One UI 8 accepte pour
+     un widget tiers. Déclarer le canvas physique complet (361 × 399 dp) fait
+     purement disparaître le widget de la liste sur le Flip 7.
 
-     Le padding bas de 64 dp est appliqué par le provider pour laisser libres
-     les caméras et l'horloge système ; la liste va jusque-là. Le sélecteur
-     One UI 8 propose généralement un seul emplacement plein écran aux
-     widgets tiers : cette déclaration sert à remplir cet emplacement. -->
+     Ce sont des indications de grille, pas la taille finale : targetCell
+     4 × 4 demande l'emplacement plein écran, et le layout (match_parent +
+     liste en weight 1) remplit toute la surface réellement allouée par le
+     host, quelle qu'elle soit. Le widget reste redimensionnable, sans plafond
+     maxResize qui le briderait.
+
+     widgetCategory inclut home_screen en plus de keyguard : selon le modèle,
+     le sélecteur « Écran externe → Widgets » filtre sur l'une ou l'autre
+     catégorie. Le padding bas de 64 dp est appliqué par le provider pour
+     laisser libres les caméras et l'horloge système. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="361dp"
-    android:minHeight="399dp"
-    android:minResizeWidth="361dp"
-    android:minResizeHeight="399dp"
+    android:minWidth="352dp"
+    android:minHeight="339dp"
+    android:minResizeWidth="352dp"
+    android:minResizeHeight="339dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_bus"
     android:initialKeyguardLayout="@layout/widget_bus"
     android:previewLayout="@layout/widget_bus"
     android:previewImage="@drawable/widget_preview_cover"
-    android:resizeMode="none"
-    android:widgetCategory="keyguard"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen|keyguard"
     android:description="@string/widget_description" />

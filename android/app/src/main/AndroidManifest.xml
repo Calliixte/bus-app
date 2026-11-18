@@ -54,11 +54,13 @@
                 android:value="true" />
         </activity>
 
-        <!-- 1. Widget de l'écran d'accueil interne uniquement.
-             Il ne porte volontairement pas la métadonnée Samsung sub_screen :
-             sur le cover, c'est CoverBusWidgetProvider qui est proposé, avec
-             le canvas complet 361 × 399 dp. Cela évite d'ajouter par erreur
-             le widget 4 × 2 de l'écran interne sur le FlexWindow. -->
+        <!-- 1. Widget de l'écran d'accueil interne (4 × 2).
+             Il garde aussi la métadonnée Samsung sub_screen : sur certains
+             firmwares, le sélecteur « Écran externe → Widgets » ne liste que
+             les fournisseurs de catégorie home_screen. C'est donc un filet de
+             sécurité pour que l'application reste présente sur le cover. Sur
+             l'écran externe, choisir de préférence le widget n° 2 ci-dessous,
+             qui demande l'emplacement 4 × 4 plein écran. -->
         <receiver
             android:name=".BusWidgetProvider"
             android:exported="true"
@@ -72,12 +74,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/bus_widget_info" />
+            <meta-data
+                android:name="com.samsung.android.appwidget.provider"
+                android:resource="@xml/samsung_widget_cover_info" />
+            <meta-data
+                android:name="com.samsung.android.sdk.subscreen.widget.support_visibility_callback"
+                android:value="true" />
         </receiver>
 
-        <!-- 2. Widget dédié au FlexWindow Samsung (keyguard uniquement).
-             minWidth/minHeight couvrent le canvas logique complet du Flip 7 ;
-             le host One UI 8 n'expose que l'emplacement plein écran 4 × 4 aux
-             widgets tiers. -->
+        <!-- 2. Widget dédié au FlexWindow Samsung : 352 × 339 dp (taille
+             acceptée par le sélecteur cover) + targetCell 4 × 4 pour obtenir
+             l'emplacement plein écran. Catégorie home_screen|keyguard afin
+             d'apparaître quel que soit le filtre du sélecteur One UI. -->
         <receiver
             android:name=".CoverBusWidgetProvider"
             android:exported="true"

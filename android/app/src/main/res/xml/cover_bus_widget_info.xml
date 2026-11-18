@@ -14,8 +14,8 @@
 
      widgetCategory inclut home_screen en plus de keyguard : selon le modèle,
      le sélecteur « Écran externe → Widgets » filtre sur l'une ou l'autre
-     catégorie. Le padding bas de 64 dp est appliqué par le provider pour
-     laisser libres les caméras et l'horloge système. -->
+     catégorie. Le host Samsung encadre déjà la carte au-dessus de l'horloge
+     et des caméras : le padding bas du cover reste minimal (4 dp). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="352dp"
     android:minHeight="339dp"

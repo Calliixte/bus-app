@@ -28,8 +28,9 @@ import kotlin.math.roundToInt
  * liste en weight 1, donc il remplit toute la surface que le host Samsung
  * alloue à l'emplacement 4 × 4 (demandé via targetCell dans le provider cover).
  * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable sur 2 h (héros 80 dp,
- * secondaire 48 dp, lignes 48 dp). Le padding bas de 64 dp réserve la zone
- * caméras du cover ; l'écran d'accueil garde 8 dp.
+ * secondaire 48 dp, lignes 48 dp). Le host Samsung encadre déjà la carte du
+ * widget au-dessus de l'horloge et des caméras : le padding bas du cover reste
+ * donc minimal (4 dp) pour que les arrêts aillent jusqu'au bas de la carte.
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -147,13 +148,13 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
         private const val HORIZON_SECONDS = 7200L
 
-        // Padding du canvas FlexWindow : 12 dp de côtés, 8 dp en haut, 64 dp en bas
-        // pour les caméras et l'horloge système. L'écran d'accueil garde 8 dp.
-        // Si le host alloue malgré tout un emplacement court (< 300 dp), la zone
-        // caméras est hors du widget : on rend les 8 dp à la liste.
+        // Padding du canvas FlexWindow : 12 dp de côtés, 8 dp en haut, 4 dp en bas.
+        // Le host Samsung place déjà la carte du widget au-dessus de l'horloge et
+        // des caméras : un grand padding bas créerait une bande vide dans la carte.
+        // L'écran d'accueil garde 8 dp.
         private const val PAD_SIDE_DP = 12
         private const val PAD_TOP_DP = 8
-        private const val PAD_BOTTOM_COVER_DP = 64
+        private const val PAD_BOTTOM_COVER_DP = 4
         private const val PAD_BOTTOM_HOME_DP = 8
         private const val COVER_FULL_HEIGHT_MIN_DP = 300
 
@@ -318,7 +319,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 (keyguardHost && minHeight >= COVER_FULL_HEIGHT_MIN_DP)
         }
 
-        /** Applique le fond et les marges du canvas (64 dp de zone caméras sur le cover plein écran). */
+        /** Applique le fond et les marges du canvas (4 dp en bas sur le cover, 8 dp sur l'accueil). */
         private fun applyRootChrome(
             context: Context,
             views: RemoteViews,

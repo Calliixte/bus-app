@@ -320,9 +320,14 @@ def kt():
 
 def test_provider_padding_constants():
     src = kt()
-    check(re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*64\b", src) is not None,
-          "provider: PAD_BOTTOM_COVER_DP doit valoir 64 (zone caméras validée "
-          "sur l'appareil)")
+    # Le host Samsung encadre déjà la carte du widget au-dessus de l'horloge et
+    # des caméras : un grand padding bas (ex. 64 dp) crée une bande vide en bas
+    # de la carte. On fige un padding minimal (4 dp) pour que les arrêts aillent
+    # jusqu'en bas du widget.
+    m = re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*(\d+)\b", src)
+    check(m is not None and int(m.group(1)) == 4,
+          "provider: PAD_BOTTOM_COVER_DP doit valoir 4 (pas de bande vide sous "
+          "la liste ; trouvé %r)" % (m.group(1) if m else None))
     check(re.search(r"PAD_BOTTOM_HOME_DP\s*=\s*8\b", src) is not None,
           "provider: PAD_BOTTOM_HOME_DP doit valoir 8")
     check(re.search(r"COVER_FULL_HEIGHT_MIN_DP\s*=\s*300\b", src) is not None,

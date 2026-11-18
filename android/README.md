@@ -13,7 +13,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Plus d’onglets, de dock ni de boutons de 22 dp : la liste occupe toute la hauteur sous l’en-tête.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
-  - **FlexWindow plein écran** sur l’écran externe : le widget cover garde la déclaration `352 × 339 dp` attendue par le sélecteur Samsung et demande l’emplacement **4 × 4** via `targetCellWidth/Height` ; le layout (`match_parent` + liste en `weight 1`) remplit ensuite toute la surface que le host alloue, sans taille codée en dur. **64 dp réservés en bas** pour les caméras et l’horloge système. Le widget d’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
+  - **FlexWindow plein écran** sur l’écran externe : le widget cover garde la déclaration `352 × 339 dp` attendue par le sélecteur Samsung et demande l’emplacement **4 × 4** via `targetCellWidth/Height` ; le layout (`match_parent` + liste en `weight 1`) remplit ensuite toute la carte que le host alloue, jusqu’en bas (padding bas de 4 dp : le host Samsung place déjà la carte au-dessus de l’horloge et des caméras). Le widget d’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -152,7 +152,7 @@ Tu peux ajouter le widget de plusieurs façons :
 ### Étape 3 : Afficher le widget ou l'application sur l'écran externe (Flex Window) du Galaxy Z Flip 7
 
 Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions importantes sur l'écran externe :
-1. **Taille du widget** : le receiver cover dédié déclare `352×339dp` (la taille de grille que le sélecteur Samsung accepte pour un widget tiers) et demande l’emplacement **4 × 4** avec `targetCellWidth/Height="4"`, en `widgetCategory="home_screen|keyguard"` pour apparaître quel que soit le filtre du sélecteur. Déclarer directement le canvas physique `361×399dp` fait disparaître le widget de la liste sur le Flip 7. Le layout n’a aucune hauteur fixe : il remplit la surface réellement allouée, avec 64 dp de padding bas pour les caméras et l’horloge. Le sélecteur One UI 8 propose généralement un seul emplacement plein écran aux widgets tiers ; le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`) et garde la métadonnée `sub_screen` comme filet de sécurité.
+1. **Taille du widget** : le receiver cover dédié déclare `352×339dp` (la taille de grille que le sélecteur Samsung accepte pour un widget tiers) et demande l’emplacement **4 × 4** avec `targetCellWidth/Height="4"`, en `widgetCategory="home_screen|keyguard"` pour apparaître quel que soit le filtre du sélecteur. Déclarer directement le canvas physique `361×399dp` fait disparaître le widget de la liste sur le Flip 7. Le layout n’a aucune hauteur fixe : il remplit la carte réellement allouée jusqu’en bas (padding bas de 4 dp, le host Samsung encadrant déjà la carte au-dessus de l’horloge et des caméras). Le sélecteur One UI 8 propose généralement un seul emplacement plein écran aux widgets tiers ; le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`) et garde la métadonnée `sub_screen` comme filet de sécurité.
 2. **Liste blanche (allowlist) du sélecteur de widgets natif Samsung** : le menu natif *Paramètres → Écran externe → Widgets* de One UI 8 filtre les applications tierces selon une liste blanche interne (seuls les widgets signés par Samsung et quelques partenaires comme Spotify/Google/Outlook y apparaissent directement).
 
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :
@@ -180,8 +180,8 @@ adb logcat -s BusWidget
 ```
 
 Chaque ligne `widget <id> cover=… host=… min=WxH max=WxH` indique ce que Samsung a
-donné au widget ; le padding caméras de 64 dp n'est appliqué que si la hauteur
-allouée atteint 300 dp.
+donné au widget ; sur le cover, le padding bas est réduit à 4 dp pour que les
+arrêts aillent jusqu'au bas de la carte.
 
 ---
 

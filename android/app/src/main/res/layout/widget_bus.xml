@@ -4,10 +4,10 @@
   le FlexWindow du Z Flip 7 et pour les cibles tactiles de 48 dp.
   En-tête 48 dp + liste (héros 80 / secondaire 48 / lignes 48).
   Aucune hauteur fixe : la liste (weight 1) occupe toute la surface allouée
-  par le host, soit 213 dp dans un slot cover 352 × 339 dp, davantage si le
-  host donne le canvas complet, et 134 dp sur l'écran d'accueil 4 × 2.
-  Le padding bas est appliqué par le provider : 64 dp sur le cover, 8 dp sur
-  l'écran d'accueil. Aucun contrôle interactif dans la zone caméras.
+  par le host, soit 273 dp dans un slot cover 352 × 339 dp, et 134 dp sur
+  l'écran d'accueil 4 × 2. Le host Samsung encadre déjà la carte au-dessus
+  de l'horloge et des caméras : le padding bas est donc minimal sur le cover
+  (4 dp, contre 8 dp sur l'accueil) pour que la liste aille jusqu'en bas.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"

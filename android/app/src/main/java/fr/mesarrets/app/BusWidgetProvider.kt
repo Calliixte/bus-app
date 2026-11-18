@@ -614,6 +614,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val nowHm = TIME_FMT.format(now)
             val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
             val cover = isCoverWidget(appWidgetManager, appWidgetId)
+            logAllocatedSize(appWidgetManager, appWidgetId, cover)
             applyRootChrome(
                 context,
                 views,

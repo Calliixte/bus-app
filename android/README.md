@@ -47,6 +47,27 @@ Le `debug.keystore` versionné dans `android/` est copié dans le conteneur : to
 
 Le fichier installable se trouve alors dans **`android/dist/mes-arrets.apk`**.
 
+#### Tests de régression du widget
+
+```bash
+python3 android/tests/test_widget_metadata.py
+```
+
+Aucun SDK Android requis : les tests (stdlib Python) vérifient les invariants
+qui ont déjà cassé en production — la déclaration du provider cover (**352 × 339 dp**
++ `targetCell 4 × 4`, sans `maxResize` ni `resizeMode="none"` : déclarer le canvas
+physique 361 × 399 dp faisait disparaître le widget du sélecteur One UI 8), la
+présence des métadonnées Samsung `sub_screen` sur **les deux** receivers, la
+catégorie `home_screen|keyguard`, un layout **sans hauteur fixe** (la liste prend
+toute la surface allouée) et la **signature debug stable** (`debug.keystore`
+versionné et bien copié par le `Dockerfile`).
+
+Le même script est exécuté **pendant le build Docker**, avant l'assemblage de
+l'APK, puis l'APK compilé est re-vérifié avec `aapt2`/`apksigner` (métadonnées
+réellement sérialisées + empreinte de signature identique au keystore versionné).
+Une GitHub Action (`.github/workflows/android-tests.yml`) les relance à chaque
+push/PR sur `android/`.
+
 ---
 
 ### Méthode B — Avec Android Studio (interface graphique)

@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl \
         unzip \
         ca-certificates \
+        python3 \
     && rm -rf /var/lib/apt/lists/*
 
 # Installation des outils en ligne de commande Android SDK
@@ -37,10 +38,38 @@ RUN --mount=type=cache,target=/root/.gradle \
 COPY debug.keystore /root/.android/debug.keystore
 
 COPY app ./app
+COPY tests ./tests
+
+# Tests de régression du widget (taille du provider cover, catégories,
+# métadonnées Samsung, layout sans hauteur fixe…) : toute violation fait
+# échouer le build avant l'assemblage de l'APK.
+RUN python3 tests/test_widget_metadata.py
+
 RUN --mount=type=cache,target=/root/.gradle \
     ./gradlew assembleDebug --no-daemon \
     && mkdir -p /apk \
     && cp app/build/outputs/apk/debug/app-debug.apk /apk/mes-arrets.apk
+
+# Contrôle de l'APK compilé : vérifie ce qui est réellement sérialisé dans le
+# paquet (et pas seulement les sources), notamment les métadonnées du widget
+# cover qui ont fait disparaître le widget du sélecteur en v1.2.2, ainsi que la
+# signature debug qui doit rester celle de debug.keystore versionné.
+RUN BUILD_TOOLS=${ANDROID_HOME}/build-tools/35.0.0 \
+    && APK=app/build/outputs/apk/debug/app-debug.apk \
+    && $BUILD_TOOLS/apksigner verify "$APK" \
+    && $BUILD_TOOLS/aapt2 dump badging "$APK" | head -1 | grep -q "package: name='fr.mesarrets.app'" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "minWidth(0x0101013f)=352.000000dp" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "minHeight(0x01010140)=339.000000dp" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "targetCellWidth(0x01010634)=4" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "targetCellHeight(0x01010635)=4" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "widgetCategory(0x010103c4)=0x00000003" \
+    && $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q "resizeMode(0x01010363)=0x00000003" \
+    && ! $BUILD_TOOLS/aapt2 dump xmltree --file res/xml/cover_bus_widget_info.xml "$APK" | grep -q maxResize \
+    && [ "$($BUILD_TOOLS/aapt2 dump xmltree --file AndroidManifest.xml "$APK" | grep -c 'com.samsung.android.appwidget.provider')" = 2 ] \
+    && [ "$($BUILD_TOOLS/aapt2 dump xmltree --file AndroidManifest.xml "$APK" | grep -c 'support_visibility_callback')" = 2 ] \
+    && FP_KEY=$(keytool -list -keystore /root/.android/debug.keystore -storepass android | sed -n 's/.*SHA-256): //p' | tr -d ' :' | tr 'A-F' 'a-f') \
+    && FP_APK=$($BUILD_TOOLS/apksigner verify --print-certs "$APK" | sed -n 's/.*SHA-256 digest: //p' | tr -d ' ' | tr 'A-F' 'a-f') \
+    && [ -n "$FP_KEY" ] && [ "$FP_KEY" = "$FP_APK" ]
 
 FROM scratch AS export
 COPY --from=builder /apk/mes-arrets.apk /mes-arrets.apk

@@ -1,0 +1,503 @@
+#!/usr/bin/env python3
+"""Tests de régression du widget « Mes arrêts » (écran d'accueil + FlexWindow).
+
+Exécutable sans SDK Android, avec Python 3 seul :
+
+    python3 android/tests/test_widget_metadata.py     # depuis la racine du dépôt
+    python3 tests/test_widget_metadata.py           # depuis android/ (build Docker)
+
+Chaque test encode une régression réellement subie :
+
+  * v1.2.2 a déclaré le canvas physique 361 × 399 dp sur le provider cover et
+    passé en resizeMode="none" : le sélecteur « Écran externe → Widgets » de
+    One UI 8 a alors purement supprimé le widget de la liste sur le Z Flip 7.
+    Les tests figent la déclaration acceptée (352 × 339 dp + targetCell 4 × 4)
+    et interdisent maxResize / resizeMode none.
+  * v1.2.2 a aussi retiré la métadonnée Samsung sub_screen du widget d'accueil :
+    selon le filtre de catégorie du sélecteur, plus aucune entrée n'était
+    proposée. Les tests exigent la métadonnée sur les deux receivers et la
+    catégorie home_screen|keyguard sur le provider cover.
+  * Avant v1.2.3, chaque build Docker régénérait ~/.android/debug.keystore :
+    la signature changeait à chaque release et l'APK ne pouvait pas être
+    installé par-dessus le précédent. Les tests vérifient que debug.keystore
+    est versionné, valide, et bien copié par le Dockerfile.
+  * Le layout ne doit coder aucune hauteur : la liste prend tout l'espace
+    alloué (régression « les arrêts n'utilisent pas toute la hauteur »).
+
+Le même script est exécuté dans le build Docker avant l'assemblage de l'APK :
+une violation fait échouer le build.
+"""
+
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parents[1]          # …/android (ou /build dans Docker)
+ANDROID_NS = "http://schemas.android.com/apk/res/android"
+
+MANIFEST = BASE / "app/src/main/AndroidManifest.xml"
+RES = BASE / "app/src/main/res"
+COVER_INFO = RES / "xml/cover_bus_widget_info.xml"
+HOME_INFO = RES / "xml/bus_widget_info.xml"
+SAMSUNG_INFO = RES / "xml/samsung_widget_cover_info.xml"
+WIDGET_LAYOUT = RES / "layout/widget_bus.xml"
+COVER_PREVIEW = RES / "drawable/widget_preview_cover.xml"
+PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/BusWidgetProvider.kt"
+COVER_PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/CoverBusWidgetProvider.kt"
+BUILD_GRADLE = BASE / "app/build.gradle"
+DOCKERFILE = BASE / "Dockerfile"
+KEYSTORE = BASE / "debug.keystore"
+
+FAILURES = []
+CHECKS = 0
+
+
+def check(condition, message):
+    global CHECKS
+    CHECKS += 1
+    if not condition:
+        FAILURES.append(message)
+
+
+def a(el, name):
+    """Attribut android:… d'un élément, ou None."""
+    return el.get("{%s}%s" % (ANDROID_NS, name))
+
+
+def parse(path):
+    return ET.parse(path).getroot()
+
+
+def resource_file(ref):
+    """Chemin d'une ressource @type/nom si elle existe, sinon None."""
+    kind, name = ref.removeprefix("@").split("/", 1)
+    for pattern in ("%s*/%s.xml", "%s*/%s.png", "%s*/%s.webp"):
+        for hit in sorted(RES.glob(pattern % (kind, name))):
+            return hit
+    return None
+
+
+def string_value(name):
+    for f in sorted(RES.glob("values*/strings.xml")):
+        root = parse(f)
+        for s in root.findall("string"):
+            if s.get("name") == name:
+                return (s.text or "").strip()
+    return None
+
+
+# --------------------------------------------------------------------------
+# Provider cover : disponibilité dans le sélecteur Samsung
+# --------------------------------------------------------------------------
+
+def test_cover_provider_size_stays_grid_compatible():
+    info = parse(COVER_INFO)
+    # Régression v1.2.2 : 361 × 399 dp → widget retiré du sélecteur cover.
+    check(a(info, "minWidth") == "352dp",
+          "cover: minWidth doit rester 352dp (taille acceptée par le sélecteur), "
+          "trouvé %r — déclarer le canvas physique fait disparaître le widget" % a(info, "minWidth"))
+    check(a(info, "minHeight") == "339dp",
+          "cover: minHeight doit rester 339dp, trouvé %r" % a(info, "minHeight"))
+    check(a(info, "minResizeWidth") == "352dp",
+          "cover: minResizeWidth doit rester 352dp, trouvé %r" % a(info, "minResizeWidth"))
+    check(a(info, "minResizeHeight") == "339dp",
+          "cover: minResizeHeight doit rester 339dp, trouvé %r" % a(info, "minResizeHeight"))
+    # Les plafonds maxResize forçaient l'ancienne taille : interdits.
+    check(a(info, "maxResizeWidth") is None,
+          "cover: maxResizeWidth doit être absent (il bride le redimensionnement)")
+    check(a(info, "maxResizeHeight") is None,
+          "cover: maxResizeHeight doit être absent (il bride le redimensionnement)")
+    # Le plein écran se demande par la grille, pas par une taille déclarée.
+    check(a(info, "targetCellWidth") == "4",
+          "cover: targetCellWidth doit valoir 4 (emplacement plein écran), trouvé %r"
+          % a(info, "targetCellWidth"))
+    check(a(info, "targetCellHeight") == "4",
+          "cover: targetCellHeight doit valoir 4 (emplacement plein écran), trouvé %r"
+          % a(info, "targetCellHeight"))
+    check(a(info, "resizeMode") == "horizontal|vertical",
+          "cover: resizeMode doit rester horizontal|vertical (resizeMode=none est "
+          "rejeté par le host), trouvé %r" % a(info, "resizeMode"))
+
+
+def test_cover_provider_is_visible_in_any_picker():
+    info = parse(COVER_INFO)
+    categories = (a(info, "widgetCategory") or "").split("|")
+    # Régression v1.2.2 : keyguard seul → invisible selon le filtre du sélecteur.
+    check("home_screen" in categories,
+          "cover: widgetCategory doit inclure home_screen (le sélecteur One UI "
+          "peut filtrer sur cette catégorie), trouvé %r" % a(info, "widgetCategory"))
+    check("keyguard" in categories,
+          "cover: widgetCategory doit inclure keyguard (host FlexWindow), "
+          "trouvé %r" % a(info, "widgetCategory"))
+    check(a(info, "initialKeyguardLayout") is not None,
+          "cover: initialKeyguardLayout doit être déclaré (host keyguard)")
+
+
+def test_cover_provider_references_resolve():
+    info = parse(COVER_INFO)
+    for ref, why in (
+        (a(info, "initialLayout"), "layout initial"),
+        (a(info, "initialKeyguardLayout"), "layout keyguard"),
+        (a(info, "previewLayout"), "layout d'aperçu"),
+    ):
+        check(ref is not None and resource_file(ref) is not None,
+              "cover: %s pointe sur une ressource inexistante : %r" % (why, ref))
+    preview = a(info, "previewImage")
+    check(preview is not None and resource_file(preview) is not None,
+          "cover: previewImage pointe sur une ressource inexistante : %r" % preview)
+    desc = a(info, "description")
+    check(desc is not None and desc.startswith("@string/")
+          and string_value(desc.split("/", 1)[1]) is not None,
+          "cover: description doit référencer une chaîne existante : %r" % desc)
+    check(info.get("updatePeriodMillis") is None
+          or int(info.get("updatePeriodMillis")) > 0,
+          "cover: updatePeriodMillis doit être > 0")
+
+
+# --------------------------------------------------------------------------
+# Widget d'accueil : reste un 4 × 2 raisonnable
+# --------------------------------------------------------------------------
+
+def test_home_provider_stays_4x2():
+    info = parse(HOME_INFO)
+    check(a(info, "targetCellWidth") == "4",
+          "home: targetCellWidth doit rester 4 (format 4 × 2), trouvé %r"
+          % a(info, "targetCellWidth"))
+    check(a(info, "targetCellHeight") == "2",
+          "home: targetCellHeight doit rester 2 (format 4 × 2), trouvé %r"
+          % a(info, "targetCellHeight"))
+    check(a(info, "minResizeHeight") == "204dp",
+          "home: minResizeHeight doit rester 204dp (en-tête + héros + secondaire "
+          "visibles), trouvé %r" % a(info, "minResizeHeight"))
+    categories = (a(info, "widgetCategory") or "").split("|")
+    check("home_screen" in categories and "keyguard" in categories,
+          "home: widgetCategory doit inclure home_screen et keyguard, trouvé %r"
+          % a(info, "widgetCategory"))
+    check(a(info, "resizeMode") == "horizontal|vertical",
+          "home: resizeMode doit rester horizontal|vertical, trouvé %r"
+          % a(info, "resizeMode"))
+
+
+# --------------------------------------------------------------------------
+# Métadonnées Samsung + manifest
+# --------------------------------------------------------------------------
+
+def test_samsung_subscreen_metadata():
+    root = parse(SAMSUNG_INFO)
+    check(root.tag == "samsung-appwidget-provider",
+          "samsung: la balise racine doit être samsung-appwidget-provider, "
+          "trouvée %r" % root.tag)
+    check(root.get("display") == "sub_screen",
+          "samsung: display doit valoir sub_screen, trouvé %r" % root.get("display"))
+
+
+def manifest_receivers():
+    root = parse(MANIFEST)
+    app = root.find("application")
+    return {r.get("{%s}name" % ANDROID_NS): r for r in app.findall("receiver")}
+
+
+def receiver_meta(receiver, name):
+    for meta in receiver.findall("meta-data"):
+        if meta.get("{%s}name" % ANDROID_NS) == name:
+            return meta
+    return None
+
+
+def test_both_receivers_are_offered_on_the_cover():
+    receivers = manifest_receivers()
+    check(set(receivers) == {".BusWidgetProvider", ".CoverBusWidgetProvider"},
+          "manifest: receivers attendus .BusWidgetProvider et .CoverBusWidgetProvider, "
+          "trouvés %r" % sorted(receivers))
+    for name, android_info in ((".BusWidgetProvider", "@xml/bus_widget_info"),
+                               (".CoverBusWidgetProvider", "@xml/cover_bus_widget_info")):
+        receiver = receivers.get(name)
+        if receiver is None:
+            continue
+        check(receiver.get("{%s}exported" % ANDROID_NS) == "true",
+              "%s: le receiver doit être exported" % name)
+        meta = receiver_meta(receiver, "android.appwidget.provider")
+        check(meta is not None and meta.get("{%s}resource" % ANDROID_NS) == android_info,
+              "%s: meta-data android.appwidget.provider doit pointer sur %s" % (name, android_info))
+        # Régression v1.2.2 : sans sub_screen, l'entrée disparaissait du
+        # sélecteur selon son filtre de catégorie.
+        samsung = receiver_meta(receiver, "com.samsung.android.appwidget.provider")
+        check(samsung is not None
+              and samsung.get("{%s}resource" % ANDROID_NS) == "@xml/samsung_widget_cover_info",
+              "%s: doit garder la meta-data com.samsung.android.appwidget.provider → "
+              "@xml/samsung_widget_cover_info" % name)
+        callback = receiver_meta(
+            receiver, "com.samsung.android.sdk.subscreen.widget.support_visibility_callback")
+        check(callback is not None and callback.get("{%s}value" % ANDROID_NS) == "true",
+              "%s: support_visibility_callback doit valoir true" % name)
+        actions = [act.get("{%s}name" % ANDROID_NS)
+                   for f in receiver.findall("intent-filter")
+                   for act in f.findall("action")]
+        check("android.appwidget.action.APPWIDGET_UPDATE" in actions,
+              "%s: l'intent-filter doit contenir APPWIDGET_UPDATE" % name)
+
+
+def test_widget_labels_are_distinct():
+    home = string_value("widget_title")
+    cover = string_value("widget_cover_title")
+    check(home is not None, "strings: widget_title est absente")
+    check(cover is not None, "strings: widget_cover_title est absente")
+    check(home != cover and home and cover,
+          "strings: les deux widgets doivent avoir des libellés distincts pour "
+          "pouvoir choisir la bonne entrée dans le sélecteur cover")
+
+
+# --------------------------------------------------------------------------
+# Layout : la liste occupe toute la surface allouée
+# --------------------------------------------------------------------------
+
+def test_layout_fills_allocated_space():
+    root = parse(WIDGET_LAYOUT)
+    check(root.tag == "LinearLayout" and a(root, "orientation") == "vertical",
+          "layout: la racine doit être un LinearLayout vertical")
+    check(a(root, "layout_width") == "match_parent" and a(root, "layout_height") == "match_parent",
+          "layout: la racine doit être match_parent sur les deux axes pour "
+          "remplir la surface allouée par le host")
+    children = [c for c in root if isinstance(c.tag, str)]
+    check(len(children) == 2,
+          "layout: la racine doit contenir exactement en-tête + liste (pas de "
+          "dock sous la liste), %d enfants trouvés" % len(children))
+    header, list_box = children[0], children[-1]
+    check(a(header, "id") == "@+id/widget_header" and a(header, "layout_height") == "48dp",
+          "layout: le premier enfant doit être l'en-tête 48dp")
+    check(a(list_box, "id") == "@+id/widget_list_box",
+          "layout: le dernier enfant doit être la liste (rien en dessous : "
+          "régression « la liste n'utilise pas toute la hauteur »)")
+    check(a(list_box, "layout_height") == "0dp" and a(list_box, "layout_weight") == "1",
+          "layout: widget_list_box doit être en height=0dp + weight=1 pour "
+          "prendre toute la hauteur restante, trouvé height=%r weight=%r"
+          % (a(list_box, "layout_height"), a(list_box, "layout_weight")))
+    views = {a(v, "id"): v for v in list_box if isinstance(v.tag, str)}
+    check("@+id/widget_passages_list" in views,
+          "layout: widget_passages_list est absent de la zone de liste")
+    list_view = views.get("@+id/widget_passages_list")
+    if list_view is not None:
+        check(a(list_view, "layout_width") == "match_parent"
+              and a(list_view, "layout_height") == "match_parent",
+              "layout: la ListView doit être match_parent/match_parent")
+    check("@+id/widget_empty" in views,
+          "layout: la vue vide widget_empty doit être sœur de la ListView "
+          "(setEmptyView l'exige)")
+    # Aucun contrôle interactif dans la zone caméras : les boutons restent
+    # dans l'en-tête, jamais après la liste.
+    after_list = [a(v, "id") for v in root if isinstance(v.tag, str)][2:]
+    check(not after_list, "layout: aucun élément ne doit suivre la liste, "
+          "trouvés %r" % after_list)
+    for btn in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh"):
+        node = next((v for v in root.iter() if isinstance(v.tag, str) and a(v, "id") == btn), None)
+        check(node is not None and a(node, "layout_height") == "48dp",
+              "layout: %s doit exister dans l'en-tête avec 48dp" % btn)
+
+
+def test_preview_matches_declared_cover_size():
+    if not COVER_PREVIEW.exists():
+        return
+    root = parse(COVER_PREVIEW)
+    # L'aperçu doit rester aligné sur la taille déclarée du provider cover.
+    check(root.get("{%s}width" % ANDROID_NS) == "352dp",
+          "aperçu cover: width doit être 352dp (aligné sur le provider), "
+          "trouvé %r" % root.get("{%s}width" % ANDROID_NS))
+    check(root.get("{%s}height" % ANDROID_NS) == "339dp",
+          "aperçu cover: height doit être 339dp (aligné sur le provider), "
+          "trouvé %r" % root.get("{%s}height" % ANDROID_NS))
+
+
+# --------------------------------------------------------------------------
+# Provider Kotlin : chrome adaptatif + détection du cover
+# --------------------------------------------------------------------------
+
+def kt():
+    return PROVIDER_KT.read_text(encoding="utf-8")
+
+
+def test_provider_padding_constants():
+    src = kt()
+    check(re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*64\b", src) is not None,
+          "provider: PAD_BOTTOM_COVER_DP doit valoir 64 (zone caméras validée "
+          "sur l'appareil)")
+    check(re.search(r"PAD_BOTTOM_HOME_DP\s*=\s*8\b", src) is not None,
+          "provider: PAD_BOTTOM_HOME_DP doit valoir 8")
+    check(re.search(r"COVER_FULL_HEIGHT_MIN_DP\s*=\s*300\b", src) is not None,
+          "provider: COVER_FULL_HEIGHT_MIN_DP doit valoir 300")
+
+
+def test_apply_root_chrome_uses_allocated_height():
+    src = kt()
+    # Régression de compilation v1.2.2 : un appel sans heightDp.
+    signature = re.search(r"fun applyRootChrome\(([^)]*)\)", src)
+    check(signature is not None and "heightDp" in signature.group(1),
+          "provider: applyRootChrome doit prendre la hauteur allouée (heightDp)")
+    lines = src.splitlines()
+    call_sites = [i for i, line in enumerate(lines) if "applyRootChrome(" in line
+                  and "fun applyRootChrome" not in line]
+    check(len(call_sites) == 2,
+          "provider: applyRootChrome doit être appelée exactement 2 fois "
+          "(rendu immédiat + mise à jour différée), %d appels trouvés"
+          % len(call_sites))
+    for i in call_sites:
+        window = "\n".join(lines[i:i + 8])
+        check("allocatedHeightDp(" in window,
+              "provider: l'appel applyRootChrome ligne %d doit passer "
+              "allocatedHeightDp(...) pour l'adaptation du padding caméras" % (i + 1))
+    check("dp(bottomDp)" in src,
+          "provider: le padding bas appliqué doit être dp(bottomDp) (adaptatif)")
+
+
+def test_cover_detection_signals():
+    src = kt()
+    check("CoverBusWidgetProvider::class.java.name" in src,
+          "provider: isCoverWidget doit reconnaître CoverBusWidgetProvider")
+    check("OPTION_APPWIDGET_HOST_CATEGORY" in src,
+          "provider: la catégorie du host doit être lue "
+          "(OPTION_APPWIDGET_HOST_CATEGORY)")
+    check("WIDGET_CATEGORY_KEYGUARD" in src,
+          "provider: la détection doit comparer à WIDGET_CATEGORY_KEYGUARD")
+
+
+def test_allocated_size_is_logged():
+    src = kt()
+    check(re.search(r"fun logAllocatedSize", src) is not None,
+          "provider: logAllocatedSize doit exister (diagnostic adb logcat)")
+    calls = len(re.findall(r"logAllocatedSize\(", src)) - 1
+    check(calls >= 2,
+          "provider: logAllocatedSize doit être appelée depuis les deux chemins "
+          "de mise à jour, %d appels trouvés" % calls)
+    check("host=" in src,
+          "provider: le log doit inclure host= (catégorie du host)")
+    check(COVER_PROVIDER_KT.exists()
+          and "class CoverBusWidgetProvider : BusWidgetProvider()" in
+          COVER_PROVIDER_KT.read_text(encoding="utf-8"),
+          "CoverBusWidgetProvider doit hériter de BusWidgetProvider")
+
+
+# --------------------------------------------------------------------------
+# Signature stable entre les builds
+# --------------------------------------------------------------------------
+
+def test_stable_debug_keystore():
+    # Dans le build Docker, le keystore effectif est celui copié dans
+    # /root/.android (le fichier du dépôt n'est pas copié dans /build) :
+    # c'est bien la clé avec laquelle Gradle va signer.
+    if not KEYSTORE.exists():
+        in_builder = Path("/root/.android/debug.keystore")
+        path = in_builder if in_builder.exists() else None
+    else:
+        path = KEYSTORE
+    check(path is not None,
+          "signature: android/debug.keystore doit être versionné (sans lui chaque "
+          "build change de signature et l'APK ne s'installe plus par-dessus le "
+          "précédent)")
+    if path is None:
+        return
+    check(path.stat().st_size >= 2000,
+          "signature: debug.keystore paraît vide ou invalide (%d octets)"
+          % path.stat().st_size)
+    keytool = shutil.which("keytool")
+    if keytool:
+        proc = subprocess.run(
+            [keytool, "-list", "-keystore", str(path), "-storepass", "android"],
+            capture_output=True, text=True)
+        check(proc.returncode == 0 and "androiddebugkey" in proc.stdout,
+              "signature: debug.keystore doit être un keystore debug valide "
+              "(mot de passe android, alias androiddebugkey)")
+    git = shutil.which("git")
+    if git and KEYSTORE.exists():
+        proc = subprocess.run([git, "check-ignore", "-q", str(KEYSTORE)],
+                              cwd=str(BASE))
+        check(proc.returncode != 0,
+              "signature: debug.keystore ne doit pas être ignoré par .gitignore")
+
+
+def test_dockerfile_pins_keystore_and_runs_tests():
+    if not DOCKERFILE.exists():
+        # Le Dockerfile n'est pas copié dans l'image : il est vérifié sur
+        # l'hôte et par la CI. Le build applique de toute façon sa propre
+        # recette — le contrôle de signature en fin de build échoue si la
+        # clé n'y est pas copiée.
+        return
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    check("COPY debug.keystore /root/.android/debug.keystore" in dockerfile,
+          "Dockerfile: doit copier debug.keystore dans /root/.android avant le "
+          "build Gradle (sinon la signature change à chaque build)")
+    check("python3" in dockerfile,
+          "Dockerfile: doit installer python3 pour exécuter les tests de "
+          "régression pendant le build")
+    check("tests/test_widget_metadata.py" in dockerfile,
+          "Dockerfile: doit exécuter tests/test_widget_metadata.py avant "
+          "d'assembler l'APK")
+
+
+def test_version_fields():
+    gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+    version_code = re.search(r"versionCode\s+(\d+)", gradle)
+    version_name = re.search(r'versionName\s+"([^"]+)"', gradle)
+    check(version_code is not None and int(version_code.group(1)) >= 1,
+          "build.gradle: versionCode doit être un entier positif")
+    check(version_name is not None
+          and re.fullmatch(r"\d+\.\d+\.\d+", version_name.group(1)) is not None,
+          "build.gradle: versionName doit être au format X.Y.Z")
+
+
+# --------------------------------------------------------------------------
+# Validité XML des ressources (les commentaires contenant « -- » cassent aapt)
+# --------------------------------------------------------------------------
+
+def test_xml_files_are_well_formed_and_comments_valid():
+    files = [MANIFEST, COVER_INFO, HOME_INFO, SAMSUNG_INFO, WIDGET_LAYOUT]
+    files += sorted(RES.glob("layout/widget_*.xml"))
+    files += sorted(RES.glob("drawable/widget_*.xml"))
+    for path in files:
+        try:
+            ET.parse(path)
+        except ET.ParseError as exc:
+            check(False, "XML invalide : %s (%s)" % (path, exc))
+            continue
+        for comment in re.findall(r"<!--(.*?)-->", path.read_text(encoding="utf-8"),
+                                  flags=re.S):
+            check("--" not in comment,
+                  "commentaire XML invalide (contient « -- ») : %s" % path)
+
+
+# --------------------------------------------------------------------------
+# Documentation (uniquement si présente dans le contexte d'exécution)
+# --------------------------------------------------------------------------
+
+def test_readme_documents_the_real_size():
+    readme = BASE / "README.md"
+    if not readme.exists():
+        return
+    text = readme.read_text(encoding="utf-8")
+    check("352" in text and "339" in text,
+          "android/README.md: doit documenter la taille déclarée 352 × 339 dp")
+    check("targetCell" in text,
+          "android/README.md: doit expliquer que le plein écran est demandé via "
+          "targetCell 4 × 4")
+
+
+def main():
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    for test in tests:
+        try:
+            test()
+        except Exception as exc:  # un test qui plante reste un échec lisible
+            FAILURES.append("%s: exception inattendue — %s" % (test.__name__, exc))
+    print("Tests de régression du widget : %d vérifications" % CHECKS)
+    if FAILURES:
+        print("\nÉCHECS (%d) :" % len(FAILURES))
+        for failure in FAILURES:
+            print("  ✗ %s" % failure)
+        return 1
+    print("OK — aucune régression détectée")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -5,8 +5,12 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -26,10 +30,23 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val ioExecutor = Executors.newFixedThreadPool(4)
+    private var coverPageReady = false
+    private var coverAssetsInjected = false
+    private var lastCoverGeometryJson = "{\"enabled\":false}"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (BuildConfig.COVER_FULLSCREEN) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false)
+            }
+        }
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -37,17 +54,119 @@ class MainActivity : Activity() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mediaPlaybackRequiresUserGesture = false
             webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    coverPageReady = true
+                    view?.requestApplyInsets()
+                    syncCoverExperience()
+                }
+            }
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         }
 
         setContentView(webView)
+        if (BuildConfig.COVER_FULLSCREEN) {
+            webView.setOnApplyWindowInsetsListener { _, insets ->
+                updateCoverGeometry(insets)
+                insets
+            }
+        }
         webView.loadUrl("file:///android_asset/index.html")
     }
 
     override fun onResume() {
         super.onResume()
         BusWidgetProvider.updateAllWidgets(this, forceRefresh = false)
+        if (BuildConfig.COVER_FULLSCREEN && this::webView.isInitialized) {
+            refreshCoverGeometry()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (BuildConfig.COVER_FULLSCREEN && this::webView.isInitialized) {
+            refreshCoverGeometry()
+        }
+    }
+
+    private fun refreshCoverGeometry() {
+        webView.rootWindowInsets?.let { updateCoverGeometry(it) }
+        webView.requestApplyInsets()
+    }
+
+    private fun updateCoverGeometry(insets: WindowInsets) {
+        lastCoverGeometryJson = geometryJson(computeCoverGeometry(insets))
+        syncCoverExperience()
+    }
+
+    private fun computeCoverGeometry(insets: WindowInsets): CoverGeometry {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return CoverGeometry.disabled()
+        val currentBounds = windowManager.currentWindowMetrics.bounds
+        val maximumBounds = windowManager.maximumWindowMetrics.bounds
+        val isFullScreen = currentBounds == maximumBounds
+        val isSecondaryDisplay = display?.displayId?.let { it != Display.DEFAULT_DISPLAY } == true
+        val cutout = insets.displayCutout?.boundingRects?.maxByOrNull {
+            it.width() * it.height()
+        }
+        return CoverWindowGeometry.compute(
+            isSecondaryDisplay = isSecondaryDisplay,
+            isFullScreen = isFullScreen,
+            windowLeft = currentBounds.left,
+            windowTop = currentBounds.top,
+            windowRight = currentBounds.right,
+            windowBottom = currentBounds.bottom,
+            cutoutLeft = cutout?.left,
+            cutoutTop = cutout?.top,
+            cutoutRight = cutout?.right,
+            cutoutBottom = cutout?.bottom,
+            density = resources.displayMetrics.density
+        )
+    }
+
+    private fun geometryJson(geometry: CoverGeometry): String = JSONObject().apply {
+        put("enabled", geometry.enabled)
+        put("windowWidth", geometry.windowWidth.toDouble())
+        put("windowHeight", geometry.windowHeight.toDouble())
+        put("dockWidth", geometry.dockWidth.toDouble())
+        put("cameraWidth", geometry.cameraWidth.toDouble())
+        put("cameraHeight", geometry.cameraHeight.toDouble())
+        put("cameraLeft", geometry.cameraLeft.toDouble())
+        put("cameraTop", geometry.cameraTop.toDouble())
+        put("mainContentBottom", geometry.mainContentBottom.toDouble())
+    }.toString()
+
+    private fun syncCoverExperience() {
+        if (!BuildConfig.COVER_FULLSCREEN || !coverPageReady) return
+        val enabled = JSONObject(lastCoverGeometryJson).optBoolean("enabled", false)
+        if (enabled && !coverAssetsInjected) {
+            coverAssetsInjected = true
+            webView.evaluateJavascript(
+                """
+                (function() {
+                  if (!document.getElementById('flip7-cover-css')) {
+                    var link = document.createElement('link');
+                    link.id = 'flip7-cover-css';
+                    link.rel = 'stylesheet';
+                    link.href = 'cover.css';
+                    document.head.appendChild(link);
+                  }
+                  if (!document.getElementById('flip7-cover-js')) {
+                    var script = document.createElement('script');
+                    script.id = 'flip7-cover-js';
+                    script.src = 'cover.js';
+                    document.body.appendChild(script);
+                  }
+                })();
+                """.trimIndent(),
+                null
+            )
+        } else if (coverAssetsInjected) {
+            webView.evaluateJavascript(
+                "window.__onCoverGeometry && window.__onCoverGeometry($lastCoverGeometryJson);",
+                null
+            )
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -61,6 +180,9 @@ class MainActivity : Activity() {
     }
 
     inner class AndroidBridge {
+
+        @JavascriptInterface
+        fun coverGeometry(): String = lastCoverGeometryJson
 
         @JavascriptInterface
         fun request(reqId: Int, method: String, urlStr: String, bodyJson: String?) {

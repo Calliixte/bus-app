@@ -3,24 +3,61 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def releaseStorePath = System.getenv("ANDROID_RELEASE_KEYSTORE_PATH")
+def hasReleaseSigning = releaseStorePath &&
+        System.getenv("ANDROID_RELEASE_KEYSTORE_PASSWORD") &&
+        System.getenv("ANDROID_RELEASE_KEY_ALIAS") &&
+        System.getenv("ANDROID_RELEASE_KEY_PASSWORD")
+
 android {
     namespace 'fr.mesarrets.app'
     compileSdk 35
     buildToolsVersion "35.0.0"
 
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseStorePath)
+                storePassword System.getenv("ANDROID_RELEASE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId "fr.mesarrets.app"
         minSdk 26
         targetSdk 35
-        versionCode 16
-        versionName "1.3.0"
+        versionCode 17
+        versionName "1.4.0"
+    }
+
+    flavorDimensions "experience"
+    productFlavors {
+        standard {
+            dimension "experience"
+            buildConfigField "boolean", "COVER_FULLSCREEN", "false"
+        }
+        flip7Cover {
+            dimension "experience"
+            applicationIdSuffix ".flip7"
+            versionNameSuffix "-flip7"
+            buildConfigField "boolean", "COVER_FULLSCREEN", "true"
+        }
+    }
+
+    buildFeatures {
+        // Les flavors exposent COVER_FULLSCREEN à travers BuildConfig.
+        buildConfig true
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            // Signé avec la clé debug par défaut pour permettre l'installation directe sans keystore externe
-            signingConfig signingConfigs.debug
+            // Les releases CI utilisent une clé dédiée fournie par secrets.
+            // Le fallback debug conserve les builds locaux installables sans configuration.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
@@ -39,6 +76,7 @@ android {
 }
 
 dependencies {
-    // Aucune dépendance tierce lourde : utilise uniquement le SDK Android standard,
-    // org.json, HttpURLConnection, WebView et AppWidgetProvider (RemoteViews).
+    // L'application reste basée sur le SDK Android standard. JUnit sert uniquement
+    // aux tests JVM de la géométrie du FlexWindow.
+    testImplementation 'junit:junit:4.13.2'
 }

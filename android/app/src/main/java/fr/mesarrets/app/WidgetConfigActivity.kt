@@ -3,8 +3,11 @@ package fr.mesarrets.app
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -23,8 +26,19 @@ class WidgetConfigActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        if (BuildConfig.COVER_FULLSCREEN) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes.layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false)
+            }
+        }
+
         setResult(RESULT_CANCELED)
         setContentView(R.layout.activity_widget_config)
+        applyCoverInsets(findViewById(R.id.config_content_root))
 
         appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -83,6 +97,30 @@ class WidgetConfigActivity : Activity() {
         populateStopsList()
     }
 
+    private fun applyCoverInsets(root: View) {
+        if (!BuildConfig.COVER_FULLSCREEN) return
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            val base = (20 * resources.displayMetrics.density).toInt()
+            val (topInset, bottomInset) = when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                    val safe = insets.getInsets(
+                        android.view.WindowInsets.Type.systemBars() or
+                            android.view.WindowInsets.Type.displayCutout()
+                    )
+                    safe.top to safe.bottom
+                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+                    maxOf(insets.systemWindowInsetTop, insets.displayCutout?.safeInsetTop ?: 0) to
+                        maxOf(insets.systemWindowInsetBottom, insets.displayCutout?.safeInsetBottom ?: 0)
+                }
+                else -> insets.systemWindowInsetTop to insets.systemWindowInsetBottom
+            }
+            view.setPadding(base, base + topInset, base, base + bottomInset)
+            insets
+        }
+        root.requestApplyInsets()
+    }
+
     private fun populateStopsList() {
         val allLinesContainer = findViewById<LinearLayout>(R.id.config_all_lines_stops_container)
         val singleStopsContainer = findViewById<LinearLayout>(R.id.config_stops_container)
@@ -105,6 +143,7 @@ class WidgetConfigActivity : Activity() {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setTextColor(android.graphics.Color.parseColor("#EEF4F7"))
                 setBackgroundResource(R.drawable.widget_bg)
+                minHeight = (48 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 setOnClickListener {
                     selectStopAndFinish(ConfigStore.UID_ALL_STOPS, forceAllLines = true)
@@ -135,6 +174,7 @@ class WidgetConfigActivity : Activity() {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setTextColor(android.graphics.Color.parseColor("#EEF4F7"))
                 setBackgroundResource(R.drawable.widget_bg)
+                minHeight = (48 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 setOnClickListener {
                     selectStopAndFinish(allStopUid, forceAllLines = true)
@@ -162,6 +202,7 @@ class WidgetConfigActivity : Activity() {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setTextColor(android.graphics.Color.parseColor("#EEF4F7"))
                 setBackgroundResource(R.drawable.widget_bg)
+                minHeight = (48 * density).toInt()
                 setPadding(pad, pad, pad, pad)
                 setOnClickListener {
                     val useAllLines = allLinesCheckbox.isChecked || stop.allLines || stop.line.isEmpty()

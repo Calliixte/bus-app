@@ -1,13 +1,5 @@
-name: Tests Android (widget)
+name: Tests Android (widget + Flip7)
 
-# Tests de régression du widget « Mes arrêts » — mêmes vérifications que
-# celles exécutées pendant le build Docker (android/Dockerfile) :
-# métadonnées du provider cover (taille 352 × 339 dp, targetCell 4 × 4,
-# catégories, métadonnées Samsung), layout sans hauteur fixe, sélecteur
-# confort et signature debug stable.
-
-# Sans filtre paths, chaque commit poussé et chaque tag est vérifié. Les pull
-# requests, les releases publiées et les exécutions manuelles le sont aussi.
 on:
   push:
   pull_request:
@@ -19,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  widget-regression:
+  android-regression:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +20,19 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Tests de régression du widget
+      - name: Tests statiques de régression du widget
         run: python3 android/tests/test_widget_metadata.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Installer Android SDK 35
+        run: yes | sdkmanager --licenses > /dev/null && sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Tests JVM et compilation des deux variants
+        working-directory: android
+        run: ./gradlew testStandardDebugUnitTest testFlip7CoverDebugUnitTest assembleStandardDebug assembleFlip7CoverDebug --no-daemon

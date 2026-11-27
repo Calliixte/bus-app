@@ -1,0 +1,92 @@
+name: Release Android (standard + Flip7)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release (ex. v1.4.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Tests statiques de régression
+        run: python3 android/tests/test_widget_metadata.py
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Installer Android SDK 35
+        run: yes | sdkmanager --licenses > /dev/null && sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Vérifier la présence de la clé release
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || \
+             [ -z "$ANDROID_RELEASE_KEYSTORE_PASSWORD" ] || \
+             [ -z "$ANDROID_RELEASE_KEY_ALIAS" ] || \
+             [ -z "$ANDROID_RELEASE_KEY_PASSWORD" ]; then
+            echo "::error::Les secrets ANDROID_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS et ANDROID_RELEASE_KEY_PASSWORD sont requis pour publier une release signée."
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-release.keystore"
+
+      - name: Tests JVM et assemblage des deux APK release
+        working-directory: android
+        env:
+          ANDROID_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/android-release.keystore
+          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew testStandardReleaseUnitTest testFlip7CoverReleaseUnitTest assembleStandardRelease assembleFlip7CoverRelease --no-daemon
+
+      - name: Préparer les artefacts versionnés
+        working-directory: android
+        run: |
+          mkdir -p dist-release
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk"
+          cp app/build/outputs/apk/flip7Cover/release/app-flip7Cover-release.apk "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk"
+          test -s "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk"
+          test -s "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk"
+
+      - name: Publier les deux APK sur GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Mes arrêts ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            android/dist-release/mes-arrets-standard-${{ env.RELEASE_TAG }}.apk
+            android/dist-release/mes-arrets-flip7-${{ env.RELEASE_TAG }}.apk
+
+      - name: Supprimer la clé temporaire
+        if: always()
+        run: rm -f "$RUNNER_TEMP/android-release.keystore"

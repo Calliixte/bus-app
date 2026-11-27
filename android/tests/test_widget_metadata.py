@@ -572,6 +572,72 @@ def test_readme_documents_the_real_size():
           "targetCell 4 × 4")
 
 
+# --------------------------------------------------------------------------
+# Variante Flip7 MultiStar : géométrie, assets et publication des deux APK
+# --------------------------------------------------------------------------
+
+def test_flip7_cover_variant_and_assets():
+    gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+    for expected in ('flavorDimensions "experience"', 'standard {', 'flip7Cover {',
+                     'applicationIdSuffix ".flip7"', 'versionNameSuffix "-flip7"',
+                     '"COVER_FULLSCREEN", "true"', '"COVER_FULLSCREEN", "false"'):
+        check(expected in gradle, "build.gradle: configuration Flip7 absente : %s" % expected)
+
+    cover_dir = BASE / "app/src/flip7Cover"
+    css = (cover_dir / "assets/cover.css").read_text(encoding="utf-8")
+    js = (cover_dir / "assets/cover.js").read_text(encoding="utf-8")
+    check("grid-template-rows: 62px minmax(0, 1fr) var(--cover-camera-height)" in css,
+          "Flip7: la grille doit réserver la zone caméra sous la timeline")
+    check("grid-template-columns: var(--cover-dock-width) minmax(0, 1fr)" in css,
+          "Flip7: le dock doit rester dans la zone basse gauche")
+    check(css.count("48px") >= 4,
+          "Flip7: les actions doivent conserver des cibles d'au moins 48 dp")
+    check("window.__onCoverGeometry" in js,
+          "Flip7: cover.js doit consommer la géométrie native")
+    check("Actualiser" in js and "cover-refresh" in js,
+          "Flip7: le refresh doit être déplacé dans le dock")
+    check("removeCoverChrome" in js,
+          "Flip7: quitter le cover doit restaurer le chrome standard")
+
+    for rel in ("res/values/themes.xml", "res/values-night/themes.xml",
+                "res/values/strings.xml"):
+        path = cover_dir / rel
+        check(path.exists(), "Flip7: ressource variante manquante : %s" % rel)
+        if path.exists():
+            try:
+                ET.parse(path)
+            except ET.ParseError as exc:
+                check(False, "Flip7: XML invalide %s (%s)" % (rel, exc))
+
+    main_activity = BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt"
+    src = main_activity.read_text(encoding="utf-8")
+    for expected in ("displayCutout", "currentWindowMetrics", "maximumWindowMetrics",
+                     "CoverWindowGeometry.compute", "cover.css", "cover.js"):
+        check(expected in src, "MainActivity: intégration cover absente : %s" % expected)
+
+    geometry_test = BASE / "app/src/test/java/fr/mesarrets/app/CoverWindowGeometryTest.kt"
+    check(geometry_test.exists(), "Flip7: les tests JVM de géométrie sont absents")
+    if geometry_test.exists():
+        test_src = geometry_test.read_text(encoding="utf-8")
+        check("cutoutLeft = 428" in test_src and "cutoutTop = 828" in test_src,
+              "Flip7: le test doit figer la cutout mesurée à (428,828)")
+        check("2.625f" in test_src, "Flip7: le test doit couvrir la densité 420 dpi")
+
+
+def test_release_workflow_publishes_both_apks():
+    repo = BASE.parent
+    release = repo / ".github/workflows/android-release.yml"
+    # Le contexte Docker ne contient que android/ : la release est vérifiée
+    # sur l'hôte et dans la CI, pas à l'intérieur de l'image de compilation.
+    if not release.exists():
+        return
+    text = release.read_text(encoding="utf-8")
+    for expected in ("assembleStandardRelease", "assembleFlip7CoverRelease",
+                     "mes-arrets-standard-", "mes-arrets-flip7-",
+                     "ANDROID_KEYSTORE_BASE64", "softprops/action-gh-release"):
+        check(expected in text, "release: élément absent du workflow : %s" % expected)
+
+
 def main():
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for test in tests:

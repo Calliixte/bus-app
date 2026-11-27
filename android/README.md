@@ -2,6 +2,15 @@
 
 Version Android autonome de **Mes arrêts** (Île-de-France Mobilités), conçue pour le **Samsung Galaxy Z Flip 7** (Android 15/16, One UI 7/8/9) et tout smartphone Android 8.0+ (`minSdk 26`, `targetSdk 35`).
 
+Le projet produit **deux applications installables côte à côte** :
+
+| Variante | Paquet | Usage |
+|---|---|---|
+| `standard` | `fr.mesarrets.app` | Écran interne, Mode Flex, widgets d’écran d’accueil |
+| `flip7Cover` | `fr.mesarrets.app.flip7` | Application **plein écran** sur le FlexWindow via MultiStar |
+
+La variante Flip7 exploite la zone en L autour de la caméra de l’écran externe : timeline plein cadre, en-tête de 48 dp, dock « Actualiser » dans la zone basse gauche et aucune interaction sous la caméra. Voir **[`docs/flip7-cover.md`](./docs/flip7-cover.md)** pour les mesures, l’agencement et la checklist de validation.
+
 Contrairement à la version web qui nécessite un serveur Node.js, l'application Android fonctionne **100 % en autonome sur le téléphone** (4G/5G/Wi-Fi) : la clé API PRIM et les arrêts sont enregistrés localement sur l'appareil, et l'application ainsi que le **widget d'écran d'accueil** interrogent directement l'API temps réel PRIM et l'Open Data IDFM.
 
 ---
@@ -10,6 +19,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 
 - **Tableau de bord Bento identique à la version web** : prochains passages en temps réel (`À quai`, `X min` + heure exacte `Europe/Paris`), badge et couleurs officielles de la ligne, animation de véhicule (`🚌`, `🚇`, `🚋`, `🚂🚃🚃`), thème clair/sombre automatique.
 - **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
+- **Application plein écran FlexWindow (variante Flip7)** : lancée sur l’écran externe via MultiStar, elle occupe toute la surface disponible autour de la caméra. L’en-tête de 48 dp contient le nom de l’arrêt, le sélecteur `⇄` et les réglages `⊞` ; la timeline défile au-dessus de la caméra ; le bouton `↻ Actualiser` est placé dans la zone basse gauche de 163 dp. La géométrie est calculée depuis `WindowInsets`/`DisplayCutout` et le layout standard sert de repli.
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : en-tête 48 dp (arrêt + **⇄** / **↻**), héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Plus d’onglets, de dock ni de boutons de 22 dp : la liste occupe toute la hauteur sous l’en-tête.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
@@ -26,26 +36,29 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 
 ---
 
-## 2. Comment obtenir le fichier APK (`mes-arrets.apk`)
+## 2. Comment obtenir les fichiers APK (`mes-arrets-standard.apk` et `mes-arrets-flip7.apk`)
 
 Trois méthodes sont proposées selon les outils installés sur ton ordinateur.
 
 ### Méthode A — Avec Docker (recommandé, rien à installer)
 
-Si **Docker** est installé sur ta machine, tu n'as besoin ni d'Android Studio, ni de Java, ni du SDK Android. Le `Dockerfile` fourni télécharge automatiquement le SDK Android 35 et compile l'APK :
+Si **Docker** est installé sur ta machine, tu n'as besoin ni d'Android Studio, ni de Java, ni du SDK Android. Le `Dockerfile` fourni télécharge automatiquement le SDK Android 35, lance les tests, puis compile **les deux variantes** :
 
 ```bash
 cd android
 
-# Compile l'APK et l'extrait directement dans ./dist/mes-arrets.apk
+# Compile les deux APK et les extrait directement dans ./dist
 DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
 ```
 
 *(Le Dockerfile utilise les cache mounts BuildKit pour conserver les dépendances Gradle entre deux builds : Docker 23+ avec BuildKit, activé par défaut.)*
 
-Le `debug.keystore` versionné dans `android/` est copié dans le conteneur : tous les builds partagent la **même signature**, ce qui permet d'installer une nouvelle version par-dessus l'ancienne (`adb install -r`) sans désinstaller — et donc sans perdre la clé API ni les arrêts enregistrés.
+Le `debug.keystore` versionné dans `android/` est copié dans le conteneur : tous les builds **debug** partagent la **même signature**, ce qui permet d'installer une nouvelle version par-dessus l'ancienne (`adb install -r`) sans désinstaller — et donc sans perdre la clé API ni les arrêts enregistrés.
 
-Le fichier installable se trouve alors dans **`android/dist/mes-arrets.apk`**.
+Les fichiers installables se trouvent alors dans :
+
+- **`android/dist/mes-arrets-standard.apk`** — écran interne et widgets ;
+- **`android/dist/mes-arrets-flip7.apk`** — application plein écran FlexWindow.
 
 #### Tests de régression du widget
 
@@ -62,13 +75,25 @@ catégorie `home_screen|keyguard`, un layout **sans hauteur fixe** (la liste pre
 toute la surface allouée) et la **signature debug stable** (`debug.keystore`
 versionné et bien copié par le `Dockerfile`).
 
-Le même script est exécuté **pendant le build Docker**, avant l'assemblage de
-l'APK, puis l'APK compilé est re-vérifié avec `aapt2`/`apksigner` (métadonnées
-réellement sérialisées + empreinte de signature identique au keystore versionné).
-Une GitHub Action (`.github/workflows/android-tests.yml`) les relance sur **chaque
-commit poussé**, quels que soient les fichiers modifiés, sur les pull requests,
-les tags et les releases publiées. Elle peut aussi être lancée manuellement via
-`workflow_dispatch`.
+Le même script est exécuté **pendant le build Docker**, avant l'assemblage des
+APK, puis chaque APK compilé est re-vérifié avec `aapt2`/`apksigner`
+(métadonnées réellement sérialisées, `applicationId` de chaque variante et
+empreinte de signature identique au keystore versionné).
+
+Les tests JVM de la géométrie FlexWindow couvrent les mesures du Flip 7
+(`948 × 1048 px`, cutout `428 × 828`, densité `2,625`) et les cas de repli :
+
+```bash
+cd android
+./gradlew testStandardDebugUnitTest testFlip7CoverDebugUnitTest
+```
+
+Une GitHub Action (`.github/workflows/android-tests.yml`) relance les tests
+Python, les tests JVM et la compilation des deux variantes sur **chaque commit
+poussé**, les pull requests, les tags et les releases publiées. Le workflow
+`.github/workflows/android-release.yml` assemble les deux APK release et les
+publie comme assets de la GitHub Release :
+`mes-arrets-standard-vX.Y.Z.apk` et `mes-arrets-flip7-vX.Y.Z.apk`.
 
 ---
 
@@ -78,8 +103,9 @@ les tags et les releases publiées. Elle peut aussi être lancée manuellement v
 2. Clique sur **Open** et sélectionne le dossier **`android/`** de ce dépôt.
 3. Laisse Android Studio synchroniser le projet Gradle (*Gradle Sync*).
 4. Dans le menu supérieur, clique sur **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-5. Une notification apparaît en bas à droite : clique sur **Locate** pour récupérer le fichier :
-   `android/app/build/outputs/apk/debug/app-debug.apk`.
+5. Une notification apparaît en bas à droite : clique sur **Locate** pour récupérer les fichiers :
+   - `android/app/build/outputs/apk/standard/debug/app-standard-debug.apk` ;
+   - `android/app/build/outputs/apk/flip7Cover/debug/app-flip7Cover-debug.apk`.
 
 ---
 
@@ -89,30 +115,33 @@ Si tu disposes d'un **JDK 17** et du **SDK Android** (`ANDROID_HOME` défini) :
 
 ```bash
 cd android
-./gradlew assembleDebug
+./gradlew assembleStandardDebug assembleFlip7CoverDebug
 ```
 
 > Le script `./gradlew` est auto-amorçable : il télécharge automatiquement `gradle-wrapper.jar` et Gradle 8.9 au premier lancement.
 
-L'APK généré se trouve dans :
-`android/app/build/outputs/apk/debug/app-debug.apk`.
+Les APK générés se trouvent dans :
+
+- `android/app/build/outputs/apk/standard/debug/app-standard-debug.apk` ;
+- `android/app/build/outputs/apk/flip7Cover/debug/app-flip7Cover-debug.apk`.
 
 ---
 
-## 3. Installer l'APK sur le Samsung Galaxy Z Flip 7
+## 3. Installer les APK sur le Samsung Galaxy Z Flip 7
 
 ### Important sur Samsung One UI 7 / 8 (Galaxy Z Flip 7) : le « Bloqueur automatique »
 
 Par défaut sur les Galaxy récents, Samsung active le **Bloqueur automatique** (*Auto Blocker*) qui empêche l'installation d'applications hors Play Store :
 
 1. Sur ton Galaxy Z Flip 7, ouvre **Paramètres → Sécurité et confidentialité → Bloqueur automatique**.
-2. Désactive temporairement le **Bloqueur automatique** le temps d'installer l'APK (tu pourras le réactiver juste après).
+2. Désactive temporairement le **Bloqueur automatique** le temps d'installer les APK (tu pourras le réactiver juste après).
 
 ### Option 1 — Installation par transfert de fichier (sans ADB)
 
-1. Transfère `mes-arrets.apk` (ou `app-debug.apk`) sur ton Galaxy Z Flip 7 (par câble USB, Google Drive, Quick Share, e-mail, etc.).
+1. Transfère `mes-arrets-standard.apk` et/ou `mes-arrets-flip7.apk` (ou les fichiers `app-*-debug.apk`) sur ton Galaxy Z Flip 7 (par câble USB, Google Drive, Quick Share, e-mail, etc.).
 2. Ouvre l'application **Mes fichiers** sur le téléphone et appuie sur le fichier `.apk`.
 3. Autorise l'installation depuis cette source si Android le demande, puis appuie sur **Installer**.
+4. Répète l’opération pour la seconde variante si tu veux les deux applications. Elles ont des `applicationId` différents et coexistent sans conflit.
 
 ### Option 2 — Installation directe par câble USB via `adb`
 
@@ -121,7 +150,8 @@ Par défaut sur les Galaxy récents, Samsung active le **Bloqueur automatique** 
 3. Branche le téléphone en USB à l'ordinateur et lance :
 
 ```bash
-adb install -r android/dist/mes-arrets.apk
+adb install -r android/dist/mes-arrets-standard.apk
+adb install -r android/dist/mes-arrets-flip7.apk
 ```
 
 ---
@@ -130,9 +160,10 @@ adb install -r android/dist/mes-arrets.apk
 
 ### Étape 1 : Renseigner la clé API PRIM
 
-1. Ouvre l'application **Mes arrêts** sur ton téléphone.
+1. Ouvre l'application **Mes arrêts** (ou **Mes arrêts — Flip7** pour l’écran externe) sur ton téléphone.
 2. Colle ta clé API obtenue gratuitement sur [prim.iledefrance-mobilites.fr](https://prim.iledefrance-mobilites.fr/) (après avoir souscrit à l'API *« Prochains passages (requête unitaire) »*).
 3. Ajoute ou personnalise tes arrêts via le bouton **+ Arrêt** (les 3 arrêts d'exemple sont déjà préchargés).
+4. Les deux variantes ont des préférences séparées : si tu utilises l’application plein écran sur le FlexWindow, configure aussi la clé et les arrêts dans **Mes arrêts — Flip7**.
 
 ### Étape 2 : Ajouter le widget sur l'écran d'accueil (ligne unique ou toutes les lignes d'un arrêt)
 
@@ -160,10 +191,10 @@ Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions import
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :
 
 #### Méthode 1 — Via la fonction native Samsung « Labs / MultiStar » (Recommandé, gratuit & officiel)
-L'application **Mes arrêts** intègre un mode d'affichage spécialement adapté à l'écran externe carré 4,1" (`948×1048 px`) du Z Flip 7 :
+L'application **Mes arrêts — Flip7** intègre un mode plein écran spécialement adapté au FlexWindow carré 4,1" (`948×1048 px`) du Z Flip 7 : timeline au-dessus de la caméra, en-tête de 48 dp et dock « Actualiser » dans la zone basse gauche. La géométrie est calculée à partir du `DisplayCutout` réel ; si MultiStar ne fournit pas une fenêtre plein écran, le layout standard est conservé. Détails et checklist : **[`docs/flip7-cover.md`](./docs/flip7-cover.md)**.
 1. Sur ton Galaxy Z Flip 7 ouvert, va dans **Paramètres → Fonctions avancées → Labs → Applications autorisées sur l'écran externe** *(si MultiStar n'est pas encore installé, appuie sur **Télécharger MultiStar** en bas de cet écran → active **Launcher Widget**)*.
-2. Coche **Mes arrêts** dans la liste des applications autorisées.
-3. Sur l'écran externe fermé, glisse jusqu'au widget **Applications / MultiStar** et appuie sur **Mes arrêts** : ton tableau de bord s'ouvre directement sur l'écran externe fermé avec toutes tes lignes en temps réel, sans avoir à ouvrir le téléphone.
+2. Coche **Mes arrêts — Flip7** dans la liste des applications autorisées.
+3. Sur l'écran externe fermé, glisse jusqu'au widget **Applications / MultiStar** et appuie sur **Mes arrêts — Flip7** : le tableau de bord s'ouvre directement sur l'écran externe, en plein écran autour de la caméra, avec tes lignes en temps réel.
 
 #### Méthode 2 — Via Good Lock « LockStar » (officiel Samsung)
 1. Ouvre **Good Lock** (Galaxy Store) → installe et ouvre le module **LockStar**.
@@ -200,8 +231,52 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `PrimClient.kt` | Appels temps réel PRIM (`stop-monitoring`), repli `StopPoint` → `StopArea` |
 | `OpenDataClient.kt` | Référentiel des lignes (couleurs/mode) et recherche d'arrêts sans clé |
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |
-| `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex |
+| `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex + détection FlexWindow/cutout |
+| `CoverWindowGeometry.kt` | Calcul testable de la géométrie en L (dock, caméra, zone principale) |
 | `BusWidgetProvider.kt` | Widget v3 : en-tête, padding FlexWindow/caméras, broadcasts, rafraîchissement |
 | `PassagesRemoteViewsService.kt` | Collection 2 h (héros / secondaire / lignes) et sélecteur confort (2 carrés d’arrêts par ligne), clics fill-in |
 | `WidgetFormat.kt` | Formatage `HH:mm`, countdown, tokens de couleur du widget |
 | `WidgetConfigActivity.kt` | Écran de sélection de l'arrêt lors de l'ajout ou de la reconfiguration d'un widget |
+
+Ressources de la variante `flip7Cover` :
+
+| Fichier | Rôle |
+|---|---|
+| `app/src/flip7Cover/assets/cover.css` | Grille plein cadre, en-tête, timeline, dock, zone caméra |
+| `app/src/flip7Cover/assets/cover.js` | Dock « Actualiser », en-tête, sélecteur, restauration du chrome standard |
+| `app/src/flip7Cover/res/values/themes.xml` | Thème jour avec `windowLayoutInDisplayCutoutMode=always` |
+| `app/src/flip7Cover/res/values-night/themes.xml` | Thème nuit équivalent |
+| `app/src/flip7Cover/res/values/strings.xml` | Nom « Mes arrêts — Flip7 » |
+
+---
+
+## 6. Signature, variantes et releases
+
+Les deux variantes partagent le même code mais pas le même `applicationId` :
+
+| Variante | `applicationId` | `versionName` | `COVER_FULLSCREEN` |
+|---|---|---|---|
+| `standard` | `fr.mesarrets.app` | `1.4.0` | `false` |
+| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.0-flip7` | `true` |
+
+Un build local signe les APK avec `debug.keystore`. Le workflow de release
+`.github/workflows/android-release.yml` utilise une clé dédiée fournie par les
+secrets GitHub :
+
+| Secret | Contenu |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | Keystore release encodé en base64 |
+| `ANDROID_RELEASE_KEYSTORE_PASSWORD` | Mot de passe du keystore |
+| `ANDROID_RELEASE_KEY_ALIAS` | Alias de la clé |
+| `ANDROID_RELEASE_KEY_PASSWORD` | Mot de passe de la clé |
+
+Chaque release publie `mes-arrets-standard-vX.Y.Z.apk` et
+`mes-arrets-flip7-vX.Y.Z.apk`.
+
+### Migration de signature
+
+Un APK signé avec la clé release ne peut pas être installé par-dessus un APK
+signé avec la clé debug : Android refuse la mise à jour. Lors du premier
+passage à la clé release, sauvegarde la configuration, désinstalle l’ancienne
+version, installe le nouvel APK puis restaure la configuration. Les mises à
+jour suivantes, signées avec la même clé, s’installent normalement.

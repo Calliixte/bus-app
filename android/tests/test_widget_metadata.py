@@ -44,9 +44,12 @@ COVER_INFO = RES / "xml/cover_bus_widget_info.xml"
 HOME_INFO = RES / "xml/bus_widget_info.xml"
 SAMSUNG_INFO = RES / "xml/samsung_widget_cover_info.xml"
 WIDGET_LAYOUT = RES / "layout/widget_bus.xml"
+STOP_PAIR_LAYOUT = RES / "layout/widget_stop_pair.xml"
 COVER_PREVIEW = RES / "drawable/widget_preview_cover.xml"
 PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/BusWidgetProvider.kt"
 COVER_PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/CoverBusWidgetProvider.kt"
+CONFIG_STORE_KT = BASE / "app/src/main/java/fr/mesarrets/app/ConfigStore.kt"
+PASSAGES_SERVICE_KT = BASE / "app/src/main/java/fr/mesarrets/app/PassagesRemoteViewsService.kt"
 BUILD_GRADLE = BASE / "app/build.gradle"
 DOCKERFILE = BASE / "Dockerfile"
 KEYSTORE = BASE / "debug.keystore"
@@ -295,6 +298,88 @@ def test_layout_fills_allocated_space():
         node = next((v for v in root.iter() if isinstance(v.tag, str) and a(v, "id") == btn), None)
         check(node is not None and a(node, "layout_height") == "48dp",
               "layout: %s doit exister dans l'en-tête avec 48dp" % btn)
+
+
+# --------------------------------------------------------------------------
+# Sélecteur d'arrêts : option A « confort », deux carrés par ligne
+# --------------------------------------------------------------------------
+
+def test_stop_picker_comfort_layout():
+    root = parse(STOP_PAIR_LAYOUT)
+    check(root.tag == "LinearLayout" and a(root, "orientation") == "horizontal",
+          "sélecteur: une ligne doit être un LinearLayout horizontal")
+    check(a(root, "layout_height") == "162dp" and a(root, "paddingBottom") == "4dp",
+          "sélecteur: la ligne doit faire 162dp (158dp de carrés + 4dp), trouvé "
+          "height=%r padding=%r" % (a(root, "layout_height"), a(root, "paddingBottom")))
+    cells = [c for c in root if isinstance(c.tag, str)]
+    check([a(c, "id") for c in cells] == ["@+id/stop_left_root", "@+id/stop_right_root"],
+          "sélecteur: chaque ligne doit contenir exactement les carrés gauche et droit")
+    for cell in cells:
+        check(a(cell, "layout_width") == "0dp" and a(cell, "layout_weight") == "1"
+              and a(cell, "layout_height") == "match_parent",
+              "sélecteur: %s doit partager la largeur en deux colonnes et remplir 158dp"
+              % a(cell, "id"))
+    if len(cells) == 2:
+        check(a(cells[1], "layout_marginStart") == "8dp",
+              "sélecteur: les deux carrés doivent être séparés par 8dp")
+    for side in ("left", "right"):
+        name = next((v for v in root.iter() if a(v, "id") == "@+id/stop_%s_name" % side), None)
+        check(name is not None and a(name, "maxLines") == "2"
+              and a(name, "textSize") == "18sp",
+              "sélecteur: le nom %s doit rester lisible sur 2 lignes en 18sp" % side)
+        badges = [v for v in root.iter()
+                  if (a(v, "id") or "").startswith("@+id/stop_%s_badge_" % side)]
+        check(len(badges) == 3,
+              "sélecteur: le carré %s doit pouvoir afficher 3 badges de ligne" % side)
+
+
+def test_stop_picker_is_native_and_does_not_open_an_activity():
+    provider = kt()
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check("ACTION_TOGGLE_STOP_PICKER" in provider,
+          "sélecteur: ⇄ doit ouvrir/fermer le sélecteur, pas cycler aveuglément")
+    check("buildStopPickerPendingIntent" in provider
+          and "PendingIntent.FLAG_MUTABLE" in provider,
+          "sélecteur: le template broadcast des carrés doit être mutable")
+    check("setPendingIntentTemplate" in provider and "ACTION_SELECT_TAB" in provider,
+          "sélecteur: les carrés doivent sélectionner via un broadcast du widget")
+    check("R.layout.widget_stop_pair" in service
+          and "(stopOptions.size + 1) / 2" in service,
+          "sélecteur: la RemoteViewsFactory doit grouper les arrêts deux par deux")
+    check("setOnClickFillInIntent" in service and "EXTRA_TAB_UID" in service,
+          "sélecteur: chaque carré doit fournir l'UID de son arrêt au template")
+    check("VIEW_TYPE_COUNT = 4" in service,
+          "sélecteur: la factory doit déclarer les 3 types de passages + la paire d'arrêts")
+    check("getStopOptionsForWidget" in config and "setWidgetStopPickerOpen" in config,
+          "sélecteur: l'état ouvert/fermé et les options doivent survivre au process")
+    for receiver in manifest_receivers().values():
+        actions = [act.get("{%s}name" % ANDROID_NS)
+                   for f in receiver.findall("intent-filter")
+                   for act in f.findall("action")]
+        check("fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER" in actions,
+              "sélecteur: le receiver doit accepter ACTION_TOGGLE_STOP_PICKER")
+
+
+def test_stop_picker_preserves_remoteviews_and_timeline():
+    provider = kt()
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check('"setDividerHeight"' not in provider,
+          "sélecteur: ListView.setDividerHeight n'est pas @RemotableViewMethod ; "
+          "l'espacement doit rester en XML")
+    check("if (!pickerOpen)" in provider
+          and provider.count("WidgetPassagesStore.get(context, appWidgetId)") >= 2
+          and "result.error != null && result.arrivals.isEmpty()" in provider,
+          "sélecteur: les rendus immédiat et asynchrone doivent tous deux conserver "
+          "la timeline persistée quand le cache est vide ou le réseau en erreur")
+    setter = re.search(r"fun setWidgetStopUid\((.*?)\n    \}", config, flags=re.S)
+    check(setter is not None and "KEY_WIDGET_PICKER_PREFIX" not in setter.group(0),
+          "sélecteur: résoudre un arrêt par défaut ne doit pas fermer le sélecteur")
+    selection = re.search(r"fun selectTabForWidget\((.*?)\n    \}", config, flags=re.S)
+    check(selection is not None
+          and re.search(r"setWidgetStopPickerOpen\(context, appWidgetId, false\)",
+                        selection.group(0)) is not None,
+          "sélecteur: le choix explicite d'un carré doit fermer le sélecteur")
 
 
 def test_preview_matches_declared_cover_size():

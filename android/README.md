@@ -18,7 +18,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
   - Bouton **↻** sur le widget pour rafraîchir instantanément les horaires en temps réel sans ouvrir l'application.
-  - Bouton **⇄** sur le widget pour basculer rapidement d'un arrêt enregistré au suivant (alterne entre la vue « Toutes les lignes de l'arrêt » et les cartes par ligne).
+  - Bouton **⇄** sur le widget pour ouvrir le **sélecteur confort intégré** : les arrêts disponibles remplacent temporairement les passages sous forme de **deux grands carrés par ligne** (158 dp), avec nom, quai/direction, badges et arrêt actif. La liste défile verticalement ; ⇄ devient **×**, et toucher un carré sélectionne l’arrêt puis ferme le sélecteur sans ouvrir d’activité.
   - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans les feuilles de détail / widgets de l'application pour épingler directement un widget sur l'écran d'accueil.
 - **Optimisé pour le Samsung Galaxy Z Flip 7** :
   - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : option **Mode Flex** dans la feuille « Réglages » pour basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
@@ -200,6 +200,6 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |
 | `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex |
 | `BusWidgetProvider.kt` | Widget v3 : en-tête, padding FlexWindow/caméras, broadcasts, rafraîchissement |
-| `PassagesRemoteViewsService.kt` | Collection 2 h : héros / secondaire / lignes, 3 layouts, clics fill-in |
+| `PassagesRemoteViewsService.kt` | Collection 2 h (héros / secondaire / lignes) et sélecteur confort (2 carrés d’arrêts par ligne), clics fill-in |
 | `WidgetFormat.kt` | Formatage `HH:mm`, countdown, tokens de couleur du widget |
 | `WidgetConfigActivity.kt` | Écran de sélection de l'arrêt lors de l'ajout ou de la reconfiguration d'un widget |

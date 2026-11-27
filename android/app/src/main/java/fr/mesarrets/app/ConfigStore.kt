@@ -4,6 +4,19 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
+data class WidgetStopBadge(
+    val label: String,
+    val lineId: String
+)
+
+data class WidgetStopOption(
+    val uid: String,
+    val name: String,
+    val detail: String,
+    val badges: List<WidgetStopBadge>,
+    val mode: String?
+)
+
 /**
  * Persistance locale de la configuration (clé API PRIM, liste des arrêts suivis,
  * association widget -> arrêt et option « toutes les lignes ») dans SharedPreferences.
@@ -14,6 +27,7 @@ object ConfigStore {
     private const val KEY_STOPS = "stops_json"
     private const val KEY_WIDGET_STOP_PREFIX = "widget_stop_"
     private const val KEY_WIDGET_ALL_LINES_PREFIX = "widget_all_lines_"
+    private const val KEY_WIDGET_PICKER_PREFIX = "widget_stop_picker_"
     private const val KEY_LAST_PINNED_STOP = "last_pinned_stop_uid"
     private const val KEY_LAST_PINNED_ALL_LINES = "last_pinned_all_lines"
 
@@ -96,6 +110,16 @@ object ConfigStore {
         prefs.edit().putString(KEY_WIDGET_STOP_PREFIX + appWidgetId, stopUid).commit()
     }
 
+    fun isWidgetStopPickerOpen(context: Context, appWidgetId: Int): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_WIDGET_PICKER_PREFIX + appWidgetId, false)
+    }
+
+    fun setWidgetStopPickerOpen(context: Context, appWidgetId: Int, open: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_WIDGET_PICKER_PREFIX + appWidgetId, open).commit()
+    }
+
     fun getWidgetAllLines(context: Context, appWidgetId: Int): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val uid = getWidgetStopUid(context, appWidgetId) ?: ""
@@ -113,6 +137,7 @@ object ConfigStore {
         prefs.edit()
             .remove(KEY_WIDGET_STOP_PREFIX + appWidgetId)
             .remove(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId)
+            .remove(KEY_WIDGET_PICKER_PREFIX + appWidgetId)
             .commit()
     }
 
@@ -282,6 +307,84 @@ object ConfigStore {
         return entries.distinctBy { it.first }
     }
 
+    private fun stopOptionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
+        return stops
+            .filter { !it.lineName.isNullOrEmpty() && it.lineName != "Toutes" }
+            .distinctBy { it.lineName!!.uppercase() }
+            .take(3)
+            .map { WidgetStopBadge(label = it.lineName!!, lineId = it.line) }
+    }
+
+    private fun stopOptionDetail(stop: StopConfig): String {
+        val hint = if (stop.name.contains(" (")) {
+            stop.name.substringAfter(" (").removeSuffix(")").trim()
+        } else {
+            ""
+        }
+        return when {
+            hint.isNotEmpty() && !hint.startsWith("Toutes", ignoreCase = true) -> hint
+            stop.allLines || stop.line.isEmpty() || hint.startsWith("Toutes", ignoreCase = true) ->
+                "Toutes les lignes"
+            !stop.dir.isNullOrEmpty() -> stop.dir
+            else -> stop.town.orEmpty()
+        }
+    }
+
+    /**
+     * Entrées complètes du sélecteur confort : deux carrés par ligne dans le widget.
+     * Les badges ne déclenchent aucun réseau ; leurs couleurs seront lues dans le
+     * cache Open Data par la factory, avec un repli neutre si nécessaire.
+     */
+    fun getStopOptionsForWidget(context: Context): List<WidgetStopOption> {
+        val stops = getStops(context)
+        return buildCycleEntries(stops).mapNotNull { (uid, _) ->
+            when {
+                uid == UID_ALL_STOPS -> WidgetStopOption(
+                    uid = uid,
+                    name = "Tous les arrêts",
+                    detail = "Vue chronologique",
+                    badges = stopOptionBadges(stops),
+                    mode = null
+                )
+                uid.startsWith(PREFIX_ALL_STOP) -> {
+                    val baseName = uid.removePrefix(PREFIX_ALL_STOP)
+                    val matching = stops.filter {
+                        baseStopName(it.name).equals(baseName, ignoreCase = true)
+                    }
+                    if (matching.isEmpty()) {
+                        null
+                    } else {
+                        WidgetStopOption(
+                            uid = uid,
+                            name = baseName,
+                            detail = "Toutes les lignes",
+                            badges = stopOptionBadges(matching),
+                            mode = matching.first().mode
+                        )
+                    }
+                }
+                else -> {
+                    val stop = stops.find { it.uid == uid } ?: return@mapNotNull null
+                    val related = if (stop.allLines || stop.line.isEmpty()) {
+                        val refs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.toSet()
+                        stops.filter { candidate ->
+                            (candidate.refs + candidate.ref).any { it in refs }
+                        }.ifEmpty { listOf(stop) }
+                    } else {
+                        listOf(stop)
+                    }
+                    WidgetStopOption(
+                        uid = uid,
+                        name = baseStopName(stop.name),
+                        detail = stopOptionDetail(stop),
+                        badges = stopOptionBadges(related),
+                        mode = stop.mode
+                    )
+                }
+            }
+        }
+    }
+
     /**
      * Retourne une fenêtre glissante de 3 onglets centrée sur l'arrêt actif, ainsi que
      * la position actuelle sous forme "(indexActif + 1)/total".
@@ -366,6 +469,7 @@ object ConfigStore {
             tabUid.startsWith(PREFIX_ALL_STOP) ||
             stops.find { it.uid == tabUid }?.let { it.allLines || it.line.isEmpty() } == true
         setWidgetStopUid(context, appWidgetId, tabUid)
+        setWidgetStopPickerOpen(context, appWidgetId, false)
         setWidgetAllLines(context, appWidgetId, isAll)
         return resolveStopForWidget(context, appWidgetId)
     }
@@ -383,6 +487,7 @@ object ConfigStore {
         val nextIndex = if (currentIndex < 0) 0 else (currentIndex + 1) % cycleUids.size
         val (nextUid, nextAll) = cycleUids[nextIndex]
         setWidgetStopUid(context, appWidgetId, nextUid)
+        setWidgetStopPickerOpen(context, appWidgetId, false)
         setWidgetAllLines(context, appWidgetId, nextAll)
         return resolveStopForWidget(context, appWidgetId)
     }

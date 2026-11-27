@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import org.json.JSONArray
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import android.widget.RemoteViewsService.RemoteViewsFactory
@@ -51,9 +52,10 @@ object WidgetPassagesStore {
 
 /**
  * Collection widget Android : une ListView scrollable verticalement dans le
- * widget FlexWindow. Trois types de vues hétérogènes composent la même
- * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1),
- * puis lignes compactes.
+ * widget FlexWindow. En mode passages, trois types de vues composent la même
+ * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1), puis
+ * lignes compactes. En mode sélection, chaque item contient deux grands carrés
+ * d'arrêts (option A « confort ») avec leurs propres fill-in intents.
  */
 class PassagesRemoteViewsService : RemoteViewsService() {
 
@@ -71,22 +73,47 @@ class PassagesRemoteViewsService : RemoteViewsService() {
     ) : RemoteViewsFactory {
 
         private var items: List<Arrival> = emptyList()
+        private var pickerOpen = false
+        private var stopOptions: List<WidgetStopOption> = emptyList()
+        private var selectedStopUid: String? = null
+
+        private fun loadData() {
+            pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
+            selectedStopUid = ConfigStore.getWidgetStopUid(context, appWidgetId)
+            stopOptions = if (pickerOpen) {
+                ConfigStore.getStopOptionsForWidget(context)
+            } else {
+                emptyList()
+            }
+            items = if (pickerOpen) emptyList() else WidgetPassagesStore.get(context, appWidgetId)
+        }
 
         override fun onCreate() {
-            items = WidgetPassagesStore.get(context, appWidgetId)
+            loadData()
         }
 
         override fun onDataSetChanged() {
-            items = WidgetPassagesStore.get(context, appWidgetId)
+            loadData()
         }
 
         override fun onDestroy() {
             items = emptyList()
+            stopOptions = emptyList()
         }
 
-        override fun getCount(): Int = items.size
+        override fun getCount(): Int = if (pickerOpen) {
+            (stopOptions.size + 1) / 2
+        } else {
+            items.size
+        }
 
         override fun getViewAt(position: Int): RemoteViews {
+            if (pickerOpen) {
+                if (position < 0 || position >= getCount()) {
+                    return RemoteViews(context.packageName, R.layout.widget_stop_pair)
+                }
+                return buildStopPair(position)
+            }
             if (position < 0 || position >= items.size) {
                 return RemoteViews(context.packageName, R.layout.widget_passage_row)
             }
@@ -224,6 +251,113 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             return rv
         }
 
+        private data class StopTileIds(
+            val root: Int,
+            val icon: Int,
+            val check: Int,
+            val name: Int,
+            val detail: Int,
+            val badges: List<Int>
+        )
+
+        /** Option A : deux grands carrés de 158 dp par item de la ListView. */
+        private fun buildStopPair(position: Int): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_stop_pair)
+            val left = stopOptions[position * 2]
+            val right = stopOptions.getOrNull(position * 2 + 1)
+            bindStopTile(
+                rv,
+                StopTileIds(
+                    R.id.stop_left_root,
+                    R.id.stop_left_icon,
+                    R.id.stop_left_check,
+                    R.id.stop_left_name,
+                    R.id.stop_left_detail,
+                    listOf(R.id.stop_left_badge_1, R.id.stop_left_badge_2, R.id.stop_left_badge_3)
+                ),
+                left
+            )
+            bindStopTile(
+                rv,
+                StopTileIds(
+                    R.id.stop_right_root,
+                    R.id.stop_right_icon,
+                    R.id.stop_right_check,
+                    R.id.stop_right_name,
+                    R.id.stop_right_detail,
+                    listOf(R.id.stop_right_badge_1, R.id.stop_right_badge_2, R.id.stop_right_badge_3)
+                ),
+                right
+            )
+            return rv
+        }
+
+        private fun bindStopTile(rv: RemoteViews, ids: StopTileIds, option: WidgetStopOption?) {
+            if (option == null) {
+                // INVISIBLE conserve la largeur de la seconde colonne sur une ligne impaire.
+                rv.setViewVisibility(ids.root, View.INVISIBLE)
+                return
+            }
+
+            val active = option.uid == selectedStopUid
+            rv.setViewVisibility(ids.root, View.VISIBLE)
+            rv.setInt(
+                ids.root,
+                "setBackgroundResource",
+                if (active) R.drawable.widget_stop_tile_active_bg else R.drawable.widget_stop_tile_bg
+            )
+            val isRail = option.mode?.let {
+                it.contains("train", ignoreCase = true) ||
+                    it.contains("rail", ignoreCase = true) ||
+                    it.contains("rapid", ignoreCase = true) ||
+                    it.contains("metro", ignoreCase = true)
+            } == true
+            rv.setImageViewResource(
+                ids.icon,
+                when {
+                    option.uid == ConfigStore.UID_ALL_STOPS -> R.drawable.widget_ic_stop_all
+                    isRail -> R.drawable.widget_ic_stop_train
+                    else -> R.drawable.widget_ic_stop_bus
+                }
+            )
+            rv.setViewVisibility(ids.check, if (active) View.VISIBLE else View.INVISIBLE)
+            rv.setTextViewText(ids.name, option.name)
+            rv.setTextViewText(ids.detail, option.detail)
+
+            ids.badges.forEachIndexed { index, badgeId ->
+                val badge = option.badges.getOrNull(index)
+                if (badge == null) {
+                    rv.setViewVisibility(badgeId, View.GONE)
+                } else {
+                    val info = if (badge.lineId.isEmpty()) {
+                        null
+                    } else {
+                        Cache.peek<LineInfo>("line${badge.lineId}")
+                    }
+                    rv.setViewVisibility(badgeId, View.VISIBLE)
+                    rv.setTextViewText(badgeId, badge.label)
+                    if (info == null) {
+                        rv.setInt(badgeId, "setBackgroundResource", R.drawable.widget_stop_badge_bg)
+                        rv.setTextColor(badgeId, WidgetFormat.INK)
+                    } else {
+                        rv.setInt(badgeId, "setBackgroundColor", WidgetFormat.color(info.color))
+                        rv.setTextColor(badgeId, WidgetFormat.color(info.text, "#FFFFFF"))
+                    }
+                }
+            }
+
+            rv.setOnClickFillInIntent(
+                ids.root,
+                Intent().putExtra(Constants.EXTRA_TAB_UID, option.uid)
+            )
+            val spoken = "${option.name}, ${option.detail}" + if (active) {
+                ", " + context.getString(R.string.widget_stop_option_active)
+            } else {
+                ""
+            }
+            rv.setContentDescription(ids.root, spoken)
+        }
+
         private fun bindBadge(
             rv: RemoteViews,
             viewId: Int,
@@ -236,14 +370,18 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setTextColor(viewId, WidgetFormat.color(textColor, "#FFFFFF"))
         }
 
-        override fun getLoadingView(): RemoteViews =
-            RemoteViews(context.packageName, R.layout.widget_passage_row).apply {
+        override fun getLoadingView(): RemoteViews {
+            if (ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)) {
+                return RemoteViews(context.packageName, R.layout.widget_stop_pair)
+            }
+            return RemoteViews(context.packageName, R.layout.widget_passage_row).apply {
                 setTextViewText(R.id.row_hm, "")
                 setTextViewText(R.id.row_badge, "…")
                 setInt(R.id.row_badge, "setBackgroundColor", WidgetFormat.MUTE)
                 setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
                 setTextViewText(R.id.row_cd, "")
             }
+        }
 
         override fun getViewTypeCount(): Int = VIEW_TYPE_COUNT
 
@@ -253,10 +391,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         companion object {
             // Le RemoteViewsAdapter déduit le type de vue du layoutId de chaque
-            // RemoteViews : 3 layouts distincts = 3 types, pas de getItemViewType.
+            // RemoteViews : héros, secondaire, passage et paire d'arrêts.
             private const val POSITION_HERO = 0
             private const val POSITION_SECONDARY = 1
-            private const val VIEW_TYPE_COUNT = 3
+            private const val VIEW_TYPE_COUNT = 4
         }
     }
 }

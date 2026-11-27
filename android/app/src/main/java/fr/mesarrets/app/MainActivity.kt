@@ -107,6 +107,7 @@ class MainActivity : Activity() {
                 if (coverIds.isNotEmpty()) {
                     for (cid in coverIds) {
                         ConfigStore.setWidgetStopUid(this@MainActivity, cid, targetUid)
+                        ConfigStore.setWidgetStopPickerOpen(this@MainActivity, cid, false)
                         ConfigStore.setWidgetAllLines(this@MainActivity, cid, allLines)
                     }
                     BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)

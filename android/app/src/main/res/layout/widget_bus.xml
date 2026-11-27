@@ -117,8 +117,8 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Liste « 2 prochaines heures » : collection widget scrollable, elle
-         occupe toute la hauteur sous l'en-tête. Le scroll natif est le seul
+    <!-- Collection scrollable sous l'en-tête : passages sur 2 h ou sélecteur
+         confort de deux carrés d'arrêts par ligne. Le scroll natif est le seul
          geste de navigation ; aucun bouton ne rogne la liste.
          setEmptyView() exige que la TextView vide soit sœur de la ListView. -->
     <FrameLayout

@@ -27,8 +27,9 @@ import kotlin.math.roundToInt
  * Le layout ne suppose aucune taille fixe : la racine est en match_parent et la
  * liste en weight 1, donc il remplit toute la surface que le host Samsung
  * alloue à l'emplacement 4 × 4 (demandé via targetCell dans le provider cover).
- * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable sur 2 h (héros 80 dp,
- * secondaire 48 dp, lignes 48 dp). Le host Samsung encadre déjà la carte du
+ * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable : passages sur 2 h
+ * (héros 80 dp, secondaire 48 dp, lignes 48 dp) ou sélecteur confort d'arrêts
+ * (deux carrés de 158 dp par ligne). Le host Samsung encadre déjà la carte du
  * widget au-dessus de l'horloge et des caméras : le padding bas du cover reste
  * donc minimal (4 dp) pour que les arrêts aillent jusqu'au bas de la carte.
  */
@@ -68,6 +69,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
         if (
             action == Constants.ACTION_REFRESH_WIDGET ||
             action == Constants.ACTION_NEXT_STOP ||
+            action == Constants.ACTION_TOGGLE_STOP_PICKER ||
             action == Constants.ACTION_SELECT_TAB
         ) {
             val allIds = getAllWidgetIds(context, mgr)
@@ -78,7 +80,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
             }
 
             when (action) {
+                Constants.ACTION_TOGGLE_STOP_PICKER -> {
+                    for (id in ids) {
+                        ConfigStore.setWidgetStopPickerOpen(
+                            context,
+                            id,
+                            !ConfigStore.isWidgetStopPickerOpen(context, id)
+                        )
+                    }
+                }
                 Constants.ACTION_NEXT_STOP -> {
+                    // Ancien PendingIntent éventuellement encore présent sur un host.
                     for (id in ids) {
                         ConfigStore.cycleNextStopForWidget(context, id)
                     }
@@ -99,7 +111,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
             }
 
             for (id in ids) {
-                renderWidgetImmediate(context, mgr, id)
+                renderWidgetImmediate(
+                    context,
+                    mgr,
+                    id,
+                    resetCollectionScroll = action != Constants.ACTION_REFRESH_WIDGET
+                )
             }
 
             val pendingResult = goAsync()
@@ -277,6 +294,28 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
         }
 
+        /**
+         * Template mutable des carrés : chaque item ajoute son EXTRA_TAB_UID au
+         * broadcast ACTION_SELECT_TAB, sans ouvrir d'activité sur le FlexWindow.
+         */
+        private fun buildStopPickerPendingIntent(
+            context: Context,
+            appWidgetManager: AppWidgetManager,
+            appWidgetId: Int
+        ): PendingIntent {
+            val intent = Intent(context, providerClassFor(appWidgetManager, appWidgetId)).apply {
+                action = Constants.ACTION_SELECT_TAB
+                data = Uri.parse("mesarrets://widget/$appWidgetId/select-stop")
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                appWidgetId * 10 + 7,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            )
+        }
+
         /** Le widget de couverture a son propre receiver : les broadcasts doivent le cibler. */
         private fun providerClassFor(mgr: AppWidgetManager, appWidgetId: Int): Class<*> {
             val className = mgr.getAppWidgetInfo(appWidgetId)?.provider?.className
@@ -380,7 +419,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(
                 R.id.widget_btn_switch,
-                buildBroadcastPendingIntent(context, providerClass, appWidgetId, Constants.ACTION_NEXT_STOP)
+                buildBroadcastPendingIntent(
+                    context,
+                    providerClass,
+                    appWidgetId,
+                    Constants.ACTION_TOGGLE_STOP_PICKER
+                )
             )
 
             val configWidgetIntent = Intent(context, WidgetConfigActivity::class.java).apply {
@@ -396,13 +440,41 @@ open class BusWidgetProvider : AppWidgetProvider() {
 
             views.setOnClickPendingIntent(R.id.widget_title_box, configWidgetPending)
 
-            val title = stop?.let { widgetTitle(it) } ?: context.getString(R.string.app_name)
-            views.setTextViewText(R.id.widget_stop_name, title)
-            views.setTextViewText(R.id.widget_subtitle, subtitle)
-            views.setTextColor(R.id.widget_live_dot, liveDotColor)
+            val currentTitle = stop?.let { widgetTitle(it) } ?: context.getString(R.string.app_name)
+            val pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
+            val optionCount = if (pickerOpen) ConfigStore.getStopOptionsForWidget(context).size else 0
+            views.setTextViewText(
+                R.id.widget_stop_name,
+                if (pickerOpen) context.getString(R.string.widget_picker_title) else currentTitle
+            )
+            views.setTextViewText(
+                R.id.widget_subtitle,
+                if (pickerOpen) {
+                    context.getString(R.string.widget_picker_subtitle, optionCount, currentTitle)
+                } else {
+                    subtitle
+                }
+            )
+            views.setTextColor(R.id.widget_live_dot, if (pickerOpen) WidgetFormat.BRAND else liveDotColor)
+            views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
+            views.setTextColor(
+                R.id.widget_btn_switch,
+                if (pickerOpen) WidgetFormat.color("#04110E") else WidgetFormat.INK
+            )
+            views.setInt(
+                R.id.widget_btn_switch,
+                "setBackgroundResource",
+                if (pickerOpen) R.drawable.widget_icon_btn_active_bg else R.drawable.widget_icon_btn_bg
+            )
+            views.setContentDescription(
+                R.id.widget_btn_switch,
+                context.getString(
+                    if (pickerOpen) R.string.widget_close_stop_picker else R.string.widget_switch_stop
+                )
+            )
             views.setContentDescription(
                 R.id.widget_title_box,
-                context.getString(R.string.widget_title_action) + " — " + title
+                context.getString(R.string.widget_title_action) + " — " + currentTitle
             )
         }
 
@@ -419,12 +491,22 @@ open class BusWidgetProvider : AppWidgetProvider() {
             rows: List<Arrival>,
             message: String?,
             rowPending: PendingIntent,
-            emptyPending: PendingIntent
+            emptyPending: PendingIntent,
+            resetScroll: Boolean = false
         ) {
-            WidgetPassagesStore.set(context, appWidgetId, rows)
+            val pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
+            if (!pickerOpen) {
+                // Ouvrir le sélecteur ne doit jamais écraser la dernière timeline
+                // persistée avec un cache mémoire vide ou une erreur réseau.
+                WidgetPassagesStore.set(context, appWidgetId, rows)
+            }
             views.setTextViewText(
                 R.id.widget_empty,
-                message ?: context.getString(R.string.widget_empty_no_passage)
+                if (pickerOpen && ConfigStore.getStopOptionsForWidget(context).isEmpty()) {
+                    context.getString(R.string.widget_empty_no_stop)
+                } else {
+                    message ?: context.getString(R.string.widget_empty_no_passage)
+                }
             )
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
@@ -434,9 +516,19 @@ open class BusWidgetProvider : AppWidgetProvider() {
             }
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
             views.setEmptyView(R.id.widget_passages_list, R.id.widget_empty)
-            views.setPendingIntentTemplate(R.id.widget_passages_list, rowPending)
-            // Pas de reset de scroll au refresh : le scroll natif de la liste est
-            // le seul geste de navigation, on ne déplace pas l'utilisateur.
+            views.setPendingIntentTemplate(
+                R.id.widget_passages_list,
+                if (pickerOpen) {
+                    buildStopPickerPendingIntent(context, appWidgetManager, appWidgetId)
+                } else {
+                    rowPending
+                }
+            )
+            if (resetScroll) {
+                // Seul un changement de mode ou d'arrêt revient en haut ; un refresh
+                // ne déplace jamais la liste pendant que l'utilisateur la parcourt.
+                views.setScrollPosition(R.id.widget_passages_list, 0)
+            }
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
             appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_passages_list)
@@ -467,7 +559,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private fun renderWidgetImmediate(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            resetCollectionScroll: Boolean = false
         ) {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_bus)
@@ -514,7 +607,15 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     }
                     else -> {
                         val cached = StopsService.peekDeparturesForWidget(stop.uid)
-                        rows = cached?.arrivals ?: emptyList()
+                        rows = if (
+                            cached == null || (cached.error != null && cached.arrivals.isEmpty())
+                        ) {
+                            // Le cache PRIM vit en mémoire : après une mort du process
+                            // ou hors ligne, la dernière timeline persistée reste le repli.
+                            WidgetPassagesStore.get(context, appWidgetId)
+                        } else {
+                            cached.arrivals
+                        }
                         message = when {
                             cached == null -> context.getString(R.string.widget_empty_loading)
                             cached.error != null -> cached.error
@@ -551,7 +652,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     rows = rows,
                     message = message,
                     rowPending = buildRowPendingIntent(context, appWidgetId, openAppIntent),
-                    emptyPending = if (stop == null || apiKey.isEmpty()) openAppPending else refreshPending
+                    emptyPending = if (stop == null || apiKey.isEmpty()) openAppPending else refreshPending,
+                    resetScroll = resetCollectionScroll
                 )
             } catch (_: Throwable) {
                 // Ignore
@@ -637,12 +739,19 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 liveDotColor = liveDotColor(result.arrivals)
             )
 
+            val rows = if (result.error != null && result.arrivals.isEmpty()) {
+                // Une fermeture du sélecteur peut finir avant cette réponse réseau.
+                // Ne jamais remplacer la dernière timeline valide par une erreur vide.
+                WidgetPassagesStore.get(context, appWidgetId)
+            } else {
+                result.arrivals
+            }
             bindCollection(
                 context = context,
                 appWidgetManager = appWidgetManager,
                 appWidgetId = appWidgetId,
                 views = views,
-                rows = result.arrivals,
+                rows = rows,
                 message = result.error
                     ?: if (result.arrivals.isEmpty()) {
                         context.getString(R.string.widget_empty_no_passage)

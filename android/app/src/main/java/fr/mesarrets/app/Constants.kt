@@ -14,6 +14,7 @@ object Constants {
 
     const val ACTION_REFRESH_WIDGET = "fr.mesarrets.app.ACTION_REFRESH_WIDGET"
     const val ACTION_NEXT_STOP = "fr.mesarrets.app.ACTION_NEXT_STOP"
+    const val ACTION_TOGGLE_STOP_PICKER = "fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER"
     const val ACTION_SELECT_TAB = "fr.mesarrets.app.ACTION_SELECT_TAB"
     const val EXTRA_STOP_UID = "extra_stop_uid"
     const val EXTRA_TAB_UID = "extra_tab_uid"

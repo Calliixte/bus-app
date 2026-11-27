@@ -186,6 +186,7 @@ class WidgetConfigActivity : Activity() {
         }
 
         ConfigStore.setWidgetStopUid(this, appWidgetId, stopUid)
+        ConfigStore.setWidgetStopPickerOpen(this, appWidgetId, false)
         ConfigStore.setWidgetAllLines(this, appWidgetId, forceAllLines)
         BusWidgetProvider.updateSingleWidget(this, appWidgetId, forceRefresh = true)
 

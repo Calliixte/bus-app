@@ -6,7 +6,11 @@
     <string name="widget_description">Affiche les prochains bus, métros, trams ou RER en temps réel à l’arrêt choisi (compatible écran interne et Flex Window Galaxy Z Flip 7).</string>
     <string name="widget_config_title">Choisir l’arrêt du widget</string>
     <string name="widget_refresh">Rafraîchir les horaires</string>
-    <string name="widget_switch_stop">Changer d’arrêt</string>
+    <string name="widget_switch_stop">Choisir un arrêt</string>
+    <string name="widget_close_stop_picker">Fermer le sélecteur d’arrêts</string>
+    <string name="widget_picker_title">Choisir un arrêt</string>
+    <string name="widget_picker_subtitle">%1$d choix · actuel : %2$s</string>
+    <string name="widget_stop_option_active">arrêt affiché</string>
     <string name="widget_title_action">Modifier l’arrêt du widget</string>
     <string name="widget_loading">Chargement…</string>
     <string name="widget_subtitle_count">%1$d passages · %2$s → %3$s</string>

@@ -65,8 +65,10 @@ versionné et bien copié par le `Dockerfile`).
 Le même script est exécuté **pendant le build Docker**, avant l'assemblage de
 l'APK, puis l'APK compilé est re-vérifié avec `aapt2`/`apksigner` (métadonnées
 réellement sérialisées + empreinte de signature identique au keystore versionné).
-Une GitHub Action (`.github/workflows/android-tests.yml`) les relance à chaque
-push/PR sur `android/`.
+Une GitHub Action (`.github/workflows/android-tests.yml`) les relance sur **chaque
+commit poussé**, quels que soient les fichiers modifiés, sur les pull requests,
+les tags et les releases publiées. Elle peut aussi être lancée manuellement via
+`workflow_dispatch`.
 
 ---
 

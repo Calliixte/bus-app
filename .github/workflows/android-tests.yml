@@ -3,19 +3,20 @@ name: Tests Android (widget)
 # Tests de régression du widget « Mes arrêts » — mêmes vérifications que
 # celles exécutées pendant le build Docker (android/Dockerfile) :
 # métadonnées du provider cover (taille 352 × 339 dp, targetCell 4 × 4,
-# catégories, métadonnées Samsung), layout sans hauteur fixe, signature
-# debug stable. Contexte : la v1.2.2 a fait disparaître le widget du
-# sélecteur « Écran externe → Widgets » du Z Flip 7.
+# catégories, métadonnées Samsung), layout sans hauteur fixe, sélecteur
+# confort et signature debug stable.
 
+# Sans filtre paths, chaque commit poussé et chaque tag est vérifié. Les pull
+# requests, les releases publiées et les exécutions manuelles le sont aussi.
 on:
   push:
-    paths:
-      - "android/**"
-      - ".github/workflows/android-tests.yml"
   pull_request:
-    paths:
-      - "android/**"
+  release:
+    types: [published]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   widget-regression:

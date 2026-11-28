@@ -4,7 +4,7 @@
   puis liste (héros 80 / secondaire 48 / lignes 48) en weight 1.
   Aucune hauteur fixe : la liste occupe toute la surface allouée par le host.
   Le FlexWindow utilise le layout dédié widget_bus_cover.xml, sans marge
-  interne et avec les mêmes actions dans un dock en bas à gauche.
+  de racine et avec les actions en haut à droite de l'en-tête.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"

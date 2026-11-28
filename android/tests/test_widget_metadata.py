@@ -309,7 +309,7 @@ def test_layout_fills_allocated_space():
               "layout: %s doit exister dans l'en-tête avec 48dp" % btn)
 
 
-def test_cover_layout_is_full_bleed_with_bottom_left_dock():
+def test_cover_layout_is_full_bleed_with_top_right_actions():
     root = parse(COVER_WIDGET_LAYOUT)
     check(a(root, "layout_width") == "match_parent" and
           a(root, "layout_height") == "match_parent",
@@ -320,30 +320,43 @@ def test_cover_layout_is_full_bleed_with_bottom_left_dock():
 
     children = [c for c in root if isinstance(c.tag, str)]
     check([a(c, "id") for c in children] ==
-          ["@+id/widget_header", "@+id/widget_list_box", "@+id/widget_cover_dock"],
-          "cover: l'ordre doit être en-tête, liste, dock bas gauche")
-    if len(children) != 3:
+          ["@+id/widget_header", "@+id/widget_list_box"],
+          "cover: la racine doit contenir uniquement l'en-tête et la liste")
+    if len(children) != 2:
         return
-    header, list_box, dock = children
-    check(a(header, "layout_height") == "48dp", "cover: l'en-tête doit faire 48dp")
+    header, list_box = children
+    check(a(header, "layout_height") == "64dp",
+          "cover: l'en-tête doit faire 64dp pour les commandes de 48dp")
+    check(a(header, "paddingStart") == "12dp" and a(header, "paddingEnd") == "12dp",
+          "cover: l'en-tête doit garder 12dp de marge à gauche et à droite")
+    check(a(header, "gravity") == "center_vertical",
+          "cover: le titre et les boutons doivent être centrés verticalement")
     check(a(list_box, "layout_height") == "0dp" and a(list_box, "layout_weight") == "1",
-          "cover: la liste doit occuper toute la hauteur entre en-tête et dock")
+          "cover: la liste doit occuper toute la hauteur restante")
+    check(a(list_box, "layout_marginTop") == "6dp",
+          "cover: conserver 6dp d'espace après l'en-tête")
+    title_box = next((v for v in header if a(v, "id") == "@+id/widget_title_box"), None)
+    check(title_box is not None and a(title_box, "layout_weight") == "1",
+          "cover: le titre doit garder l'espace flexible à gauche des actions")
+    if title_box is not None:
+        check(a(title_box, "paddingEnd") == "8dp",
+              "cover: garder 8dp entre le titre et les boutons")
     for btn in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh"):
-        check(not any(a(v, "id") == btn for v in header.iter()),
-              "cover: %s ne doit plus être dans l'en-tête" % btn)
-
-    check(a(dock, "layout_height") == "48dp" and "start" in (a(dock, "gravity") or ""),
-          "cover: le dock doit rester aligné à gauche avec 48dp de haut")
-    buttons = [v for v in dock if isinstance(v.tag, str)]
+        check(any(a(v, "id") == btn for v in header),
+              "cover: %s doit être placé directement dans l'en-tête" % btn)
+    buttons = [v for v in header if a(v, "id") in
+               ("@+id/widget_btn_switch", "@+id/widget_btn_refresh")]
     check([a(v, "id") for v in buttons] ==
           ["@+id/widget_btn_switch", "@+id/widget_btn_refresh"],
-          "cover: le dock doit contenir ⇄ puis ↻, dans la zone basse gauche")
+          "cover: l'en-tête doit contenir ⇄ puis ↻ en haut à droite")
     for btn in buttons:
         check(a(btn, "layout_width") == "48dp" and a(btn, "layout_height") == "48dp",
               "cover: chaque action doit conserver une cible tactile de 48dp")
     if len(buttons) == 2:
         check(a(buttons[1], "layout_marginStart") == "6dp",
-              "cover: les deux boutons doivent être séparés de 6dp")
+              "cover: les boutons en haut à droite doivent être séparés de 6dp")
+    check(not any(a(v, "id") == "@+id/widget_cover_dock" for v in root.iter()),
+          "cover: aucun dock ne doit rester en bas et chevaucher l'horloge")
 
     src = kt()
     check(src.count("R.layout.widget_bus_cover") == 2,
@@ -492,8 +505,8 @@ def kt():
 def test_provider_padding_constants():
     src = kt()
     # Le host Samsung encadre la carte au-dessus de l'horloge et des caméras.
-    # Le layout cover ne conserve aucune marge interne : le dock bas gauche va
-    # jusqu'au bord de la surface réellement allouée par le host.
+    # Le layout cover ne conserve aucune marge de racine ; les marges sont
+    # uniquement appliquées au contenu de l'en-tête.
     m = re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*(\d+)\b", src)
     check(m is not None and int(m.group(1)) == 0,
           "provider: PAD_BOTTOM_COVER_DP doit valoir 0 (plein cadre ; trouvé %r)"

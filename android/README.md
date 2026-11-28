@@ -21,9 +21,9 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
 - **Application plein écran FlexWindow (variante Flip7)** : lancée sur l’écran externe via MultiStar, elle occupe toute la surface disponible autour de la caméra. L’en-tête de 48 dp contient le nom de l’arrêt, le sélecteur `⇄` et les réglages `⊞` ; la timeline défile au-dessus de la caméra ; le bouton `↻ Actualiser` est placé dans la zone basse gauche de 163 dp. La géométrie est calculée depuis `WindowInsets`/`DisplayCutout` et le layout standard sert de repli.
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
-  - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur l’écran d’accueil, l’en-tête de 48 dp contient l’arrêt et **⇄** / **↻** ; sur le cover, ces actions sont dans un **dock de 48 dp en bas à gauche**. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
+  - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur les deux layouts, l’en-tête contient le nom de l’arrêt et **⇄** / **↻** ; sur le cover, les commandes sont en haut à droite avec une marge de 12 dp. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
-  - **Widget cover** : son layout dédié n’a aucune marge interne dans la surface que Samsung lui attribue, avec **⇄ / ↻** en bas à gauche. Il reste dans la carte de la page Widgets Samsung : il ne peut pas recouvrir l’horloge, les indicateurs de page ni les marges imposées par le host. Pour occuper le FlexWindow entier, lancer l’application Flip7 depuis **MultiStar Launcher Widget**.
+  - **Widget cover** : son layout dédié n’a aucune marge de racine dans la surface que Samsung lui attribue. Les commandes **⇄ / ↻** sont dans l’en-tête en haut à droite, à 12 dp des bords, afin de ne pas chevaucher l’horloge située en bas. Le widget reste dans la carte de la page Widgets Samsung ; pour occuper le FlexWindow entier, lancer l’application Flip7 depuis **MultiStar Launcher Widget**.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -259,8 +259,8 @@ Les deux variantes partagent le même code mais pas le même `applicationId` :
 
 | Variante | `applicationId` | `versionName` | `COVER_FULLSCREEN` |
 |---|---|---|---|
-| `standard` | `fr.mesarrets.app` | `1.4.4` | `false` |
-| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.4-flip7` | `true` |
+| `standard` | `fr.mesarrets.app` | `1.4.5` | `false` |
+| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.5-flip7` | `true` |
 
 Un build local signe les APK avec `debug.keystore`. Le workflow de release
 `.github/workflows/android-release.yml` utilise une clé dédiée lorsque les

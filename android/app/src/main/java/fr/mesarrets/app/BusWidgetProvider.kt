@@ -165,9 +165,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
         private const val HORIZON_SECONDS = 7200L
 
-        // Le cover n'a aucune marge interne : toute la surface allouée par le
-        // host est utilisée, avec ⇄ et ↻ dans le dock bas gauche. L'écran
-        // d'accueil conserve ses marges de carte (12 dp / 8 dp).
+        // La racine cover n'a aucune marge : son layout place le titre et les
+        // actions en haut, loin de l'horloge en bas. L'écran d'accueil conserve
+        // ses marges de carte (12 dp / 8 dp).
         private const val PAD_SIDE_DP = 12
         private const val PAD_TOP_DP = 8
         private const val PAD_BOTTOM_COVER_DP = 0
@@ -399,7 +399,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             return if (shortHint.isNotEmpty() && base.isNotEmpty()) "$base · $shortHint" else base
         }
 
-        /** Titre d'arrêt et actions : en-tête sur l'accueil, dock bas gauche sur le cover. */
+        /** Titre d'arrêt et actions : en-tête sur les deux layouts. */
         private fun bindHeader(
             context: Context,
             appWidgetManager: AppWidgetManager,

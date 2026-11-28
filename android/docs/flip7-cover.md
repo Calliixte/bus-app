@@ -182,14 +182,17 @@ deux applications distinctes.
 2. Ouvre **Paramètres → Fonctions avancées → Labs → Applications autorisées sur
    l’écran externe** (ou l’entrée MultiStar équivalente).
 3. Active **Launcher Widget**, puis coche **Mes arrêts — Flip7**.
-4. Ferme le téléphone, glisse jusqu’au widget **Applications / MultiStar** et
-   lance **Mes arrêts — Flip7**.
+4. Ajoute le widget lanceur **MultiStar** au FlexWindow. Depuis son panneau,
+   lance **Mes arrêts — Flip7** comme application.
 
 L’application détecte alors le display secondaire et le cutout, charge le
-layout en L et place le dock dans la zone basse gauche. Si MultiStar ne fournit
-pas une fenêtre plein écran ou si le cutout ne touche pas les bords attendus,
-l’application retombe automatiquement sur le layout standard : elle reste
-utilisable, mais sans optimisation FlexWindow.
+layout en L, masque les barres système sur l’écran externe et place le dock
+dans la zone basse gauche. Ce parcours ouvre une activité plein écran ; ajouter
+le widget Android depuis **Paramètres → Écran externe → Widgets** affiche une
+carte dans la page Samsung et ne peut pas masquer son horloge ou ses indicateurs.
+Si MultiStar ne fournit pas une fenêtre plein écran ou si le cutout ne touche
+pas les bords attendus, l’application retombe automatiquement sur le layout
+standard : elle reste utilisable, mais sans optimisation FlexWindow.
 
 > Le widget d’écran externe (`Mes arrêts (Écran externe Z Flip)`) reste
 > indépendant de cette variante. Il conserve ses invariants `352 × 339 dp` et

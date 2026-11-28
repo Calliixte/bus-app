@@ -41,13 +41,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         if (BuildConfig.COVER_FULLSCREEN) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                window.attributes.layoutInDisplayCutoutMode =
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                window.setDecorFitsSystemWindows(false)
-            }
+            configureCoverWindow()
             window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
@@ -93,7 +87,55 @@ class MainActivity : Activity() {
         super.onResume()
         BusWidgetProvider.updateAllWidgets(this, forceRefresh = false)
         if (BuildConfig.COVER_FULLSCREEN && this::webView.isInitialized) {
+            hideCoverSystemBarsIfNeeded()
             refreshCoverGeometry()
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && BuildConfig.COVER_FULLSCREEN) {
+            hideCoverSystemBarsIfNeeded()
+        }
+    }
+
+    private fun configureCoverWindow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
+        hideCoverSystemBarsIfNeeded()
+    }
+
+    /**
+     * MultiStar ouvre l'activité sur l'écran externe. Masquer les barres système
+     * uniquement sur cet écran laisse la variante Flip7 utilisable normalement
+     * si elle est ouverte sur l'écran principal.
+     */
+    private fun hideCoverSystemBarsIfNeeded() {
+        val targetDisplayId = display?.displayId ?: return
+        if (targetDisplayId == Display.DEFAULT_DISPLAY) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.let { controller ->
+                controller.hide(
+                    WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+                )
+                controller.systemBarsBehavior =
+                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                )
         }
     }
 

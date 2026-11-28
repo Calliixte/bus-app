@@ -23,7 +23,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur l’écran d’accueil, l’en-tête de 48 dp contient l’arrêt et **⇄** / **↻** ; sur le cover, ces actions sont dans un **dock de 48 dp en bas à gauche**. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
-  - **FlexWindow plein cadre** sur l’écran externe : le widget cover garde la déclaration `352 × 339 dp` attendue par le sélecteur Samsung et demande l’emplacement **4 × 4** via `targetCellWidth/Height`. Son layout dédié n’a **aucune marge interne** : le fond occupe toute la surface allouée, la liste remplit l’espace entre l’en-tête et le dock, et **⇄ / ↻** sont alignés en bas à gauche, hors de la zone caméra. Le widget d’écran d’accueil garde le format **4 × 2** (`minResizeHeight` 204 dp, 134 dp de liste) : en-tête, héros et secondaire restent visibles, la suite défile.
+  - **Widget cover** : son layout dédié n’a aucune marge interne dans la surface que Samsung lui attribue, avec **⇄ / ↻** en bas à gauche. Il reste dans la carte de la page Widgets Samsung : il ne peut pas recouvrir l’horloge, les indicateurs de page ni les marges imposées par le host. Pour occuper le FlexWindow entier, lancer l’application Flip7 depuis **MultiStar Launcher Widget**.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -32,7 +32,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
   - Boutons **🚏** (widget toutes lignes de l'arrêt) et **📌** (widget de la carte) dans les feuilles de détail / widgets de l'application pour épingler directement un widget sur l'écran d'accueil.
 - **Optimisé pour le Samsung Galaxy Z Flip 7** :
   - **Écran interne pliable (22:9) & Mode Flex (plié à 90°)** : option **Mode Flex** dans la feuille « Réglages » pour basculer l'interface en mode horloge de bureau lorsque le Z Flip 7 est posé à demi-plié sur une table.
-  - **Écran externe (Flex Window)** : le widget cover dédié (« Mes arrêts (Écran externe Z Flip) ») demande l’emplacement 4 × 4 avec la zone caméras préservée. Le widget d’écran d’accueil porte lui aussi la métadonnée Samsung `sub_screen` : selon le filtre du sélecteur One UI, les deux entrées peuvent apparaître sur le cover — choisir **« Mes arrêts (Écran externe Z Flip) »**, l’autre restant le format 4×2 de l’écran interne. Le widget cover porte aussi la catégorie `home_screen` (compatibilité avec le filtre du sélecteur), il peut donc apparaître dans la liste des widgets de l’écran interne : sur celui-ci, choisir « Mes arrêts — Prochains passages ».
+  - **Écran externe (Flex Window)** : le widget Android « Mes arrêts (Écran externe Z Flip) » est une carte de la page Widgets Samsung, pas un écran complet. Pour le plein écran, utiliser **MultiStar Launcher Widget** et ouvrir **Mes arrêts — Flip7** comme application.
 
 ---
 
@@ -185,16 +185,19 @@ Tu peux ajouter le widget de plusieurs façons :
 ### Étape 3 : Afficher le widget ou l'application sur l'écran externe (Flex Window) du Galaxy Z Flip 7
 
 Sur le **Galaxy Z Flip 7 (One UI 8)**, Samsung applique deux restrictions importantes sur l'écran externe :
-1. **Taille du widget** : le receiver cover dédié déclare `352×339dp` (la taille de grille que le sélecteur Samsung accepte pour un widget tiers) et demande l’emplacement **4 × 4** avec `targetCellWidth/Height="4"`, en `widgetCategory="home_screen|keyguard"` pour apparaître quel que soit le filtre du sélecteur. Déclarer directement le canvas physique `361×399dp` fait disparaître le widget de la liste sur le Flip 7. Le layout cover n’a aucune hauteur fixe **ni marge interne** : il remplit toute la surface allouée, avec le dock ⇄/↻ en bas à gauche. L’éventuel encadrement extérieur reste contrôlé par le host Samsung et ne peut pas être dépassé par un `RemoteViews`. Le sélecteur One UI 8 propose généralement un seul emplacement plein écran aux widgets tiers ; le widget d’écran d’accueil reste en 4×2 (`minResizeHeight="204dp"`) et garde la métadonnée `sub_screen` comme filet de sécurité.
+1. **Widget Android** : le receiver cover déclare `352×339dp` et `targetCellWidth/Height="4"` afin d’être proposé par Samsung. Son layout remplit la surface allouée sans marge interne, mais la taille et la carte restent contrôlées par la page Widgets Samsung. Un `RemoteViews` ne peut pas recouvrir l’horloge ou les indicateurs de page. Le layout initial, keyguard et l’aperçu utilisent tous le layout cover.
 2. **Liste blanche (allowlist) du sélecteur de widgets natif Samsung** : le menu natif *Paramètres → Écran externe → Widgets* de One UI 8 filtre les applications tierces selon une liste blanche interne (seuls les widgets signés par Samsung et quelques partenaires comme Spotify/Google/Outlook y apparaissent directement).
 
 Voici donc les **3 méthodes fonctionnelles** pour avoir **Mes arrêts** sur l'écran externe de ton Galaxy Z Flip 7 :
 
 #### Méthode 1 — Via la fonction native Samsung « Labs / MultiStar » (Recommandé, gratuit & officiel)
-L'application **Mes arrêts — Flip7** intègre un mode plein écran spécialement adapté au FlexWindow carré 4,1" (`948×1048 px`) du Z Flip 7 : timeline au-dessus de la caméra, en-tête de 48 dp et dock « Actualiser » dans la zone basse gauche. La géométrie est calculée à partir du `DisplayCutout` réel ; si MultiStar ne fournit pas une fenêtre plein écran, le layout standard est conservé. Détails et checklist : **[`docs/flip7-cover.md`](./docs/flip7-cover.md)**.
+L'application **Mes arrêts — Flip7** intègre un mode plein écran spécialement adapté au FlexWindow (`948×1048 px`) : le fond va jusqu’aux bords, les contenus évitent la caméra, et les barres système sont masquées sur l’écran externe. La géométrie est calculée depuis `WindowInsets`/`DisplayCutout`.
 1. Sur ton Galaxy Z Flip 7 ouvert, va dans **Paramètres → Fonctions avancées → Labs → Applications autorisées sur l'écran externe** *(si MultiStar n'est pas encore installé, appuie sur **Télécharger MultiStar** en bas de cet écran → active **Launcher Widget**)*.
 2. Coche **Mes arrêts — Flip7** dans la liste des applications autorisées.
-3. Sur l'écran externe fermé, glisse jusqu'au widget **Applications / MultiStar** et appuie sur **Mes arrêts — Flip7** : le tableau de bord s'ouvre directement sur l'écran externe, en plein écran autour de la caméra, avec tes lignes en temps réel.
+3. Ajoute le widget lanceur **MultiStar** au FlexWindow, puis ouvre son panneau et lance **Mes arrêts — Flip7**. Cela ouvre l’application en plein écran ; ne choisis pas le widget Android « Mes arrêts (Écran externe Z Flip) » si tu veux masquer la page Widgets et l’horloge.
+
+Après mise à jour, supprime puis réajoute le widget Android cover si tu l’utilises :
+Samsung peut conserver l’ancien aperçu ou le layout initial de l’instance existante.
 
 #### Méthode 2 — Via Good Lock « LockStar » (officiel Samsung)
 1. Ouvre **Good Lock** (Galaxy Store) → installe et ouvre le module **LockStar**.
@@ -256,8 +259,8 @@ Les deux variantes partagent le même code mais pas le même `applicationId` :
 
 | Variante | `applicationId` | `versionName` | `COVER_FULLSCREEN` |
 |---|---|---|---|
-| `standard` | `fr.mesarrets.app` | `1.4.3` | `false` |
-| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.3-flip7` | `true` |
+| `standard` | `fr.mesarrets.app` | `1.4.4` | `false` |
+| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.4-flip7` | `true` |
 
 Un build local signe les APK avec `debug.keystore`. Le workflow de release
 `.github/workflows/android-release.yml` utilise une clé dédiée lorsque les

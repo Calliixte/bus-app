@@ -140,6 +140,14 @@ def test_cover_provider_is_visible_in_any_picker():
           "cover: initialKeyguardLayout doit être déclaré (host keyguard)")
 
 
+def test_cover_provider_uses_cover_layout_for_initial_and_preview():
+    info = parse(COVER_INFO)
+    for field in ("initialLayout", "initialKeyguardLayout", "previewLayout"):
+        check(a(info, field) == "@layout/widget_bus_cover",
+              "cover: %s doit pointer vers widget_bus_cover (trouvé %r)"
+              % (field, a(info, field)))
+
+
 def test_cover_provider_references_resolve():
     info = parse(COVER_INFO)
     for ref, why in (
@@ -698,6 +706,12 @@ def test_flip7_cover_variant_and_assets():
                      "WindowInsets.Type.ime()", "Insets.NONE", "imeBottom",
                      "coverGeometryEnabled", "keepCoverDuringIme"):
         check(expected in src, "MainActivity: intégration cover absente : %s" % expected)
+    for expected in ("hideCoverSystemBarsIfNeeded",
+                     "WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE",
+                     "SYSTEM_UI_FLAG_IMMERSIVE_STICKY",
+                     "targetDisplayId == Display.DEFAULT_DISPLAY"):
+        check(expected in src,
+              "MainActivity: mode application plein écran MultiStar absent : %s" % expected)
 
     config_src = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
         encoding="utf-8")

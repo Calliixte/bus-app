@@ -12,10 +12,12 @@
      host, quelle qu'elle soit. Le widget reste redimensionnable, sans plafond
      maxResize qui le briderait.
 
-     widgetCategory inclut home_screen en plus de keyguard : selon le modèle,
-     le sélecteur « Écran externe → Widgets » filtre sur l'une ou l'autre
-     catégorie. Le host Samsung encadre déjà la carte au-dessus de l'horloge
-     et des caméras : le padding bas du cover reste minimal (4 dp). -->
+     Le layout initial, keyguard et aperçu doivent tous être le layout cover :
+     le host peut afficher l'initial avant le premier update RemoteViews.
+     widgetCategory inclut home_screen en plus de keyguard pour les filtres
+     différents du sélecteur Samsung. Ce provider reste un widget dans la
+     surface attribuée par Samsung ; le plein écran réel passe par l'activité
+     Flip7 lancée depuis MultiStar. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="352dp"
     android:minHeight="339dp"
@@ -24,9 +26,9 @@
     android:targetCellWidth="4"
     android:targetCellHeight="4"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_bus"
-    android:initialKeyguardLayout="@layout/widget_bus"
-    android:previewLayout="@layout/widget_bus"
+    android:initialLayout="@layout/widget_bus_cover"
+    android:initialKeyguardLayout="@layout/widget_bus_cover"
+    android:previewLayout="@layout/widget_bus_cover"
     android:previewImage="@drawable/widget_preview_cover"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"

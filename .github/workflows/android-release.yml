@@ -86,16 +86,25 @@ jobs:
           test -s "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk"
 
       - name: Publier les deux APK sur GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.RELEASE_TAG }}
-          name: Mes arrêts ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          overwrite_files: true
-          files: |
-            android/dist-release/mes-arrets-standard-${{ env.RELEASE_TAG }}.apk
-            android/dist-release/mes-arrets-flip7-${{ env.RELEASE_TAG }}.apk
+        working-directory: android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # gh release upload ne réécrit pas target_commitish, contrairement à
+          # action-gh-release, ce qui évite un 403 avec GITHUB_TOKEN lorsque le
+          # tag contient une version des workflows différente de main.
+          if ! gh release view "$RELEASE_TAG" --repo "$GH_REPO" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GH_REPO" \
+              --title "Mes arrêts $RELEASE_TAG" \
+              --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" \
+            "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk" \
+            "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk" \
+            --repo "$GH_REPO" \
+            --clobber
 
       - name: Supprimer la clé temporaire
         if: always()

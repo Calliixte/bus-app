@@ -634,9 +634,11 @@ def test_release_workflow_publishes_both_apks():
     text = release.read_text(encoding="utf-8")
     for expected in ("assembleStandardRelease", "assembleFlip7CoverRelease",
                      "mes-arrets-standard-", "mes-arrets-flip7-",
-                     "ANDROID_KEYSTORE_BASE64", "softprops/action-gh-release",
+                     "ANDROID_KEYSTORE_BASE64", "gh release upload", "--clobber",
                      "Aucun secret de signature", "Configuration de signature incomplète"):
         check(expected in text, "release: élément absent du workflow : %s" % expected)
+    check("softprops/action-gh-release" not in text,
+          "release: gh release upload évite la réécriture interdite de target_commitish")
     check("android-actions/setup-android" not in text,
           "release: setup-android@v3 installe des outils incompatibles avec sdkmanager tools")
     check("cmdline-tools/latest/bin/sdkmanager" in text,

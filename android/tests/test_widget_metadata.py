@@ -323,14 +323,26 @@ def test_stop_picker_comfort_layout():
         check(a(cells[1], "layout_marginStart") == "8dp",
               "sélecteur: les deux carrés doivent être séparés par 8dp")
     for side in ("left", "right"):
+        direction = next((v for v in root.iter()
+                          if a(v, "id") == "@+id/stop_%s_direction" % side), None)
+        check(direction is not None and a(direction, "maxLines") == "3"
+              and a(direction, "textSize") == "15sp",
+              "sélecteur C1: la direction %s doit être le héros en 15sp sur 3 lignes"
+              % side)
         name = next((v for v in root.iter() if a(v, "id") == "@+id/stop_%s_name" % side), None)
-        check(name is not None and a(name, "maxLines") == "2"
-              and a(name, "textSize") == "18sp",
-              "sélecteur: le nom %s doit rester lisible sur 2 lignes en 18sp" % side)
+        check(name is not None and a(name, "maxLines") == "1"
+              and a(name, "textSize") == "11sp",
+              "sélecteur C1: le nom %s doit rester en pied en 11sp" % side)
         badges = [v for v in root.iter()
                   if (a(v, "id") or "").startswith("@+id/stop_%s_badge_" % side)]
         check(len(badges) == 3,
-              "sélecteur: le carré %s doit pouvoir afficher 3 badges de ligne" % side)
+              "sélecteur: le carré %s doit pouvoir afficher 2 badges + le surplus"
+              % side)
+        first_row = next((v for v in root.iter() if v.tag == "LinearLayout"
+                          and any((a(c, "id") or "").startswith("@+id/stop_%s_badge_" % side)
+                                  for c in v)), None)
+        check(first_row is not None and a(first_row, "layout_height") == "22dp",
+              "sélecteur C1: les badges %s doivent être en tête du carré" % side)
 
 
 def test_stop_picker_is_native_and_does_not_open_an_activity():
@@ -359,6 +371,24 @@ def test_stop_picker_is_native_and_does_not_open_an_activity():
                    for act in f.findall("action")]
         check("fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER" in actions,
               "sélecteur: le receiver doit accepter ACTION_TOGGLE_STOP_PICKER")
+
+
+def test_stop_picker_c1_direction_and_rer_badges():
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check("val direction: String" in config and "val meta: String" in config,
+          "sélecteur C1: WidgetStopOption doit séparer direction et meta")
+    check("setTextViewText(\n                ids.direction," in service,
+          "sélecteur C1: la factory doit alimenter la direction héros")
+    check('"🚆"' in service and '"🚌"' in service,
+          "sélecteur C1: chaque badge doit contenir l'emoji du mode + le numéro")
+    check('"🚆" else "🚌"} ${badge.label}' in service
+          or 'if (rail) "🚆" else "🚌"} ${badge.label}' in service,
+          "sélecteur C1: le badge RER doit être « 🚆 D », sans le texte RER")
+    check('"RER " +' not in service and '"RER $' not in service,
+          "sélecteur C1: ne jamais ajouter l'écriture RER dans le badge")
+    check("option.badges.take(2)" in service and '"+${option.badges.size - 2}"' in service,
+          "sélecteur C1: deux logos visibles puis +N pour le surplus")
 
 
 def test_stop_picker_preserves_remoteviews_and_timeline():

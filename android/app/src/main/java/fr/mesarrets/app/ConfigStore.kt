@@ -6,13 +6,15 @@ import org.json.JSONObject
 
 data class WidgetStopBadge(
     val label: String,
-    val lineId: String
+    val lineId: String,
+    val rail: Boolean
 )
 
 data class WidgetStopOption(
     val uid: String,
     val name: String,
-    val detail: String,
+    val direction: String,
+    val meta: String,
     val badges: List<WidgetStopBadge>,
     val mode: String?
 )
@@ -307,27 +309,66 @@ object ConfigStore {
         return entries.distinctBy { it.first }
     }
 
+    fun isRailMode(mode: String?): Boolean = mode?.let {
+        it.contains("train", ignoreCase = true) ||
+            it.contains("rail", ignoreCase = true) ||
+            it.contains("rapid", ignoreCase = true) ||
+            it.contains("metro", ignoreCase = true)
+    } == true
+
     private fun stopOptionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
         return stops
             .filter { !it.lineName.isNullOrEmpty() && it.lineName != "Toutes" }
             .distinctBy { it.lineName!!.uppercase() }
             .take(3)
-            .map { WidgetStopBadge(label = it.lineName!!, lineId = it.line) }
+            .map {
+                WidgetStopBadge(
+                    label = it.lineName!!,
+                    lineId = it.line,
+                    rail = isRailMode(it.mode)
+                )
+            }
     }
 
-    private fun stopOptionDetail(stop: StopConfig): String {
+    /**
+     * C1 sépare la direction (titre du carré) du repère de quai/ville (pied).
+     * Les destinations déjà présentes dans le cache PRIM sont réutilisées sans
+     * déclencher de réseau ; à froid, le hint « Quai … » reste un repli utile.
+     */
+    private fun stopOptionTexts(stop: StopConfig): Pair<String, String> {
         val hint = if (stop.name.contains(" (")) {
             stop.name.substringAfter(" (").removeSuffix(")").trim()
         } else {
             ""
         }
-        return when {
-            hint.isNotEmpty() && !hint.startsWith("Toutes", ignoreCase = true) -> hint
-            stop.allLines || stop.line.isEmpty() || hint.startsWith("Toutes", ignoreCase = true) ->
-                "Toutes les lignes"
-            !stop.dir.isNullOrEmpty() -> stop.dir
+        val cached = Cache.peek<RefDirs>("refdirs|${stop.ref}")
+        val dirDests = cached?.byDir?.firstOrNull { it.dir == stop.dir }?.dests.orEmpty()
+        val allDests = cached?.dests.orEmpty()
+        val fromData = when {
+            hint.startsWith("→") -> hint.removePrefix("→").trim()
+            dirDests.isNotEmpty() -> dirDests.joinToString(" · ")
+            allDests.isNotEmpty() -> allDests.joinToString(" · ")
+            !stop.dir.isNullOrEmpty() &&
+                !stop.dir.equals("Aller", ignoreCase = true) &&
+                !stop.dir.equals("Retour", ignoreCase = true) -> stop.dir
+            else -> ""
+        }
+        val allLines = stop.allLines || stop.line.isEmpty() ||
+            hint.startsWith("Toutes", ignoreCase = true)
+        val direction = when {
+            fromData.isNotEmpty() -> fromData
+            allLines -> "Les deux sens"
+            hint.isNotEmpty() -> hint
+            else -> stop.town.orEmpty().ifEmpty { "Direction inconnue" }
+        }
+        val rawMeta = when {
+            hint.startsWith("Quai ", ignoreCase = true) ||
+                hint.startsWith("Voie ", ignoreCase = true) -> hint
+            allLines -> "Toutes les lignes"
             else -> stop.town.orEmpty()
         }
+        val meta = if (rawMeta == direction) stop.town.orEmpty() else rawMeta
+        return direction to meta
     }
 
     /**
@@ -342,7 +383,8 @@ object ConfigStore {
                 uid == UID_ALL_STOPS -> WidgetStopOption(
                     uid = uid,
                     name = "Tous les arrêts",
-                    detail = "Vue chronologique",
+                    direction = "Chronologie sur 2 h",
+                    meta = "Vue chronologique",
                     badges = stopOptionBadges(stops),
                     mode = null
                 )
@@ -357,7 +399,8 @@ object ConfigStore {
                         WidgetStopOption(
                             uid = uid,
                             name = baseName,
-                            detail = "Toutes les lignes",
+                            direction = "Les deux sens",
+                            meta = "Toutes les lignes",
                             badges = stopOptionBadges(matching),
                             mode = matching.first().mode
                         )
@@ -373,10 +416,12 @@ object ConfigStore {
                     } else {
                         listOf(stop)
                     }
+                    val (direction, meta) = stopOptionTexts(stop)
                     WidgetStopOption(
                         uid = uid,
                         name = baseStopName(stop.name),
-                        detail = stopOptionDetail(stop),
+                        direction = direction,
+                        meta = meta,
                         badges = stopOptionBadges(related),
                         mode = stop.mode
                     )

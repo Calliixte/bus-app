@@ -34,6 +34,7 @@ class WidgetConfigActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 window.setDecorFitsSystemWindows(false)
             }
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
         setResult(RESULT_CANCELED)
@@ -105,7 +106,8 @@ class WidgetConfigActivity : Activity() {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                     val safe = insets.getInsets(
                         android.view.WindowInsets.Type.systemBars() or
-                            android.view.WindowInsets.Type.displayCutout()
+                            android.view.WindowInsets.Type.displayCutout() or
+                            android.view.WindowInsets.Type.ime()
                     )
                     safe.top to safe.bottom
                 }

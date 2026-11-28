@@ -256,8 +256,8 @@ Les deux variantes partagent le même code mais pas le même `applicationId` :
 
 | Variante | `applicationId` | `versionName` | `COVER_FULLSCREEN` |
 |---|---|---|---|
-| `standard` | `fr.mesarrets.app` | `1.4.0` | `false` |
-| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.0-flip7` | `true` |
+| `standard` | `fr.mesarrets.app` | `1.4.1` | `false` |
+| `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.1-flip7` | `true` |
 
 Un build local signe les APK avec `debug.keystore`. Le workflow de release
 `.github/workflows/android-release.yml` utilise une clé dédiée lorsque les

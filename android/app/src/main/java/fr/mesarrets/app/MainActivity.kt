@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Insets
 import android.os.Build
 import android.os.Bundle
 import android.view.Display
@@ -32,6 +33,7 @@ class MainActivity : Activity() {
     private val ioExecutor = Executors.newFixedThreadPool(4)
     private var coverPageReady = false
     private var coverAssetsInjected = false
+    private var coverGeometryEnabled = false
     private var lastCoverGeometryJson = "{\"enabled\":false}"
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -46,6 +48,7 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 window.setDecorFitsSystemWindows(false)
             }
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
         webView = WebView(this).apply {
@@ -69,7 +72,18 @@ class MainActivity : Activity() {
         if (BuildConfig.COVER_FULLSCREEN) {
             webView.setOnApplyWindowInsetsListener { _, insets ->
                 updateCoverGeometry(insets)
-                insets
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && coverGeometryEnabled) {
+                    // La feuille est déplacée par cover.css. En neutralisant
+                    // l'inset IME pour la WebView, on évite qu'elle applique
+                    // aussi son propre déplacement/resize par-dessus le nôtre.
+                    // Sur l'écran interne, la WebView garde son comportement normal.
+                    WindowInsets.Builder(insets)
+                        .setInsets(WindowInsets.Type.ime(), Insets.NONE)
+                        .setVisible(WindowInsets.Type.ime(), false)
+                        .build()
+                } else {
+                    insets
+                }
             }
         }
         webView.loadUrl("file:///android_asset/index.html")
@@ -96,7 +110,17 @@ class MainActivity : Activity() {
     }
 
     private fun updateCoverGeometry(insets: WindowInsets) {
-        lastCoverGeometryJson = geometryJson(computeCoverGeometry(insets))
+        val imeBottom = if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            insets.isVisible(WindowInsets.Type.ime())
+        ) {
+            insets.getInsets(WindowInsets.Type.ime()).bottom / resources.displayMetrics.density
+        } else {
+            0f
+        }
+        val geometry = computeCoverGeometry(insets)
+        coverGeometryEnabled = geometry.enabled
+        lastCoverGeometryJson = geometryJson(geometry, imeBottom)
         syncCoverExperience()
     }
 
@@ -104,7 +128,14 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return CoverGeometry.disabled()
         val currentBounds = windowManager.currentWindowMetrics.bounds
         val maximumBounds = windowManager.maximumWindowMetrics.bounds
-        val isFullScreen = currentBounds == maximumBounds
+        // adjustResize peut réduire temporairement les metrics pendant l'affichage
+        // du clavier. Une géométrie cover déjà validée reste alors basée sur la
+        // fenêtre maximale, sans activer le mode sur une autre fenêtre secondaire.
+        val keepCoverDuringIme = coverGeometryEnabled &&
+            insets.isVisible(WindowInsets.Type.ime()) &&
+            currentBounds.width() == maximumBounds.width()
+        val isFullScreen = currentBounds == maximumBounds || keepCoverDuringIme
+        val geometryBounds = if (keepCoverDuringIme) maximumBounds else currentBounds
         val isSecondaryDisplay = display?.displayId?.let { it != Display.DEFAULT_DISPLAY } == true
         val cutout = insets.displayCutout?.boundingRects?.maxByOrNull {
             it.width() * it.height()
@@ -112,10 +143,10 @@ class MainActivity : Activity() {
         return CoverWindowGeometry.compute(
             isSecondaryDisplay = isSecondaryDisplay,
             isFullScreen = isFullScreen,
-            windowLeft = currentBounds.left,
-            windowTop = currentBounds.top,
-            windowRight = currentBounds.right,
-            windowBottom = currentBounds.bottom,
+            windowLeft = geometryBounds.left,
+            windowTop = geometryBounds.top,
+            windowRight = geometryBounds.right,
+            windowBottom = geometryBounds.bottom,
             cutoutLeft = cutout?.left,
             cutoutTop = cutout?.top,
             cutoutRight = cutout?.right,
@@ -124,7 +155,7 @@ class MainActivity : Activity() {
         )
     }
 
-    private fun geometryJson(geometry: CoverGeometry): String = JSONObject().apply {
+    private fun geometryJson(geometry: CoverGeometry, imeBottom: Float): String = JSONObject().apply {
         put("enabled", geometry.enabled)
         put("windowWidth", geometry.windowWidth.toDouble())
         put("windowHeight", geometry.windowHeight.toDouble())
@@ -134,6 +165,7 @@ class MainActivity : Activity() {
         put("cameraLeft", geometry.cameraLeft.toDouble())
         put("cameraTop", geometry.cameraTop.toDouble())
         put("mainContentBottom", geometry.mainContentBottom.toDouble())
+        put("imeBottom", imeBottom.toDouble())
     }.toString()
 
     private fun syncCoverExperience() {

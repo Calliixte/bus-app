@@ -598,6 +598,11 @@ def test_flip7_cover_variant_and_assets():
           "Flip7: le refresh doit être déplacé dans le dock")
     check("removeCoverChrome" in js,
           "Flip7: quitter le cover doit restaurer le chrome standard")
+    check("--cover-dialog-bottom" in css and
+          "calc(100dvh - var(--cover-dialog-bottom) - 8px)" in css,
+          "Flip7: les feuilles doivent remonter au-dessus du clavier et rester défilables")
+    check("geometry.imeBottom" in js and "scrollIntoView" in js,
+          "Flip7: le clavier doit déplacer la feuille et révéler le champ actif")
 
     for rel in ("res/values/themes.xml", "res/values-night/themes.xml",
                 "res/values/strings.xml"):
@@ -612,8 +617,15 @@ def test_flip7_cover_variant_and_assets():
     main_activity = BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt"
     src = main_activity.read_text(encoding="utf-8")
     for expected in ("displayCutout", "currentWindowMetrics", "maximumWindowMetrics",
-                     "CoverWindowGeometry.compute", "cover.css", "cover.js"):
+                     "CoverWindowGeometry.compute", "cover.css", "cover.js",
+                     "WindowInsets.Type.ime()", "Insets.NONE", "imeBottom",
+                     "coverGeometryEnabled", "keepCoverDuringIme"):
         check(expected in src, "MainActivity: intégration cover absente : %s" % expected)
+
+    config_src = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
+        encoding="utf-8")
+    check("WindowInsets.Type.ime()" in config_src,
+          "Flip7: l'écran de configuration doit aussi éviter le clavier")
 
     geometry_test = BASE / "app/src/test/java/fr/mesarrets/app/CoverWindowGeometryTest.kt"
     check(geometry_test.exists(), "Flip7: les tests JVM de géométrie sont absents")

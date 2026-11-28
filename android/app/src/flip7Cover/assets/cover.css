@@ -4,6 +4,7 @@
   --cover-camera-height: 83.81px;
   --cover-dock-width: 163.05px;
   --cover-camera-width: 198.10px;
+  --cover-dialog-bottom: 83.81px;
 }
 
 body.cover-active.timeline-mode {
@@ -309,9 +310,11 @@ body.cover-active:not(.timeline-mode) .bottom-nav {
   bottom: var(--cover-camera-height);
 }
 
+/* Sans clavier, la feuille évite la caméra. Avec le clavier, elle passe au-dessus
+   de lui et son contenu reste défilable pour atteindre champ et validation. */
 body.cover-active dialog.sheet-dlg {
-  bottom: var(--cover-camera-height);
-  max-height: calc(88dvh - var(--cover-camera-height));
+  bottom: var(--cover-dialog-bottom);
+  max-height: calc(100dvh - var(--cover-dialog-bottom) - 8px);
 }
 
 @media (max-width: 340px) {

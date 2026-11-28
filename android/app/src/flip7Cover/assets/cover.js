@@ -1,6 +1,19 @@
 /* Proposition A : déplace le refresh dans le dock et conserve le reste du JS partagé. */
 (function () {
   const $ = selector => document.querySelector(selector);
+  let coverImeBottom = 0;
+
+  function revealActiveDialogField() {
+    const active = document.activeElement;
+    if (!active || !active.closest('dialog.sheet-dlg')) return;
+    // Laisse le navigateur recalculer la hauteur de la feuille avant de
+    // rendre le champ actif visible dans sa zone défilable.
+    requestAnimationFrame(() => active.scrollIntoView({ block: 'center' }));
+  }
+
+  document.addEventListener('focusin', () => {
+    if (coverImeBottom > 0) revealActiveDialogField();
+  });
 
   function openCoverSettings() {
     if (!cfg.hasKey) {
@@ -98,6 +111,7 @@
 
   window.__onCoverGeometry = function (geometry) {
     if (!geometry || !geometry.enabled) {
+      coverImeBottom = 0;
       document.body.classList.remove('cover-active');
       removeCoverChrome();
       return;
@@ -105,11 +119,17 @@
     if (!ensureCoverChrome()) return;
 
     const root = document.documentElement;
+    const imeBottom = Math.max(0, Number(geometry.imeBottom) || 0);
+    const cameraHeight = Math.max(0, Number(geometry.cameraHeight) || 0);
+    const keyboardOpened = imeBottom > 0 && coverImeBottom === 0;
+    coverImeBottom = imeBottom;
     root.style.setProperty('--cover-dock-width', geometry.dockWidth + 'px');
     root.style.setProperty('--cover-camera-width', geometry.cameraWidth + 'px');
-    root.style.setProperty('--cover-camera-height', geometry.cameraHeight + 'px');
+    root.style.setProperty('--cover-camera-height', cameraHeight + 'px');
     root.style.setProperty('--cover-main-bottom', geometry.mainContentBottom + 'px');
+    root.style.setProperty('--cover-dialog-bottom', Math.max(cameraHeight, imeBottom) + 'px');
     document.body.classList.add('timeline-mode', 'cover-active');
+    if (keyboardOpened) revealActiveDialogField();
   };
 
   if (window.AndroidBridge && window.AndroidBridge.coverGeometry) {

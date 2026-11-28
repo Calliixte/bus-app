@@ -75,6 +75,16 @@ Le bouton « arrêt suivant » et le refresh de l’en-tête ne sont pas affich�
 cette variante : le refresh est dans le dock, la sélection se fait par le
 sélecteur.
 
+### Clavier et feuilles de saisie
+
+`MainActivity` lit la hauteur du clavier avec `WindowInsets.Type.ime()` et la
+transmet à `cover.js`. Une feuille est positionnée au-dessus de **la plus grande**
+des deux valeurs suivantes : hauteur de la caméra et hauteur du clavier. Sa
+hauteur restante est défilable, et le champ actif est automatiquement révélé
+lorsque le clavier s’ouvre. L’inset clavier est neutralisé pour la WebView après
+sa lecture afin d’éviter un double déplacement. `WidgetConfigActivity` applique
+le même inset dans sa zone de contenu scrollable.
+
 ---
 
 ## 3. Détection native et repli

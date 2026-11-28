@@ -43,21 +43,29 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Vérifier la présence de la clé release
+      - name: Préparer la signature
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] && \
+             [ -z "$ANDROID_RELEASE_KEYSTORE_PASSWORD" ] && \
+             [ -z "$ANDROID_RELEASE_KEY_ALIAS" ] && \
+             [ -z "$ANDROID_RELEASE_KEY_PASSWORD" ]; then
+            echo "::warning::Aucun secret de signature : utilisation de la clé debug stable du projet, comme pour les releases précédentes."
+            exit 0
+          fi
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || \
              [ -z "$ANDROID_RELEASE_KEYSTORE_PASSWORD" ] || \
              [ -z "$ANDROID_RELEASE_KEY_ALIAS" ] || \
              [ -z "$ANDROID_RELEASE_KEY_PASSWORD" ]; then
-            echo "::error::Les secrets ANDROID_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS et ANDROID_RELEASE_KEY_PASSWORD sont requis pour publier une release signée."
+            echo "::error::Configuration de signature incomplète : les quatre secrets ANDROID_KEYSTORE_BASE64, ANDROID_RELEASE_KEYSTORE_PASSWORD, ANDROID_RELEASE_KEY_ALIAS et ANDROID_RELEASE_KEY_PASSWORD sont requis."
             exit 1
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-release.keystore"
+          test -s "$RUNNER_TEMP/android-release.keystore"
 
       - name: Tests JVM et assemblage des deux APK release
         working-directory: android
@@ -84,6 +92,7 @@ jobs:
           name: Mes arrêts ${{ env.RELEASE_TAG }}
           generate_release_notes: true
           fail_on_unmatched_files: true
+          overwrite_files: true
           files: |
             android/dist-release/mes-arrets-standard-${{ env.RELEASE_TAG }}.apk
             android/dist-release/mes-arrets-flip7-${{ env.RELEASE_TAG }}.apk

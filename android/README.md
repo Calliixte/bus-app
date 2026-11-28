@@ -260,8 +260,8 @@ Les deux variantes partagent le même code mais pas le même `applicationId` :
 | `flip7Cover` | `fr.mesarrets.app.flip7` | `1.4.0-flip7` | `true` |
 
 Un build local signe les APK avec `debug.keystore`. Le workflow de release
-`.github/workflows/android-release.yml` utilise une clé dédiée fournie par les
-secrets GitHub :
+`.github/workflows/android-release.yml` utilise une clé dédiée lorsque les
+quatre secrets GitHub suivants sont configurés :
 
 | Secret | Contenu |
 |---|---|
@@ -269,6 +269,12 @@ secrets GitHub :
 | `ANDROID_RELEASE_KEYSTORE_PASSWORD` | Mot de passe du keystore |
 | `ANDROID_RELEASE_KEY_ALIAS` | Alias de la clé |
 | `ANDROID_RELEASE_KEY_PASSWORD` | Mot de passe de la clé |
+
+Si les quatre secrets sont **tous absents**, le workflow utilise explicitement
+la clé debug stable du projet et affiche un avertissement, ce qui conserve les
+mises à jour par-dessus les releases précédentes. Une configuration **partielle**
+des secrets fait échouer le workflow plutôt que de publier avec une signature
+involontaire.
 
 Chaque release publie `mes-arrets-standard-vX.Y.Z.apk` et
 `mes-arrets-flip7-vX.Y.Z.apk`.

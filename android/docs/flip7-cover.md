@@ -203,8 +203,11 @@ La signature release utilise les secrets suivants :
 | `ANDROID_RELEASE_KEY_ALIAS` | Alias de la clé |
 | `ANDROID_RELEASE_KEY_PASSWORD` | Mot de passe de la clé |
 
-En l’absence de ces secrets, un build local `assemble*Release` est signé avec
-la clé debug versionnée, comme avant.
+En l’absence de ces quatre secrets, un build local `assemble*Release` est signé
+avec la clé debug versionnée, comme avant. Le workflow de release applique le
+même repli lorsque les quatre secrets sont **tous absents**, avec un
+avertissement explicite dans ses logs. Une configuration partielle des secrets
+fait échouer la publication pour éviter une signature involontaire.
 
 ### Migration de signature
 

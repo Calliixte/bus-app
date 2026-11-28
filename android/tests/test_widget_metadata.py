@@ -634,8 +634,21 @@ def test_release_workflow_publishes_both_apks():
     text = release.read_text(encoding="utf-8")
     for expected in ("assembleStandardRelease", "assembleFlip7CoverRelease",
                      "mes-arrets-standard-", "mes-arrets-flip7-",
-                     "ANDROID_KEYSTORE_BASE64", "softprops/action-gh-release"):
+                     "ANDROID_KEYSTORE_BASE64", "softprops/action-gh-release",
+                     "Aucun secret de signature", "Configuration de signature incomplète"):
         check(expected in text, "release: élément absent du workflow : %s" % expected)
+    check("android-actions/setup-android" not in text,
+          "release: setup-android@v3 installe des outils incompatibles avec sdkmanager tools")
+    check("cmdline-tools/latest/bin/sdkmanager" in text,
+          "release: le SDK préinstallé du runner doit être utilisé")
+
+    tests_ci = repo / ".github/workflows/android-tests.yml"
+    if tests_ci.exists():
+        tests_text = tests_ci.read_text(encoding="utf-8")
+        check("android-actions/setup-android" not in tests_text,
+              "CI: ne pas réintroduire setup-android@v3 et son appel sdkmanager tools")
+        check("cmdline-tools/latest/bin/sdkmanager" in tests_text,
+              "CI: le SDK préinstallé du runner doit être utilisé")
 
 
 def main():

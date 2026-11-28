@@ -44,6 +44,7 @@ COVER_INFO = RES / "xml/cover_bus_widget_info.xml"
 HOME_INFO = RES / "xml/bus_widget_info.xml"
 SAMSUNG_INFO = RES / "xml/samsung_widget_cover_info.xml"
 WIDGET_LAYOUT = RES / "layout/widget_bus.xml"
+COVER_WIDGET_LAYOUT = RES / "layout/widget_bus_cover.xml"
 STOP_PAIR_LAYOUT = RES / "layout/widget_stop_pair.xml"
 COVER_PREVIEW = RES / "drawable/widget_preview_cover.xml"
 PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/BusWidgetProvider.kt"
@@ -300,6 +301,53 @@ def test_layout_fills_allocated_space():
               "layout: %s doit exister dans l'en-tête avec 48dp" % btn)
 
 
+def test_cover_layout_is_full_bleed_with_bottom_left_dock():
+    root = parse(COVER_WIDGET_LAYOUT)
+    check(a(root, "layout_width") == "match_parent" and
+          a(root, "layout_height") == "match_parent",
+          "cover: la racine doit occuper toute la surface allouée par le host")
+    for attr in ("padding", "paddingStart", "paddingTop", "paddingEnd", "paddingBottom"):
+        check(a(root, attr) is None,
+              "cover: aucune marge interne XML ne doit subsister (%s)" % attr)
+
+    children = [c for c in root if isinstance(c.tag, str)]
+    check([a(c, "id") for c in children] ==
+          ["@+id/widget_header", "@+id/widget_list_box", "@+id/widget_cover_dock"],
+          "cover: l'ordre doit être en-tête, liste, dock bas gauche")
+    if len(children) != 3:
+        return
+    header, list_box, dock = children
+    check(a(header, "layout_height") == "48dp", "cover: l'en-tête doit faire 48dp")
+    check(a(list_box, "layout_height") == "0dp" and a(list_box, "layout_weight") == "1",
+          "cover: la liste doit occuper toute la hauteur entre en-tête et dock")
+    for btn in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh"):
+        check(not any(a(v, "id") == btn for v in header.iter()),
+              "cover: %s ne doit plus être dans l'en-tête" % btn)
+
+    check(a(dock, "layout_height") == "48dp" and "start" in (a(dock, "gravity") or ""),
+          "cover: le dock doit rester aligné à gauche avec 48dp de haut")
+    buttons = [v for v in dock if isinstance(v.tag, str)]
+    check([a(v, "id") for v in buttons] ==
+          ["@+id/widget_btn_switch", "@+id/widget_btn_refresh"],
+          "cover: le dock doit contenir ⇄ puis ↻, dans la zone basse gauche")
+    for btn in buttons:
+        check(a(btn, "layout_width") == "48dp" and a(btn, "layout_height") == "48dp",
+              "cover: chaque action doit conserver une cible tactile de 48dp")
+    if len(buttons) == 2:
+        check(a(buttons[1], "layout_marginStart") == "6dp",
+              "cover: les deux boutons doivent être séparés de 6dp")
+
+    src = kt()
+    check(src.count("R.layout.widget_bus_cover") == 2,
+          "provider: le layout cover doit être utilisé dans les deux chemins de rendu")
+    check("val fullCover = cover &&" in src and "if (fullCover) 0 else PAD_SIDE_DP" in src,
+          "provider: le cover doit supprimer les marges latérales internes")
+
+    bg = ET.parse(RES / "drawable/widget_screen_bg_cover.xml").getroot()
+    check(bg.find("corners") is None,
+          "cover: le fond ne doit pas réintroduire de coins de carte")
+
+
 # --------------------------------------------------------------------------
 # Sélecteur d'arrêts : option A « confort », deux carrés par ligne
 # --------------------------------------------------------------------------
@@ -435,14 +483,13 @@ def kt():
 
 def test_provider_padding_constants():
     src = kt()
-    # Le host Samsung encadre déjà la carte du widget au-dessus de l'horloge et
-    # des caméras : un grand padding bas (ex. 64 dp) crée une bande vide en bas
-    # de la carte. On fige un padding minimal (4 dp) pour que les arrêts aillent
-    # jusqu'en bas du widget.
+    # Le host Samsung encadre la carte au-dessus de l'horloge et des caméras.
+    # Le layout cover ne conserve aucune marge interne : le dock bas gauche va
+    # jusqu'au bord de la surface réellement allouée par le host.
     m = re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*(\d+)\b", src)
-    check(m is not None and int(m.group(1)) == 4,
-          "provider: PAD_BOTTOM_COVER_DP doit valoir 4 (pas de bande vide sous "
-          "la liste ; trouvé %r)" % (m.group(1) if m else None))
+    check(m is not None and int(m.group(1)) == 0,
+          "provider: PAD_BOTTOM_COVER_DP doit valoir 0 (plein cadre ; trouvé %r)"
+          % (m.group(1) if m else None))
     check(re.search(r"PAD_BOTTOM_HOME_DP\s*=\s*8\b", src) is not None,
           "provider: PAD_BOTTOM_HOME_DP doit valoir 8")
     check(re.search(r"COVER_FULL_HEIGHT_MIN_DP\s*=\s*300\b", src) is not None,

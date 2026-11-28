@@ -165,13 +165,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
         private const val HORIZON_SECONDS = 7200L
 
-        // Padding du canvas FlexWindow : 12 dp de côtés, 8 dp en haut, 4 dp en bas.
-        // Le host Samsung place déjà la carte du widget au-dessus de l'horloge et
-        // des caméras : un grand padding bas créerait une bande vide dans la carte.
-        // L'écran d'accueil garde 8 dp.
+        // Le cover n'a aucune marge interne : toute la surface allouée par le
+        // host est utilisée, avec ⇄ et ↻ dans le dock bas gauche. L'écran
+        // d'accueil conserve ses marges de carte (12 dp / 8 dp).
         private const val PAD_SIDE_DP = 12
         private const val PAD_TOP_DP = 8
-        private const val PAD_BOTTOM_COVER_DP = 4
+        private const val PAD_BOTTOM_COVER_DP = 0
         private const val PAD_BOTTOM_HOME_DP = 8
         private const val COVER_FULL_HEIGHT_MIN_DP = 300
 
@@ -358,7 +357,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 (keyguardHost && minHeight >= COVER_FULL_HEIGHT_MIN_DP)
         }
 
-        /** Applique le fond et les marges du canvas (4 dp en bas sur le cover, 8 dp sur l'accueil). */
+        /** Plein cadre sur le cover ; marges de carte conservées sur l'accueil. */
         private fun applyRootChrome(
             context: Context,
             views: RemoteViews,
@@ -367,16 +366,15 @@ open class BusWidgetProvider : AppWidgetProvider() {
         ) {
             val density = context.resources.displayMetrics.density
             fun dp(value: Int) = (value * density).roundToInt()
-            val bottomDp = when {
-                !cover -> PAD_BOTTOM_HOME_DP
-                heightDp in 1 until COVER_FULL_HEIGHT_MIN_DP -> PAD_BOTTOM_HOME_DP
-                else -> PAD_BOTTOM_COVER_DP
-            }
+            val fullCover = cover && heightDp !in 1 until COVER_FULL_HEIGHT_MIN_DP
+            val sideDp = if (fullCover) 0 else PAD_SIDE_DP
+            val topDp = if (fullCover) 0 else PAD_TOP_DP
+            val bottomDp = if (fullCover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP
             views.setViewPadding(
                 R.id.widget_root,
-                dp(PAD_SIDE_DP),
-                dp(PAD_TOP_DP),
-                dp(PAD_SIDE_DP),
+                dp(sideDp),
+                dp(topDp),
+                dp(sideDp),
                 dp(bottomDp)
             )
             views.setInt(
@@ -401,7 +399,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             return if (shortHint.isNotEmpty() && base.isNotEmpty()) "$base · $shortHint" else base
         }
 
-        /** En-tête v3 : titre d'arrêt (config), sous-titre live, ⇄ et ↻. */
+        /** Titre d'arrêt et actions : en-tête sur l'accueil, dock bas gauche sur le cover. */
         private fun bindHeader(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -563,14 +561,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
             resetCollectionScroll: Boolean = false
         ) {
             try {
-                val views = RemoteViews(context.packageName, R.layout.widget_bus)
+                val cover = isCoverWidget(appWidgetManager, appWidgetId)
+                val views = RemoteViews(
+                    context.packageName,
+                    if (cover) R.layout.widget_bus_cover else R.layout.widget_bus
+                )
                 val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
                 val apiKey = ConfigStore.getApiKey(context)
                 val now = Instant.now()
                 val nowHm = TIME_FMT.format(now)
                 val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
 
-                val cover = isCoverWidget(appWidgetManager, appWidgetId)
                 logAllocatedSize(appWidgetManager, appWidgetId, cover)
                 applyRootChrome(
                     context,
@@ -682,7 +683,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
-            val views = RemoteViews(context.packageName, R.layout.widget_bus)
+            val cover = isCoverWidget(appWidgetManager, appWidgetId)
+            val views = RemoteViews(
+                context.packageName,
+                if (cover) R.layout.widget_bus_cover else R.layout.widget_bus
+            )
             val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
             val apiKey = ConfigStore.getApiKey(context)
 
@@ -716,7 +721,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val now = Instant.now()
             val nowHm = TIME_FMT.format(now)
             val endHm = TIME_FMT.format(now.plusSeconds(HORIZON_SECONDS))
-            val cover = isCoverWidget(appWidgetManager, appWidgetId)
             logAllocatedSize(appWidgetManager, appWidgetId, cover)
             applyRootChrome(
                 context,

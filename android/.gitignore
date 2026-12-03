@@ -6,7 +6,6 @@ local.properties
 *.iml
 *.apk
 !dist/mes-arrets-standard.apk
-!dist/mes-arrets-flip7.apk
 *.aab
 *.keystore
 # Clé de debug volontairement versionnée pour garder une signature stable

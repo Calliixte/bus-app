@@ -5,13 +5,8 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
-import android.content.res.Configuration
-import android.graphics.Insets
 import android.os.Build
 import android.os.Bundle
-import android.view.Display
-import android.view.WindowInsets
-import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -31,19 +26,10 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private val ioExecutor = Executors.newFixedThreadPool(4)
-    private var coverPageReady = false
-    private var coverAssetsInjected = false
-    private var coverGeometryEnabled = false
-    private var lastCoverGeometryJson = "{\"enabled\":false}"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        if (BuildConfig.COVER_FULLSCREEN) {
-            configureCoverWindow()
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
@@ -51,196 +37,17 @@ class MainActivity : Activity() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             settings.mediaPlaybackRequiresUserGesture = false
             webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    super.onPageFinished(view, url)
-                    coverPageReady = true
-                    view?.requestApplyInsets()
-                    syncCoverExperience()
-                }
-            }
+            webViewClient = WebViewClient()
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         }
 
         setContentView(webView)
-        if (BuildConfig.COVER_FULLSCREEN) {
-            webView.setOnApplyWindowInsetsListener { _, insets ->
-                updateCoverGeometry(insets)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && coverGeometryEnabled) {
-                    // La feuille est déplacée par cover.css. En neutralisant
-                    // l'inset IME pour la WebView, on évite qu'elle applique
-                    // aussi son propre déplacement/resize par-dessus le nôtre.
-                    // Sur l'écran interne, la WebView garde son comportement normal.
-                    WindowInsets.Builder(insets)
-                        .setInsets(WindowInsets.Type.ime(), Insets.NONE)
-                        .setVisible(WindowInsets.Type.ime(), false)
-                        .build()
-                } else {
-                    insets
-                }
-            }
-        }
         webView.loadUrl("file:///android_asset/index.html")
     }
 
     override fun onResume() {
         super.onResume()
         BusWidgetProvider.updateAllWidgets(this, forceRefresh = false)
-        if (BuildConfig.COVER_FULLSCREEN && this::webView.isInitialized) {
-            hideCoverSystemBarsIfNeeded()
-            refreshCoverGeometry()
-        }
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus && BuildConfig.COVER_FULLSCREEN) {
-            hideCoverSystemBarsIfNeeded()
-        }
-    }
-
-    private fun configureCoverWindow() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.setDecorFitsSystemWindows(false)
-        }
-        hideCoverSystemBarsIfNeeded()
-    }
-
-    /**
-     * MultiStar ouvre l'activité sur l'écran externe. Masquer les barres système
-     * uniquement sur cet écran laisse la variante Flip7 utilisable normalement
-     * si elle est ouverte sur l'écran principal.
-     */
-    private fun hideCoverSystemBarsIfNeeded() {
-        val targetDisplayId = display?.displayId ?: return
-        if (targetDisplayId == Display.DEFAULT_DISPLAY) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.let { controller ->
-                controller.hide(
-                    WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
-                )
-                controller.systemBarsBehavior =
-                    android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-        }
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        if (BuildConfig.COVER_FULLSCREEN && this::webView.isInitialized) {
-            refreshCoverGeometry()
-        }
-    }
-
-    private fun refreshCoverGeometry() {
-        webView.rootWindowInsets?.let { updateCoverGeometry(it) }
-        webView.requestApplyInsets()
-    }
-
-    private fun updateCoverGeometry(insets: WindowInsets) {
-        val imeBottom = if (
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
-            insets.isVisible(WindowInsets.Type.ime())
-        ) {
-            insets.getInsets(WindowInsets.Type.ime()).bottom / resources.displayMetrics.density
-        } else {
-            0f
-        }
-        val geometry = computeCoverGeometry(insets)
-        coverGeometryEnabled = geometry.enabled
-        lastCoverGeometryJson = geometryJson(geometry, imeBottom)
-        syncCoverExperience()
-    }
-
-    private fun computeCoverGeometry(insets: WindowInsets): CoverGeometry {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return CoverGeometry.disabled()
-        val currentBounds = windowManager.currentWindowMetrics.bounds
-        val maximumBounds = windowManager.maximumWindowMetrics.bounds
-        // adjustResize peut réduire temporairement les metrics pendant l'affichage
-        // du clavier. Une géométrie cover déjà validée reste alors basée sur la
-        // fenêtre maximale, sans activer le mode sur une autre fenêtre secondaire.
-        val keepCoverDuringIme = coverGeometryEnabled &&
-            insets.isVisible(WindowInsets.Type.ime()) &&
-            currentBounds.width() == maximumBounds.width()
-        val isFullScreen = currentBounds == maximumBounds || keepCoverDuringIme
-        val geometryBounds = if (keepCoverDuringIme) maximumBounds else currentBounds
-        val isSecondaryDisplay = display?.displayId?.let { it != Display.DEFAULT_DISPLAY } == true
-        val cutout = insets.displayCutout?.boundingRects?.maxByOrNull {
-            it.width() * it.height()
-        }
-        return CoverWindowGeometry.compute(
-            isSecondaryDisplay = isSecondaryDisplay,
-            isFullScreen = isFullScreen,
-            windowLeft = geometryBounds.left,
-            windowTop = geometryBounds.top,
-            windowRight = geometryBounds.right,
-            windowBottom = geometryBounds.bottom,
-            cutoutLeft = cutout?.left,
-            cutoutTop = cutout?.top,
-            cutoutRight = cutout?.right,
-            cutoutBottom = cutout?.bottom,
-            density = resources.displayMetrics.density
-        )
-    }
-
-    private fun geometryJson(geometry: CoverGeometry, imeBottom: Float): String = JSONObject().apply {
-        put("enabled", geometry.enabled)
-        put("windowWidth", geometry.windowWidth.toDouble())
-        put("windowHeight", geometry.windowHeight.toDouble())
-        put("dockWidth", geometry.dockWidth.toDouble())
-        put("cameraWidth", geometry.cameraWidth.toDouble())
-        put("cameraHeight", geometry.cameraHeight.toDouble())
-        put("cameraLeft", geometry.cameraLeft.toDouble())
-        put("cameraTop", geometry.cameraTop.toDouble())
-        put("mainContentBottom", geometry.mainContentBottom.toDouble())
-        put("imeBottom", imeBottom.toDouble())
-    }.toString()
-
-    private fun syncCoverExperience() {
-        if (!BuildConfig.COVER_FULLSCREEN || !coverPageReady) return
-        val enabled = JSONObject(lastCoverGeometryJson).optBoolean("enabled", false)
-        if (enabled && !coverAssetsInjected) {
-            coverAssetsInjected = true
-            webView.evaluateJavascript(
-                """
-                (function() {
-                  if (!document.getElementById('flip7-cover-css')) {
-                    var link = document.createElement('link');
-                    link.id = 'flip7-cover-css';
-                    link.rel = 'stylesheet';
-                    link.href = 'cover.css';
-                    document.head.appendChild(link);
-                  }
-                  if (!document.getElementById('flip7-cover-js')) {
-                    var script = document.createElement('script');
-                    script.id = 'flip7-cover-js';
-                    script.src = 'cover.js';
-                    document.body.appendChild(script);
-                  }
-                })();
-                """.trimIndent(),
-                null
-            )
-        } else if (coverAssetsInjected) {
-            webView.evaluateJavascript(
-                "window.__onCoverGeometry && window.__onCoverGeometry($lastCoverGeometryJson);",
-                null
-            )
-        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -254,9 +61,6 @@ class MainActivity : Activity() {
     }
 
     inner class AndroidBridge {
-
-        @JavascriptInterface
-        fun coverGeometry(): String = lastCoverGeometryJson
 
         @JavascriptInterface
         fun request(reqId: Int, method: String, urlStr: String, bodyJson: String?) {

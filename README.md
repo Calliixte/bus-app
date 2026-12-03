@@ -85,16 +85,9 @@ Les fichiers d'origine, avant découpage, sont conservés tels quels dans `.orig
 
 Le dossier **[`android/`](./android/README.md)** contient une version Android native et autonome de l'application (`minSdk 26`, `targetSdk 35`), adaptée au **Samsung Galaxy Z Flip 7** (écran pliable 22:9, Mode Flex à 90°, et écran externe *Flex Window*).
 
-Elle est déclinée en **deux APK installables côte à côte** :
+L’application est publiée dans **un seul APK**, paquet `fr.mesarrets.app`. Il conserve les deux widgets : le format 4×2 pour l’écran d’accueil et le widget cover 4×4 pour le FlexWindow. Le widget cover reste une carte de la page Widgets Samsung ; le mode application plein écran via MultiStar est abandonné.
 
-| Variante | Paquet | Usage |
-|---|---|---|
-| **Standard** | `fr.mesarrets.app` | Écran interne, Mode Flex et widgets d’écran d’accueil |
-| **Flip7** | `fr.mesarrets.app.flip7` | Application plein écran sur le FlexWindow via MultiStar |
-
-La variante standard fonctionne sans serveur externe (la clé PRIM et les arrêts sont stockés sur le téléphone) et expose un **widget** (`Mes arrêts — Prochains passages`) qui reprend la hiérarchie de l’écran interne : en-tête 48 dp avec **⇄** / **↻**, puis héros 80 dp pour le prochain passage, secondaire et lignes de 48 dp. La liste occupe toute la hauteur restante et se parcourt au scroll natif, sans boutons de navigation. Le bouton **⇄** ouvre un sélecteur intégré de deux grands carrés d’arrêts par ligne, également scrollable ; le choix d’un carré revient aux passages. Sur le **FlexWindow**, le widget dédié demande l’emplacement 4 × 4 (`targetCell 4×4`, déclaration `352×339 dp` acceptée par le sélecteur Samsung), supprime toute marge de racine et place **⇄ / ↻** dans l’en-tête en haut à droite, avec une marge de 12 dp. Il reste toutefois dans la carte de la page Widgets Samsung ; pour masquer l’horloge et occuper le FlexWindow entier, lancer l’application Flip7 via **MultiStar Launcher Widget**. Sur l’écran d’accueil, l’autre widget reste en 4×2 avec ces actions dans l’en-tête. Il permet d'afficher au choix **toutes les lignes passant à un arrêt sur un même widget** (avec le badge coloré de chaque ligne sur chaque passage) ou une ligne précise.
-
-La variante **Flip7** va plus loin : lancée sur l’écran externe via **MultiStar**, elle occupe tout le FlexWindow autour de la caméra. L’en-tête de 48 dp regroupe le nom de l’arrêt, le sélecteur `⇄` et les réglages `⊞` ; la timeline défile au-dessus de la caméra ; le bouton `↻ Actualiser` est placé dans la zone basse gauche de 163 dp. La géométrie est lue depuis `WindowInsets`/`DisplayCutout` (aucune coordonnée codée en dur) et le layout standard sert de repli. Mesures, agencement et checklist : **[`android/docs/flip7-cover.md`](./android/docs/flip7-cover.md)**.
+Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** / **↻**, héros 80 dp pour le prochain passage, secondaire et lignes de 48 dp. Sa liste se parcourt au scroll natif. Sur le cover, les commandes sont en haut à droite et la liste remplit l’espace sous l’en-tête. Le bouton **⇄** ouvre un sélecteur intégré d’arrêts. Tu peux afficher **toutes les lignes d’un arrêt sur un même widget** ou une ligne précise.
 
 ### Récupérer les fichiers APK
 
@@ -104,36 +97,30 @@ La variante **Flip7** va plus loin : lancée sur l’écran externe via **MultiS
    DOCKER_BUILDKIT=1 docker build --output type=local,dest=./dist .
    ```
    *(Docker 23+ avec BuildKit, activé par défaut : le cache Gradle est conservé entre deux builds.)*
-   → Les deux APK sont générés dans **`android/dist/`** :
-   `mes-arrets-standard.apk` et `mes-arrets-flip7.apk`.
+   → L’APK est généré dans **`android/dist/mes-arrets-standard.apk`**.
 
 2. **Avec Android Studio** :
    - Ouvre le dossier `android/` dans Android Studio.
    - Menu **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-   - Récupère les APK dans `android/app/build/outputs/apk/standard/debug/` et
-     `android/app/build/outputs/apk/flip7Cover/debug/`.
+    - Récupère l’APK dans `android/app/build/outputs/apk/debug/`.
 
 3. **En ligne de commande (JDK 17 + Android SDK)** :
    ```bash
    cd android
-   ./gradlew assembleStandardDebug assembleFlip7CoverDebug
-   ```
-   → APK générés dans `app/build/outputs/apk/standard/debug/` et
-   `app/build/outputs/apk/flip7Cover/debug/`.
+    ./gradlew assembleDebug
+    ```
+    → APK généré dans `app/build/outputs/apk/debug/app-debug.apk`.
 
-Les releases GitHub publient les deux mêmes APK sous les noms
-`mes-arrets-standard-vX.Y.Z.apk` et `mes-arrets-flip7-vX.Y.Z.apk`.
+Les releases GitHub publient uniquement `mes-arrets-standard-vX.Y.Z.apk`.
 
 ### Installer sur le Galaxy Z Flip 7 et ajouter le widget
 
 1. Sur le Galaxy Z Flip 7 (One UI 7/8), désactive temporairement **Paramètres → Sécurité et confidentialité → Bloqueur automatique** (*Auto Blocker*) pour autoriser l'installation d'un APK hors Play Store.
-2. Copie les APK sur le téléphone et ouvre-les depuis **Mes fichiers**, ou installe-les par USB :
-   ```bash
-   adb install -r android/dist/mes-arrets-standard.apk
-   adb install -r android/dist/mes-arrets-flip7.apk
-   ```
-   Les deux applications ont des `applicationId` différents : elles coexistent sans conflit, mais ont des préférences séparées (clé PRIM et arrêts à configurer dans chacune).
+2. Copie l’APK sur le téléphone et ouvre-le depuis **Mes fichiers**, ou installe-le par USB :
+    ```bash
+    adb install -r android/dist/mes-arrets-standard.apk
+    ```
 3. Ouvre **Mes arrêts**, enregistre ta clé API PRIM, puis appuie sur **📌** sur la carte d'un arrêt (ou fais un appui long sur l'écran d'accueil → **Widgets → Mes arrêts**) pour poser le widget.
-4. Pour l’application plein écran sur le FlexWindow, ouvre **Mes arrêts — Flip7**, configure-la, puis autorise-la dans **MultiStar → Applications autorisées sur l’écran externe** et lance-la depuis le widget **Applications / MultiStar**.
+4. Pour le widget cover, ajoute **Mes arrêts (Écran externe Z Flip)** depuis les widgets de l’écran externe. Le mode application plein écran MultiStar n’est plus fourni.
 
-Consulte **[`android/README.md`](./android/README.md)** pour la documentation complète (dont l'ajout du widget sur l'écran externe *Flex Window* du Galaxy Z Flip 7 et la migration de signature).
+Consulte **[`android/README.md`](./android/README.md)** pour la documentation complète et l’ajout du widget sur le FlexWindow.

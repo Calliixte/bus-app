@@ -1,4 +1,4 @@
-name: Tests Android (widget + Flip7)
+name: Tests Android (widget)
 
 on:
   push:
@@ -34,6 +34,6 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Tests JVM et compilation des deux variants
+      - name: Tests JVM et compilation APK standard
         working-directory: android
-        run: ./gradlew testStandardDebugUnitTest testFlip7CoverDebugUnitTest assembleStandardDebug assembleFlip7CoverDebug --no-daemon
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon

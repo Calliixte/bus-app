@@ -1,4 +1,4 @@
-name: Release Android (standard + Flip7)
+name: Release Android (standard)
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release (ex. v1.4.5)"
+        description: "Tag de la release (ex. v1.4.6)"
         required: true
         type: string
 
@@ -67,25 +67,23 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-release.keystore"
           test -s "$RUNNER_TEMP/android-release.keystore"
 
-      - name: Tests JVM et assemblage des deux APK release
+      - name: Tests JVM et assemblage de l'APK standard
         working-directory: android
         env:
           ANDROID_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/android-release.keystore
           ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
           ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
           ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
-        run: ./gradlew testStandardReleaseUnitTest testFlip7CoverReleaseUnitTest assembleStandardRelease assembleFlip7CoverRelease --no-daemon
+        run: ./gradlew testReleaseUnitTest assembleRelease --no-daemon
 
       - name: Préparer les artefacts versionnés
         working-directory: android
         run: |
           mkdir -p dist-release
-          cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk"
-          cp app/build/outputs/apk/flip7Cover/release/app-flip7Cover-release.apk "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk"
           test -s "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk"
-          test -s "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk"
 
-      - name: Publier les deux APK sur GitHub Release
+      - name: Publier l'APK standard sur GitHub Release
         working-directory: android
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,7 +100,6 @@ jobs:
           fi
           gh release upload "$RELEASE_TAG" \
             "dist-release/mes-arrets-standard-${RELEASE_TAG}.apk" \
-            "dist-release/mes-arrets-flip7-${RELEASE_TAG}.apk" \
             --repo "$GH_REPO" \
             --clobber
 

@@ -671,76 +671,26 @@ def test_readme_documents_the_real_size():
 
 
 # --------------------------------------------------------------------------
-# Variante Flip7 MultiStar : géométrie, assets et publication des deux APK
+# APK standard uniquement : le widget cover reste disponible dans cette APK
 # --------------------------------------------------------------------------
 
-def test_flip7_cover_variant_and_assets():
+def test_build_keeps_only_the_classic_apk():
     gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-    for expected in ('flavorDimensions "experience"', 'standard {', 'flip7Cover {',
-                     'applicationIdSuffix ".flip7"', 'versionNameSuffix "-flip7"',
-                     '"COVER_FULLSCREEN", "true"', '"COVER_FULLSCREEN", "false"'):
-        check(expected in gradle, "build.gradle: configuration Flip7 absente : %s" % expected)
-
-    cover_dir = BASE / "app/src/flip7Cover"
-    css = (cover_dir / "assets/cover.css").read_text(encoding="utf-8")
-    js = (cover_dir / "assets/cover.js").read_text(encoding="utf-8")
-    check("grid-template-rows: 62px minmax(0, 1fr) var(--cover-camera-height)" in css,
-          "Flip7: la grille doit réserver la zone caméra sous la timeline")
-    check("grid-template-columns: var(--cover-dock-width) minmax(0, 1fr)" in css,
-          "Flip7: le dock doit rester dans la zone basse gauche")
-    check(css.count("48px") >= 4,
-          "Flip7: les actions doivent conserver des cibles d'au moins 48 dp")
-    check("window.__onCoverGeometry" in js,
-          "Flip7: cover.js doit consommer la géométrie native")
-    check("Actualiser" in js and "cover-refresh" in js,
-          "Flip7: le refresh doit être déplacé dans le dock")
-    check("removeCoverChrome" in js,
-          "Flip7: quitter le cover doit restaurer le chrome standard")
-    check("--cover-dialog-bottom" in css and
-          "calc(100dvh - var(--cover-dialog-bottom) - 8px)" in css,
-          "Flip7: les feuilles doivent remonter au-dessus du clavier et rester défilables")
-    check("geometry.imeBottom" in js and "scrollIntoView" in js,
-          "Flip7: le clavier doit déplacer la feuille et révéler le champ actif")
-
-    for rel in ("res/values/themes.xml", "res/values-night/themes.xml",
-                "res/values/strings.xml"):
-        path = cover_dir / rel
-        check(path.exists(), "Flip7: ressource variante manquante : %s" % rel)
-        if path.exists():
-            try:
-                ET.parse(path)
-            except ET.ParseError as exc:
-                check(False, "Flip7: XML invalide %s (%s)" % (rel, exc))
-
+    check('applicationId "fr.mesarrets.app"' in gradle,
+          "build.gradle: conserver l'identifiant classique")
+    check("productFlavors" not in gradle and "applicationIdSuffix" not in gradle,
+          "build.gradle: ne plus générer de variante Flip7")
+    cover_source_set = BASE / "app/src/flip7Cover"
+    check(not cover_source_set.exists() or not any(p.is_file() for p in cover_source_set.rglob("*")),
+          "sourceSet flip7Cover doit être supprimé")
     main_activity = BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt"
-    src = main_activity.read_text(encoding="utf-8")
-    for expected in ("displayCutout", "currentWindowMetrics", "maximumWindowMetrics",
-                     "CoverWindowGeometry.compute", "cover.css", "cover.js",
-                     "WindowInsets.Type.ime()", "Insets.NONE", "imeBottom",
-                     "coverGeometryEnabled", "keepCoverDuringIme"):
-        check(expected in src, "MainActivity: intégration cover absente : %s" % expected)
-    for expected in ("hideCoverSystemBarsIfNeeded",
-                     "WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE",
-                     "SYSTEM_UI_FLAG_IMMERSIVE_STICKY",
-                     "targetDisplayId == Display.DEFAULT_DISPLAY"):
-        check(expected in src,
-              "MainActivity: mode application plein écran MultiStar absent : %s" % expected)
-
-    config_src = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
-        encoding="utf-8")
-    check("WindowInsets.Type.ime()" in config_src,
-          "Flip7: l'écran de configuration doit aussi éviter le clavier")
-
-    geometry_test = BASE / "app/src/test/java/fr/mesarrets/app/CoverWindowGeometryTest.kt"
-    check(geometry_test.exists(), "Flip7: les tests JVM de géométrie sont absents")
-    if geometry_test.exists():
-        test_src = geometry_test.read_text(encoding="utf-8")
-        check("cutoutLeft = 428" in test_src and "cutoutTop = 828" in test_src,
-              "Flip7: le test doit figer la cutout mesurée à (428,828)")
-        check("2.625f" in test_src, "Flip7: le test doit couvrir la densité 420 dpi")
+    check("COVER_FULLSCREEN" not in main_activity.read_text(encoding="utf-8"),
+          "MainActivity: supprimer le mode application plein écran")
+    check((BASE / "app/src/main/java/fr/mesarrets/app/CoverBusWidgetProvider.kt").exists(),
+          "le provider de widget cover doit rester dans l'APK classique")
 
 
-def test_release_workflow_publishes_both_apks():
+def test_release_workflow_publishes_only_classic_apk():
     repo = BASE.parent
     release = repo / ".github/workflows/android-release.yml"
     # Le contexte Docker ne contient que android/ : la release est vérifiée
@@ -748,11 +698,12 @@ def test_release_workflow_publishes_both_apks():
     if not release.exists():
         return
     text = release.read_text(encoding="utf-8")
-    for expected in ("assembleStandardRelease", "assembleFlip7CoverRelease",
-                     "mes-arrets-standard-", "mes-arrets-flip7-",
+    for expected in ("assembleRelease", "mes-arrets-standard-",
                      "ANDROID_KEYSTORE_BASE64", "gh release upload", "--clobber",
                      "Aucun secret de signature", "Configuration de signature incomplète"):
         check(expected in text, "release: élément absent du workflow : %s" % expected)
+    check("flip7" not in text.lower(),
+          "release: ne plus publier ni construire un APK Flip7 distinct")
     check("softprops/action-gh-release" not in text,
           "release: gh release upload évite la réécriture interdite de target_commitish")
     check("android-actions/setup-android" not in text,

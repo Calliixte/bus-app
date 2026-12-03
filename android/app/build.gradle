@@ -29,27 +29,8 @@ android {
         applicationId "fr.mesarrets.app"
         minSdk 26
         targetSdk 35
-        versionCode 22
-        versionName "1.4.5"
-    }
-
-    flavorDimensions "experience"
-    productFlavors {
-        standard {
-            dimension "experience"
-            buildConfigField "boolean", "COVER_FULLSCREEN", "false"
-        }
-        flip7Cover {
-            dimension "experience"
-            applicationIdSuffix ".flip7"
-            versionNameSuffix "-flip7"
-            buildConfigField "boolean", "COVER_FULLSCREEN", "true"
-        }
-    }
-
-    buildFeatures {
-        // Les flavors exposent COVER_FULLSCREEN à travers BuildConfig.
-        buildConfig true
+        versionCode 23
+        versionName "1.4.6"
     }
 
     buildTypes {
@@ -59,9 +40,6 @@ android {
             // Le fallback debug conserve les builds locaux installables sans configuration.
             signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
-        debug {
-            applicationIdSuffix ""
         }
     }
 

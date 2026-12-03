@@ -6,3 +6,4 @@
 npm-debug.log*
 .DS_Store
 /preview-*.html
+!/preview-liquid-glass-widget.html

@@ -362,26 +362,29 @@ open class BusWidgetProvider : AppWidgetProvider() {
             context: Context,
             views: RemoteViews,
             cover: Boolean,
+            appWidgetId: Int,
             heightDp: Int
         ) {
             val density = context.resources.displayMetrics.density
             fun dp(value: Int) = (value * density).roundToInt()
             val fullCover = cover && heightDp !in 1 until COVER_FULL_HEIGHT_MIN_DP
+            val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
             val sideDp = if (fullCover) 0 else PAD_SIDE_DP
             val topDp = if (fullCover) 0 else PAD_TOP_DP
             val bottomDp = if (fullCover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP
             views.setViewPadding(
-                R.id.widget_root,
+                android.R.id.background,
                 dp(sideDp),
                 dp(topDp),
                 dp(sideDp),
                 dp(bottomDp)
             )
             views.setInt(
-                R.id.widget_root,
+                android.R.id.background,
                 "setBackgroundResource",
-                if (cover) R.drawable.widget_screen_bg_cover else R.drawable.widget_screen_bg
+                WidgetAppearance.rootBackground(cover, appearance)
             )
+            views.setTextColor(R.id.widget_empty, WidgetAppearance.secondaryText(appearance))
         }
 
         /** Titre compact : « Ratisbonne · Q3952 » pour distinguer deux quais au même arrêt. */
@@ -453,17 +456,31 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     subtitle
                 }
             )
-            views.setTextColor(R.id.widget_live_dot, if (pickerOpen) WidgetFormat.BRAND else liveDotColor)
+            val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
+            views.setTextColor(R.id.widget_stop_name, WidgetAppearance.primaryText(appearance))
+            views.setTextColor(
+                R.id.widget_live_dot,
+                if (pickerOpen) WidgetAppearance.liveDot(appearance, WidgetFormat.BRAND)
+                else WidgetAppearance.liveDot(appearance, liveDotColor)
+            )
+            views.setTextColor(R.id.widget_subtitle, WidgetAppearance.secondaryText(appearance))
             views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
             views.setTextColor(
                 R.id.widget_btn_switch,
-                if (pickerOpen) WidgetFormat.color("#04110E") else WidgetFormat.INK
+                if (pickerOpen) WidgetFormat.color("#04110E") else WidgetAppearance.primaryText(appearance)
             )
             views.setInt(
                 R.id.widget_btn_switch,
                 "setBackgroundResource",
-                if (pickerOpen) R.drawable.widget_icon_btn_active_bg else R.drawable.widget_icon_btn_bg
+                if (pickerOpen) R.drawable.widget_icon_btn_active_bg
+                else WidgetAppearance.iconButtonBackground(appearance)
             )
+            views.setInt(
+                R.id.widget_btn_refresh,
+                "setBackgroundResource",
+                WidgetAppearance.iconButtonBackground(appearance)
+            )
+            views.setTextColor(R.id.widget_btn_refresh, WidgetAppearance.primaryText(appearance))
             views.setContentDescription(
                 R.id.widget_btn_switch,
                 context.getString(
@@ -577,6 +594,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     context,
                     views,
                     cover,
+                    appWidgetId,
                     allocatedHeightDp(appWidgetManager, appWidgetId)
                 )
 
@@ -726,6 +744,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 context,
                 views,
                 cover,
+                appWidgetId,
                 allocatedHeightDp(appWidgetManager, appWidgetId)
             )
 

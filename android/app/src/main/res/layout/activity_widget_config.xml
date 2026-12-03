@@ -77,6 +77,67 @@
                 android:textColor="@color/ink" />
         </LinearLayout>
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/widget_bg"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-condensed"
+                android:text="Apparence du widget"
+                android:textColor="@color/ink"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="6dp"
+                android:text="Le verre laisse voir le fond d’écran. Le flou d’arrière-plan n’est pas disponible pour les widgets Android."
+                android:textColor="@color/mute"
+                android:textSize="13sp" />
+
+            <RadioGroup
+                android:id="@+id/config_widget_appearance_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <RadioButton
+                    android:id="@+id/config_appearance_classic"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Classique — opaque"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+
+                <RadioButton
+                    android:id="@+id/config_appearance_glass"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Verre fumé — 78 %"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+
+                <RadioButton
+                    android:id="@+id/config_appearance_glass_light"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Verre fin — 60 %"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+            </RadioGroup>
+        </LinearLayout>
+
         <!-- Section 1 : Toutes les lignes passant à un arrêt (regroupées sur le même widget) -->
         <TextView
             android:layout_width="match_parent"

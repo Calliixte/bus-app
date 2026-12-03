@@ -87,7 +87,7 @@ Le dossier **[`android/`](./android/README.md)** contient une version Android na
 
 L’application est publiée dans **un seul APK**, paquet `fr.mesarrets.app`. Il conserve les deux widgets : le format 4×2 pour l’écran d’accueil et le widget cover 4×4 pour le FlexWindow. Le widget cover reste une carte de la page Widgets Samsung ; le mode application plein écran via MultiStar est abandonné.
 
-Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** / **↻**, héros 80 dp pour le prochain passage, secondaire et lignes de 48 dp. Sa liste se parcourt au scroll natif. Sur le cover, les commandes sont en haut à droite et la liste remplit l’espace sous l’en-tête. Le bouton **⇄** ouvre un sélecteur intégré d’arrêts. Tu peux afficher **toutes les lignes d’un arrêt sur un même widget** ou une ligne précise.
+Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** / **↻**, héros 80 dp pour le prochain passage, secondaire et lignes de 48 dp. Sa liste se parcourt au scroll natif. Sur le cover, les commandes sont en haut à droite et la liste remplit l’espace sous l’en-tête. Chaque widget propose trois fonds : classique opaque, verre fumé (78 %) et verre fin (60 %), avec texte renforcé pour rester lisible sur les fonds clairs. Le flou d’arrière-plan n’étant pas supporté par `RemoteViews`, la [prévisualisation](./preview-liquid-glass-widget.html) distingue bien transparence réelle et flou CSS de démonstration. Le bouton **⇄** ouvre un sélecteur intégré d’arrêts. Tu peux afficher **toutes les lignes d’un arrêt sur un même widget** ou une ligne précise.
 
 ### Récupérer les fichiers APK
 
@@ -102,14 +102,14 @@ Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** /
 2. **Avec Android Studio** :
    - Ouvre le dossier `android/` dans Android Studio.
    - Menu **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-    - Récupère l’APK dans `android/app/build/outputs/apk/debug/`.
+   - Récupère l’APK dans `android/app/build/outputs/apk/debug/`.
 
 3. **En ligne de commande (JDK 17 + Android SDK)** :
    ```bash
    cd android
-    ./gradlew assembleDebug
-    ```
-    → APK généré dans `app/build/outputs/apk/debug/app-debug.apk`.
+   ./gradlew assembleDebug
+   ```
+   → APK généré dans `app/build/outputs/apk/debug/app-debug.apk`.
 
 Les releases GitHub publient uniquement `mes-arrets-standard-vX.Y.Z.apk`.
 

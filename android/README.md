@@ -18,6 +18,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
   - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur les deux layouts, l’en-tête contient le nom de l’arrêt et **⇄** / **↻** ; sur le cover, les commandes sont en haut à droite avec une marge de 12 dp. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
   - **Widget cover** : son layout dédié remplit la surface attribuée par Samsung, avec **⇄ / ↻** dans l’en-tête en haut à droite. Il reste dans la carte de la page Widgets Samsung.
+  - **Apparence du widget, au choix pour chaque instance** : Classique opaque (par défaut), verre fumé (78 %) ou verre fin (60 %). Les fonds translucides ont un liseré et du texte blanc renforcé ; le flou d’arrière-plan n’est pas disponible dans `RemoteViews`. La [prévisualisation interactive](../preview-liquid-glass-widget.html) permet de comparer les options sur plusieurs fonds d’écran.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -145,6 +146,8 @@ adb install -r android/dist/mes-arrets-standard.apk
 2. Colle ta clé API obtenue gratuitement sur [prim.iledefrance-mobilites.fr](https://prim.iledefrance-mobilites.fr/) (après avoir souscrit à l'API *« Prochains passages (requête unitaire) »*).
 3. Ajoute ou personnalise tes arrêts via le bouton **+ Arrêt** (les 3 arrêts d'exemple sont déjà préchargés).
 
+Si une ancienne version **Mes arrêts — Flip7** est encore installée, elle est maintenant obsolète et peut être désinstallée. Configure la clé API dans l’application standard avant de retirer l’ancienne variante si tu n’as pas encore migré tes réglages.
+
 ### Étape 2 : Ajouter le widget sur l'écran d'accueil (ligne unique ou toutes les lignes d'un arrêt)
 
 Tu peux ajouter le widget de plusieurs façons :
@@ -157,9 +160,10 @@ Tu peux ajouter le widget de plusieurs façons :
    - Fais un appui long sur une zone vide de l'écran d'accueil → **Widgets**.
    - Cherche **Mes arrêts** et fais glisser **Mes arrêts — Prochains passages** sur l'écran.
    - Dans l'écran de configuration qui s'ouvre :
-     - Choisis dans la première section **« 🚏 [Nom de l'arrêt] — Toutes les lignes »** pour regrouper toutes les lignes et tous les quais de cet arrêt sur le même widget.
-     - Ou coche **« Afficher toutes les lignes passant par le quai sélectionné »** avant de choisir un quai précis.
-     - Ou sélectionne simplement une ligne particulière.
+      - Choisis dans la première section **« 🚏 [Nom de l'arrêt] — Toutes les lignes »** pour regrouper toutes les lignes et tous les quais de cet arrêt sur le même widget.
+      - Ou coche **« Afficher toutes les lignes passant par le quai sélectionné »** avant de choisir un quai précis.
+      - Ou sélectionne simplement une ligne particulière.
+      - Choisis **Classique**, **Verre fumé (78 %)** ou **Verre fin (60 %)** dans « Apparence du widget ». Le choix est mémorisé par widget ; reconfigure une instance existante pour le modifier.
    - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement. En 4×2, l’en-tête, le héros et le passage secondaire restent visibles ; la suite se fait au scroll, sans bouton.
 
 ### Étape 3 : Ajouter le widget au FlexWindow
@@ -188,6 +192,7 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `Cache.kt` | Cache mémoire thread-safe avec TTL (30 s passages, 24 h lignes) |
 | `Models.kt` | Modèles de données (`StopConfig`, `Arrival`, `LineInfo`, `MonitoredVisit`) |
 | `ConfigStore.kt` | Persistance locale (`SharedPreferences`) de la clé API, des arrêts et des widgets |
+| `WidgetAppearance.kt` | Modes Classic/verre par widget, ressources de fond et palette texte à fort contraste |
 | `PrimClient.kt` | Appels temps réel PRIM (`stop-monitoring`), repli `StopPoint` → `StopArea` |
 | `OpenDataClient.kt` | Référentiel des lignes (couleurs/mode) et recherche d'arrêts sans clé |
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |

@@ -51,6 +51,7 @@ PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/BusWidgetProvider.kt"
 COVER_PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/CoverBusWidgetProvider.kt"
 CONFIG_STORE_KT = BASE / "app/src/main/java/fr/mesarrets/app/ConfigStore.kt"
 PASSAGES_SERVICE_KT = BASE / "app/src/main/java/fr/mesarrets/app/PassagesRemoteViewsService.kt"
+APPEARANCE_KT = BASE / "app/src/main/java/fr/mesarrets/app/WidgetAppearance.kt"
 BUILD_GRADLE = BASE / "app/build.gradle"
 DOCKERFILE = BASE / "Dockerfile"
 KEYSTORE = BASE / "debug.keystore"
@@ -270,6 +271,8 @@ def test_layout_fills_allocated_space():
     root = parse(WIDGET_LAYOUT)
     check(root.tag == "LinearLayout" and a(root, "orientation") == "vertical",
           "layout: la racine doit être un LinearLayout vertical")
+    check(a(root, "id") == "@android:id/background",
+          "layout: le host Android doit pouvoir reconnaître et découper le fond")
     check(a(root, "layout_width") == "match_parent" and a(root, "layout_height") == "match_parent",
           "layout: la racine doit être match_parent sur les deux axes pour "
           "remplir la surface allouée par le host")
@@ -311,6 +314,8 @@ def test_layout_fills_allocated_space():
 
 def test_cover_layout_is_full_bleed_with_top_right_actions():
     root = parse(COVER_WIDGET_LAYOUT)
+    check(a(root, "id") == "@android:id/background",
+          "cover: le host Android doit reconnaître le fond du widget")
     check(a(root, "layout_width") == "match_parent" and
           a(root, "layout_height") == "match_parent",
           "cover: la racine doit occuper toute la surface allouée par le host")
@@ -515,6 +520,115 @@ def test_provider_padding_constants():
           "provider: PAD_BOTTOM_HOME_DP doit valoir 8")
     check(re.search(r"COVER_FULL_HEIGHT_MIN_DP\s*=\s*300\b", src) is not None,
           "provider: COVER_FULL_HEIGHT_MIN_DP doit valoir 300")
+
+
+def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
+    store = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for expected in ("KEY_WIDGET_GLASS_MODE_PREFIX", "getWidgetGlassMode",
+                     "setWidgetGlassMode", "remove(KEY_WIDGET_GLASS_MODE_PREFIX"):
+        check(expected in store, "ConfigStore: préférence d'apparence absente (%s)" % expected)
+    for expected in ("const val CLASSIC = 0", "const val GLASS = 1",
+                     "const val GLASS_LIGHT = 2", "fun normalize",
+                     "android.R.id.background", "Color.WHITE"):
+        check(expected in appearance or expected in kt(),
+              "apparence widget: invariant absent (%s)" % expected)
+
+    layout = parse(RES / "layout/activity_widget_config.xml")
+    ids = {a(node, "id"): node for node in layout.iter() if isinstance(node.tag, str)}
+    group = ids.get("@+id/config_widget_appearance_group")
+    check(group is not None and group.tag == "RadioGroup",
+          "configuration: le groupe Apparence du widget doit être présent")
+    for radio_id in ("config_appearance_classic", "config_appearance_glass",
+                     "config_appearance_glass_light"):
+        radio = ids.get("@+id/" + radio_id)
+        check(radio is not None and radio.tag == "RadioButton"
+              and a(radio, "minHeight") == "48dp",
+              "configuration: %s doit être une option tactile de 48dp" % radio_id)
+
+    provider = kt()
+    check("ConfigStore.getWidgetGlassMode(context, appWidgetId)" in provider,
+          "provider: le style racine doit être lu pour chaque instance")
+    check("WidgetAppearance.rootBackground(cover, appearance)" in provider,
+          "provider: les layouts cover/home doivent recevoir le fond choisi")
+    check("android.R.id.background" in provider,
+          "provider: le host doit identifier le fond pour le recadrage Android 12+")
+    config_activity = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
+        encoding="utf-8")
+    check("R.id.config_widget_appearance_group" in config_activity
+          and "BusWidgetProvider.updateSingleWidget" in config_activity,
+          "configuration: un changement d'apparence doit être sauvegardé et rafraîchir le widget")
+    passages = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    for expected in ("glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)",
+                     "WidgetAppearance.heroBackground(glassMode, soon)",
+                     "WidgetAppearance.secondaryBackground(glassMode)",
+                     "WidgetAppearance.rowBackground(glassMode)"):
+        check(expected in passages,
+              "RemoteViews: l'apparence doit s'appliquer aux items (%s)" % expected)
+
+
+def _luminance(hex_color):
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [
+        channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+        for channel in channels
+    ]
+    return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+
+def _composite(foreground, background, alpha):
+    fg = [int(foreground[i:i + 2], 16) for i in (1, 3, 5)]
+    bg = [int(background[i:i + 2], 16) for i in (1, 3, 5)]
+    mixed = [round(f * alpha + b * (1 - alpha)) for f, b in zip(fg, bg)]
+    return "#" + "".join("%02x" % channel for channel in mixed)
+
+
+def _contrast_ratio(first, second):
+    lighter, darker = sorted((_luminance(first), _luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def test_glass_text_contrast_on_bright_wallpaper():
+    # Worst-case sample: pure white wallpaper behind a dark, translucent surface.
+    for root_alpha, name in ((0.78, "verre fumé"), (0.60, "verre fin")):
+        root_background = _composite("#10171c" if root_alpha == 0.60 else "#141e25",
+                                     "#ffffff", root_alpha)
+        top_color, top_alpha = (
+            ("#10171c", 0.65) if root_alpha == 0.60 else ("#1a2730", 0.80)
+        )
+        top_background = _composite(top_color, "#ffffff", top_alpha)
+        row_background = _composite("#121c23", root_background, 0.20)
+        check(_contrast_ratio("#ffffff", root_background) >= 4.5,
+              "%s: le texte de l'en-tête doit rester >= 4.5:1" % name)
+        check(_contrast_ratio("#ffffff", top_background) >= 4.5,
+              "%s: le haut éclairé doit garder le contraste de l'en-tête" % name)
+        check(_contrast_ratio("#ffffff", row_background) >= 4.5,
+              "%s: le texte des passages doit rester >= 4.5:1" % name)
+
+    src = APPEARANCE_KT.read_text(encoding="utf-8")
+    check("if (isGlass(mode)) Color.WHITE" in src,
+          "verre: encre blanche opaque pour le texte lisible sur fond clair")
+    check("#C7" in (RES / "drawable/widget_screen_bg_glass.xml").read_text(encoding="utf-8"),
+          "verre fumé: la surface doit être à environ 78% d'opacité")
+    check("#99" in (RES / "drawable/widget_screen_bg_glass_light.xml").read_text(encoding="utf-8"),
+          "verre fin: la surface doit être à environ 60% d'opacité")
+    check("#" not in src or "backdrop-filter" not in src,
+          "RemoteViews: ne pas prétendre appliquer un flou de fond")
+
+
+def test_glass_preview_covers_modes_wallpapers_and_limitation():
+    # Le Dockerfile prend android/ comme contexte et ne copie pas le dépôt racine.
+    if not (BASE.parent / "README.md").exists():
+        return
+    preview = BASE.parent / "preview-liquid-glass-widget.html"
+    check(preview.exists(), "preview: preview-liquid-glass-widget.html doit être versionné")
+    if not preview.exists():
+        return
+    text = preview.read_text(encoding="utf-8")
+    for expected in ("opaque", "glass", "light-glass", "wall-aurora", "wall-light",
+                     "wall-photo", "Flou CSS démo", "RemoteViews ne sait pas flouter",
+                     "contrast('#ffffff'"):
+        check(expected in text, "preview verre: élément interactif manquant (%s)" % expected)
 
 
 def test_apply_root_chrome_uses_allocated_height():

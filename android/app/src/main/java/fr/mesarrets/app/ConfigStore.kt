@@ -30,6 +30,7 @@ object ConfigStore {
     private const val KEY_WIDGET_STOP_PREFIX = "widget_stop_"
     private const val KEY_WIDGET_ALL_LINES_PREFIX = "widget_all_lines_"
     private const val KEY_WIDGET_PICKER_PREFIX = "widget_stop_picker_"
+    private const val KEY_WIDGET_GLASS_MODE_PREFIX = "widget_glass_mode_"
     private const val KEY_LAST_PINNED_STOP = "last_pinned_stop_uid"
     private const val KEY_LAST_PINNED_ALL_LINES = "last_pinned_all_lines"
 
@@ -134,12 +135,27 @@ object ConfigStore {
         prefs.edit().putBoolean(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId, allLines).commit()
     }
 
+    fun getWidgetGlassMode(context: Context, appWidgetId: Int): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return WidgetAppearance.normalize(
+            prefs.getInt(KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId, WidgetAppearance.CLASSIC)
+        )
+    }
+
+    fun setWidgetGlassMode(context: Context, appWidgetId: Int, mode: Int) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId, WidgetAppearance.normalize(mode))
+            .commit()
+    }
+
     fun removeWidgetStopUid(context: Context, appWidgetId: Int) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .remove(KEY_WIDGET_STOP_PREFIX + appWidgetId)
             .remove(KEY_WIDGET_ALL_LINES_PREFIX + appWidgetId)
             .remove(KEY_WIDGET_PICKER_PREFIX + appWidgetId)
+            .remove(KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId)
             .commit()
     }
 

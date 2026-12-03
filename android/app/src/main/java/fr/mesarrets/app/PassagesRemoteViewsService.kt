@@ -76,9 +76,11 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         private var pickerOpen = false
         private var stopOptions: List<WidgetStopOption> = emptyList()
         private var selectedStopUid: String? = null
+        private var glassMode = WidgetAppearance.CLASSIC
 
         private fun loadData() {
             pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
+            glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)
             selectedStopUid = ConfigStore.getWidgetStopUid(context, appWidgetId)
             stopOptions = if (pickerOpen) {
                 ConfigStore.getStopOptionsForWidget(context)
@@ -151,17 +153,22 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 }
             )
             bindBadge(rv, R.id.hero_badge, badge, a.lineColor, a.lineText)
+            rv.setTextColor(R.id.hero_hm, WidgetAppearance.secondaryText(glassMode))
+            rv.setTextColor(R.id.hero_dest, WidgetAppearance.secondaryText(glassMode))
 
+            rv.setInt(
+                R.id.hero_root,
+                "setBackgroundResource",
+                WidgetAppearance.heroBackground(glassMode, soon)
+            )
             if (soon) {
-                rv.setInt(R.id.hero_root, "setBackgroundResource", R.drawable.widget_hero_bg_hot)
-                rv.setTextColor(R.id.hero_cd, WidgetFormat.SOON)
-                rv.setTextColor(R.id.hero_meta, WidgetFormat.SOON)
-                rv.setTextColor(R.id.hero_dot, WidgetFormat.SOON)
+                rv.setTextColor(R.id.hero_cd, WidgetAppearance.urgentText(glassMode))
+                rv.setTextColor(R.id.hero_meta, WidgetAppearance.accentText(glassMode))
+                rv.setTextColor(R.id.hero_dot, WidgetAppearance.liveDot(glassMode, WidgetFormat.SOON))
             } else {
-                rv.setInt(R.id.hero_root, "setBackgroundResource", R.drawable.widget_hero_bg)
-                rv.setTextColor(R.id.hero_cd, WidgetFormat.INK)
-                rv.setTextColor(R.id.hero_meta, WidgetFormat.BRAND)
-                rv.setTextColor(R.id.hero_dot, WidgetFormat.BRAND)
+                rv.setTextColor(R.id.hero_cd, WidgetAppearance.primaryText(glassMode))
+                rv.setTextColor(R.id.hero_meta, WidgetAppearance.accentText(glassMode))
+                rv.setTextColor(R.id.hero_dot, WidgetAppearance.liveDot(glassMode, WidgetFormat.BRAND))
             }
 
             rv.setOnClickFillInIntent(
@@ -190,10 +197,21 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val (cd, _) = WidgetFormat.countdown(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
+            rv.setInt(
+                R.id.sec_root,
+                "setBackgroundResource",
+                WidgetAppearance.secondaryBackground(glassMode)
+            )
             rv.setTextViewText(R.id.sec_cd, cd)
-            rv.setTextColor(R.id.sec_cd, if (soon) WidgetFormat.SOON else WidgetFormat.INK)
+            rv.setTextColor(
+                R.id.sec_cd,
+                if (soon) WidgetAppearance.urgentText(glassMode)
+                else WidgetAppearance.primaryText(glassMode)
+            )
             rv.setTextViewText(R.id.sec_dest, "→ " + a.dest.ifEmpty { "—" })
+            rv.setTextColor(R.id.sec_dest, WidgetAppearance.primaryText(glassMode))
             rv.setTextViewText(R.id.sec_hm, WidgetFormat.hm(a.t))
+            rv.setTextColor(R.id.sec_hm, WidgetAppearance.secondaryText(glassMode))
             bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText)
 
             rv.setOnClickFillInIntent(
@@ -221,15 +239,22 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val (cd, _) = WidgetFormat.countdown(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
+            rv.setInt(
+                R.id.row_root,
+                "setBackgroundResource",
+                WidgetAppearance.rowBackground(glassMode)
+            )
             rv.setTextViewText(R.id.row_hm, WidgetFormat.hm(a.t))
+            rv.setTextColor(R.id.row_hm, WidgetAppearance.secondaryText(glassMode))
             rv.setTextViewText(R.id.row_dest, "→ " + a.dest.ifEmpty { "—" })
+            rv.setTextColor(R.id.row_dest, WidgetAppearance.primaryText(glassMode))
             rv.setTextViewText(R.id.row_cd, cd)
             rv.setTextColor(
                 R.id.row_cd,
                 when {
-                    soon -> WidgetFormat.SOON
-                    minutes > 20 -> WidgetFormat.MUTE
-                    else -> WidgetFormat.INK
+                    soon -> WidgetAppearance.urgentText(glassMode)
+                    minutes > 20 -> WidgetAppearance.secondaryText(glassMode)
+                    else -> WidgetAppearance.primaryText(glassMode)
                 }
             )
             bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText)
@@ -381,10 +406,17 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 return RemoteViews(context.packageName, R.layout.widget_stop_pair)
             }
             return RemoteViews(context.packageName, R.layout.widget_passage_row).apply {
+                setInt(
+                    R.id.row_root,
+                    "setBackgroundResource",
+                    WidgetAppearance.rowBackground(glassMode)
+                )
                 setTextViewText(R.id.row_hm, "")
                 setTextViewText(R.id.row_badge, "…")
                 setInt(R.id.row_badge, "setBackgroundColor", WidgetFormat.MUTE)
+                setTextColor(R.id.row_badge, WidgetAppearance.primaryText(glassMode))
                 setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
+                setTextColor(R.id.row_dest, WidgetAppearance.secondaryText(glassMode))
                 setTextViewText(R.id.row_cd, "")
             }
         }

@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes arrêts — aperçu du widget transparent</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --ink: #f7fafb;
+  --secondary: #ffffff;
+  --teal: #79ffe4;
+  --alert: #ffb09d;
+  --line: rgba(255,255,255,.25);
+  --glass-alpha: .78;
+  --row-alpha: .18;
+  --glass-blur: 0px;
+  --surface-start: 26,39,48;
+  --surface-center: 20,30,37;
+  --surface-end: 12,18,22;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #f5f8fa;
+  background:
+    radial-gradient(ellipse at 15% 12%, rgba(0,212,180,.20), transparent 34rem),
+    #081014;
+}
+button, select, input { font: inherit; }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px clamp(16px, 4vw, 48px);
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  background: rgba(8,16,20,.92);
+  backdrop-filter: blur(16px);
+}
+.brand h1 { margin: 0; font-size: 17px; letter-spacing: .01em; }
+.brand p { margin: 3px 0 0; color: #a9bac2; font-size: 12px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.controls label, .controls button, .controls select {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: #f4f8fa;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 12px;
+  background: #142128;
+}
+.controls label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.controls select { cursor: pointer; }
+.controls input { accent-color: #00d4b4; }
+main { width: min(1120px, 100%); margin: 0 auto; padding: 24px clamp(14px, 3vw, 32px) 48px; }
+.intro { margin-bottom: 18px; }
+.intro h2 { margin: 0; font-size: clamp(21px, 3vw, 30px); letter-spacing: -.03em; }
+.intro p { max-width: 720px; margin: 7px 0 0; color: #afbec5; font-size: 14px; line-height: 1.5; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; }
+.preset {
+  min-height: 40px;
+  padding: 8px 13px;
+  color: #e9f1f4;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 999px;
+  background: rgba(18,30,37,.9);
+  cursor: pointer;
+}
+.preset[aria-pressed="true"] { border-color: #65f6dc; color: #65f6dc; box-shadow: 0 0 0 2px rgba(0,212,180,.12); }
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.device {
+  position: relative;
+  min-height: 490px;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 24px;
+  border: 1px solid rgba(255,255,255,.18);
+  border-radius: 30px;
+  box-shadow: 0 24px 70px rgba(0,0,0,.38);
+  background: var(--wallpaper);
+  background-size: cover;
+}
+.device.cover { min-height: 500px; padding: 26px 18px 18px; }
+.device::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  background: linear-gradient(150deg, rgba(6,12,16,.22), rgba(6,12,16,.05) 54%, rgba(6,12,16,.2));
+  pointer-events: none;
+}
+.device-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0 2px 12px;
+  color: rgba(255,255,255,.85);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 5px rgba(0,0,0,.7);
+}
+.device-label span:last-child { color: rgba(255,255,255,.68); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.widget {
+  position: relative;
+  overflow: hidden;
+  color: var(--ink);
+  background: linear-gradient(315deg,
+    rgba(var(--surface-start),var(--glass-alpha)),
+    rgba(var(--surface-center),var(--glass-alpha)) 54%,
+    rgba(var(--surface-end),var(--glass-alpha)));
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 25px;
+  box-shadow:
+    0 12px 32px rgba(0,0,0,.27),
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(255,255,255,.06);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(150%);
+}
+.widget.cover-widget { border-radius: 18px; }
+.widget-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 66px;
+  padding: 9px 12px;
+}
+.titlebox { min-width: 0; flex: 1; }
+.stop { overflow: hidden; color: var(--ink); font-size: 17px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.subtitle { margin-top: 3px; overflow: hidden; color: var(--secondary); font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.live { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 3px rgba(0,212,180,.15); }
+.actions { display: flex; flex: none; gap: 6px; }
+.action {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  color: var(--ink);
+  border: 1px solid rgba(255,255,255,.25);
+  border-radius: 15px;
+  background: rgba(20,30,37,.74);
+  box-shadow: inset 0 1px rgba(255,255,255,.24), 0 4px 12px rgba(0,0,0,.14);
+  font-size: 20px;
+  font-weight: 700;
+}
+.rows { display: grid; gap: 6px; padding: 0 10px 12px; }
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 39px auto minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 49px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 13px;
+  background: rgba(16,25,32,var(--row-alpha));
+}
+.row.hero {
+  min-height: 82px;
+  grid-template-columns: 1fr auto;
+  padding: 11px 12px;
+  border-color: rgba(121,255,228,.32);
+  background:
+    linear-gradient(135deg, rgba(0,212,180,.15), rgba(16,25,32,var(--row-alpha)) 62%);
+}
+.hero-info { min-width: 0; }
+.eyebrow { color: var(--teal); font-size: 9px; font-weight: 800; letter-spacing: .1em; }
+.countdown { margin-top: 3px; color: var(--ink); font-size: 29px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+.destination { overflow: hidden; margin-top: 4px; color: var(--secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.clock { color: var(--secondary); font-family: ui-monospace, monospace; font-size: 11px; white-space: nowrap; }
+.badge {
+  min-width: 30px;
+  padding: 4px 6px;
+  color: white;
+  border-radius: 7px;
+  background: #315e9e;
+  font-size: 10px;
+  font-weight: 800;
+  text-align: center;
+}
+.badge.teal { background: #007f70; }
+.badge.orange { background: #b37a0a; }
+.minutes { color: var(--ink); font-size: 14px; font-weight: 750; text-align: right; white-space: nowrap; }
+.minutes.faint { color: var(--secondary); }
+.row .destination { margin: 0; }
+.row .clock { font-size: 10px; }
+.contrast {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 13px;
+  background: rgba(5,10,14,.62);
+  color: #edf4f6;
+  font-size: 11px;
+}
+.contrast strong { color: #72ffda; }
+.note { margin: 14px 2px 0; color: #bdc9ce; font-size: 12px; line-height: 1.55; }
+.note b { color: white; }
+.footer { margin-top: 24px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.12); color: #aebcc2; font-size: 12px; line-height: 1.6; }
+.footer a { color: #78f5dd; }
+.wall-night { --wallpaper: radial-gradient(ellipse at 75% 15%, #31566b 0, transparent 38%), linear-gradient(145deg,#101820,#192e38 56%,#080d12); }
+.wall-aurora { --wallpaper: radial-gradient(ellipse at 15% 20%,#f8d7a8 0,transparent 31%), radial-gradient(ellipse at 82% 24%,#a4eddb 0,transparent 34%), linear-gradient(145deg,#9aa9bd,#e4b7c8 48%,#647b8d); }
+.wall-light { --wallpaper: radial-gradient(ellipse at 70% 20%,#fff 0,transparent 29%), linear-gradient(135deg,#dce8f0,#faf3e6 52%,#b4c7d7); }
+.wall-photo { --wallpaper: radial-gradient(ellipse at 15% 70%,#dfb15d 0 9%,transparent 35%), radial-gradient(ellipse at 83% 30%,#57b0a1 0 13%,transparent 39%), linear-gradient(160deg,#183c54 0 25%,#537568 48%,#b88e5b 76%,#253b49); }
+body[data-mode="opaque"] { --glass-alpha: 1; --row-alpha: 1; --glass-blur: 0px; --secondary: #a4b6c1; }
+body[data-mode="opaque"] {
+  --surface-start: 18,34,42;
+  --surface-center: 14,24,30;
+  --surface-end: 12,18,22;
+}
+body[data-mode="glass"] { --glass-alpha: .78; --row-alpha: .18; --glass-blur: 0px; }
+body[data-mode="light-glass"] {
+  --glass-alpha: .60;
+  --row-alpha: .18;
+  --glass-blur: 0px;
+  --surface-start: 16,23,28;
+  --surface-center: 16,23,28;
+  --surface-end: 10,16,20;
+}
+body.demo-blur[data-mode="glass"], body.demo-blur[data-mode="light-glass"] { --glass-blur: 12px; }
+@media (max-width: 760px) {
+  .stage { grid-template-columns: 1fr; }
+  .device { min-height: 0; padding: 17px; }
+  .device.cover { min-height: 450px; }
+  .controls { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body data-mode="glass" data-wall="night">
+<header class="topbar">
+  <div class="brand">
+    <h1>Mes arrêts · transparence du widget</h1>
+    <p>Aperçu de design — la sélection n’altère pas l’application</p>
+  </div>
+  <div class="controls" aria-label="Réglages de prévisualisation">
+    <label for="mode">Matériau
+      <select id="mode">
+        <option value="opaque">Classique · opaque</option>
+        <option value="glass" selected>Verre · 78 %</option>
+        <option value="light-glass">Verre fin · 60 %</option>
+      </select>
+    </label>
+    <label for="wall">Fond d’écran
+      <select id="wall">
+        <option value="night">Nuit · sombre</option>
+        <option value="aurora">Aurora · couleurs</option>
+        <option value="light">Clair · lumineux</option>
+        <option value="photo">Paysage · contrasté</option>
+      </select>
+    </label>
+    <label for="blur"><input id="blur" type="checkbox"> Flou CSS démo</label>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <h2>Un verre teinté, pas du texte posé sur le wallpaper.</h2>
+    <p>Choisis un fond clair ou chargé pour éprouver le contraste. Le widget Android réel peut laisser passer le wallpaper et dessiner un liseré, mais <b>RemoteViews ne sait pas flouter ni réfracter l’arrière-plan</b>. Le flou activable ici est une comparaison visuelle seulement.</p>
+  </section>
+
+  <nav class="presets" aria-label="Choisir le matériau">
+    <button class="preset" data-preset="opaque" aria-pressed="false">A · Classique</button>
+    <button class="preset" data-preset="glass" aria-pressed="true">B · Verre fumé</button>
+    <button class="preset" data-preset="light-glass" aria-pressed="false">C · Verre fin</button>
+  </nav>
+
+  <section class="stage" aria-label="Aperçu des widgets">
+    <article class="device wall-night" id="home-device">
+      <div class="device-label"><span>Accueil · 4 × 2</span><span>APK standard</span></div>
+      <div class="widget">
+        <header class="widget-header">
+          <div class="titlebox"><div class="stop">Ratisbonne · Q3952</div><div class="subtitle"><i class="live"></i>5 passages · 2 h</div></div>
+          <div class="actions"><span class="action">⇄</span><span class="action">↻</span></div>
+        </header>
+        <div class="rows">
+          <div class="row hero">
+            <div class="hero-info">
+              <div class="eyebrow">PROCHAIN · RER D</div>
+              <div class="countdown">3 min <span class="badge">D</span></div>
+              <div class="destination">→ Paris Gare de Lyon</div>
+            </div><span class="clock">14:42</span>
+          </div>
+          <div class="row"><span class="clock">14:48</span><span class="badge teal">4202</span><span class="destination">→ Aunettes · Orangis Bois</span><span class="minutes">8 min</span></div>
+        </div>
+      </div>
+      <div class="contrast"><span>Texte secondaire sur fond clair</span><strong class="ratio-home">—</strong></div>
+      <p class="note"><b>Accueil :</b> cartes de passages translucides, badges de ligne conservés opaques pour garder leurs couleurs officielles.</p>
+    </article>
+
+    <article class="device cover wall-night" id="cover-device">
+      <div class="device-label"><span>Écran externe · 4 × 4</span><span>Widget cover</span></div>
+      <div class="widget cover-widget">
+        <header class="widget-header">
+          <div class="titlebox"><div class="stop">Ratisbonne</div><div class="subtitle"><i class="live"></i>Clé API enregistrée · 2 h</div></div>
+          <div class="actions"><span class="action">⇄</span><span class="action">↻</span></div>
+        </header>
+        <div class="rows">
+          <div class="row hero">
+            <div class="hero-info">
+              <div class="eyebrow">PROCHAIN · RER D</div>
+              <div class="countdown">3 min <span class="badge">D</span></div>
+              <div class="destination">→ Paris Gare de Lyon</div>
+            </div><span class="clock">14:42</span>
+          </div>
+          <div class="row"><span class="clock">14:48</span><span class="badge teal">4202</span><span class="destination">→ Aunettes</span><span class="minutes">8 min</span></div>
+          <div class="row"><span class="clock">14:56</span><span class="badge orange">402</span><span class="destination">→ Gare d’Évry-Courcouronnes</span><span class="minutes faint">16 min</span></div>
+          <div class="row"><span class="clock">15:03</span><span class="badge">D</span><span class="destination">→ Melun</span><span class="minutes faint">23 min</span></div>
+        </div>
+      </div>
+      <div class="contrast"><span>Texte secondaire sur fond clair</span><strong class="ratio-cover">—</strong></div>
+      <p class="note"><b>Cover :</b> commandes en haut à droite ; la transparence s’applique au fond et aux rangées, jamais aux badges de ligne.</p>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <b>Références de conception :</b>
+    <a href="https://developer.apple.com/design/human-interface-guidelines/materials">Apple HIG · Materials</a> (verre réservé aux contrôles et variante regular lisible),
+    <a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">WCAG 2.2 · contraste minimum</a>,
+    et <a href="https://developer.android.com/develop/ui/views/appwidgets/enhance">Android · Enhance your widget</a> (fonds transparents et arrondis du host).
+    Les valeurs finales devront être validées sur le téléphone, en particulier le wallpaper le plus clair.
+  </footer>
+</main>
+<script>
+(() => {
+  const body = document.body;
+  const mode = document.querySelector('#mode');
+  const wall = document.querySelector('#wall');
+  const blur = document.querySelector('#blur');
+  const wallpaperClasses = ['wall-night','wall-aurora','wall-light','wall-photo'];
+  const brightestWall = {
+    night: '#31566b',
+    aurora: '#f8d7a8',
+    light: '#ffffff',
+    photo: '#dfb15d'
+  };
+  const parseHex = hex => [1,3,5].map(i => parseInt(hex.slice(i,i+2),16)/255);
+  const luminance = hex => parseHex(hex).map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4)
+    .reduce((sum,v,i) => sum + v*[.2126,.7152,.0722][i], 0);
+  const mix = (foreground, background, alpha) => {
+    const f = parseHex(foreground), b = parseHex(background);
+    return '#' + f.map((v,i) => Math.round((v*alpha+b[i]*(1-alpha))*255).toString(16).padStart(2,'0')).join('');
+  };
+  const contrast = (a,b) => {
+    const [light,dark] = [luminance(a),luminance(b)].sort((x,y) => y-x);
+    return (light+.05)/(dark+.05);
+  };
+  function updateContrast() {
+    const alpha = mode.value === 'opaque' ? 1 : mode.value === 'glass' ? .78 : .60;
+    const rowAlpha = mode.value === 'opaque' ? 1 : .18;
+    const rootTint = mix(mode.value === 'light-glass' ? '#10171c' : '#141e25',
+      brightestWall[wall.value], alpha);
+    const composite = mix('#101920', rootTint, rowAlpha);
+    const score = Math.min(contrast('#ffffff', rootTint), contrast('#ffffff', composite));
+    const label = `${score.toFixed(2)}:1 · ${score >= 4.5 ? 'AA ✓' : 'à renforcer'}`;
+    document.querySelector('.ratio-home').textContent = label;
+    document.querySelector('.ratio-cover').textContent = label;
+  }
+  function applyMode(value) {
+    mode.value = value;
+    body.dataset.mode = value;
+    document.querySelectorAll('[data-preset]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.preset === value));
+    });
+    updateContrast();
+  }
+  mode.addEventListener('change', () => applyMode(mode.value));
+  wall.addEventListener('change', () => {
+    body.dataset.wall = wall.value;
+    document.querySelectorAll('.device').forEach(device => {
+      device.classList.remove(...wallpaperClasses);
+      device.classList.add(`wall-${wall.value}`);
+    });
+    updateContrast();
+  });
+  blur.addEventListener('change', () => body.classList.toggle('demo-blur', blur.checked));
+  document.querySelectorAll('[data-preset]').forEach(button => {
+    button.addEventListener('click', () => applyMode(button.dataset.preset));
+  });
+  updateContrast();
+})();
+</script>
+</body>
+</html>

@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.RadioGroup
 import android.widget.Toast
 
 /**
@@ -47,6 +48,19 @@ class WidgetConfigActivity : Activity() {
         val saveKeyBtn = findViewById<Button>(R.id.config_save_key_btn)
         val openAppBtn = findViewById<Button>(R.id.config_open_app_btn)
         val allLinesCheckbox = findViewById<CheckBox>(R.id.config_all_lines_checkbox)
+        val appearanceGroup = findViewById<RadioGroup>(R.id.config_widget_appearance_group)
+        syncAppearanceSelection()
+        appearanceGroup.setOnCheckedChangeListener { _, checkedId ->
+            val mode = when (checkedId) {
+                R.id.config_appearance_glass -> WidgetAppearance.GLASS
+                R.id.config_appearance_glass_light -> WidgetAppearance.GLASS_LIGHT
+                else -> WidgetAppearance.CLASSIC
+            }
+            if (mode != ConfigStore.getWidgetGlassMode(this, appWidgetId)) {
+                ConfigStore.setWidgetGlassMode(this, appWidgetId, mode)
+                BusWidgetProvider.updateSingleWidget(this, appWidgetId, forceRefresh = false)
+            }
+        }
 
         keyInput.setText(ConfigStore.getApiKey(this))
         allLinesCheckbox.isChecked = ConfigStore.getWidgetAllLines(this, appWidgetId)
@@ -75,12 +89,24 @@ class WidgetConfigActivity : Activity() {
         if (newId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             appWidgetId = newId
         }
+        syncAppearanceSelection()
         populateStopsList()
     }
 
     override fun onResume() {
         super.onResume()
         populateStopsList()
+    }
+
+    private fun syncAppearanceSelection() {
+        val appearanceGroup = findViewById<RadioGroup>(R.id.config_widget_appearance_group) ?: return
+        appearanceGroup.check(
+            when (ConfigStore.getWidgetGlassMode(this, appWidgetId)) {
+                WidgetAppearance.GLASS -> R.id.config_appearance_glass
+                WidgetAppearance.GLASS_LIGHT -> R.id.config_appearance_glass_light
+                else -> R.id.config_appearance_classic
+            }
+        )
     }
 
     private fun populateStopsList() {

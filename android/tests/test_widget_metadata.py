@@ -831,6 +831,43 @@ def test_dockerfile_pins_keystore_and_runs_tests():
           "d'assembler l'APK")
 
 
+def test_github_self_update_keeps_android_install_confirmation():
+    updater_path = BASE / "app/src/main/java/fr/mesarrets/app/AppUpdateManager.kt"
+    version_path = BASE / "app/src/main/java/fr/mesarrets/app/UpdateVersion.kt"
+    unit_test = BASE / "app/src/test/java/fr/mesarrets/app/UpdateVersionTest.kt"
+    check(updater_path.exists() and version_path.exists() and unit_test.exists(),
+          "mise à jour: manager, comparateur de versions et tests JVM doivent exister")
+    if not updater_path.exists():
+        return
+    updater = updater_path.read_text(encoding="utf-8")
+    manifest = MANIFEST.read_text(encoding="utf-8")
+    main = (BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt").read_text(encoding="utf-8")
+    for expected in (
+        "https://api.github.com/repos/Calliixte/bus-app/releases/latest",
+        "DownloadManager.Request", "setDestinationInExternalFilesDir",
+        "browser_download_url", "UpdateVersion.isNewer",
+        "getPackageArchiveInfo", "archive.packageName != activity.packageName",
+        "archiveCode > currentCode", "canRequestPackageInstalls",
+        "Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES", "Intent.FLAG_GRANT_READ_URI_PERMISSION",
+        "activity.startActivity(install)", "KEY_OFFERED_TAG",
+    ):
+        check(expected in updater, "mise à jour: sécurité ou mécanisme absent (%s)" % expected)
+    check("android.permission.REQUEST_INSTALL_PACKAGES" in manifest,
+          "mise à jour: la permission REQUEST_INSTALL_PACKAGES doit être déclarée")
+    check("Uri.fromFile" not in updater,
+          "mise à jour: utiliser l'URI content du DownloadManager, jamais file://")
+    for expected in ("AppUpdateManager(this)", "appUpdateManager.onResume()",
+                     "appUpdateManager.onPause()", "appUpdateManager.close()"):
+        check(expected in main, "MainActivity: cycle de vie de la mise à jour absent (%s)" % expected)
+    if version_path.exists():
+        version = version_path.read_text(encoding="utf-8")
+        check('Regex("^v(' in version and "fun isNewer" in version and "fun assetName" in version
+              and "mes-arrets-standard-" in version,
+              "mise à jour: les tags vX.Y.Z et l’asset standard doivent être validés")
+    check("silent" not in updater.lower() or "aucune installation" in updater,
+          "mise à jour: ne jamais promettre une installation silencieuse sans autorisation système")
+
+
 def test_version_fields():
     gradle = BUILD_GRADLE.read_text(encoding="utf-8")
     version_code = re.search(r"versionCode\s+(\d+)", gradle)

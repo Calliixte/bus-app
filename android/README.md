@@ -14,6 +14,7 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 
 - **Tableau de bord Bento identique à la version web** : prochains passages en temps réel (`À quai`, `X min` + heure exacte `Europe/Paris`), badge et couleurs officielles de la ligne, animation de véhicule (`🚌`, `🚇`, `🚋`, `🚂🚃🚃`), thème clair/sombre automatique.
 - **Interface « One UI » (itération 2)** : écran interne en **focus blocks** (bloc héros pour le prochain passage, blocs secondaires compacts), **Now Bar** en bas, barre de navigation 4 entrées et feuilles de détail / réglages ancrées en bas (cibles 48 dp, rayon 26 dp).
+- **Mise à jour depuis GitHub** : au lancement, l’application consulte la dernière release publiée et télécharge automatiquement l’APK standard si sa version est plus récente. Elle vérifie le paquet et son `versionCode`, puis ouvre l’installateur Android. La première fois, il faut autoriser l’installation d’applications inconnues ; **Android demande toujours une confirmation avant l’installation**, aucune mise à jour silencieuse n’est possible sans privilège système/root.
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur les deux layouts, l’en-tête contient le nom de l’arrêt et **⇄** / **↻** ; sur le cover, les commandes sont en haut à droite avec une marge de 12 dp. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
@@ -196,7 +197,9 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `PrimClient.kt` | Appels temps réel PRIM (`stop-monitoring`), repli `StopPoint` → `StopArea` |
 | `OpenDataClient.kt` | Référentiel des lignes (couleurs/mode) et recherche d'arrêts sans clé |
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |
-| `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex |
+| `MainActivity.kt` | Interface Bento (`assets/index.html`) + pont natif `AndroidBridge` + Mode Flex + cycle de vie des mises à jour |
+| `AppUpdateManager.kt` | Release GitHub, téléchargement `DownloadManager`, validation de l’APK et installateur Android |
+| `UpdateVersion.kt` | Validation et comparaison numérique des tags `vX.Y.Z` |
 | `BusWidgetProvider.kt` | Widgets 4×2 / cover 4×4 : en-tête, arrière-plan, broadcasts et rafraîchissement |
 | `PassagesRemoteViewsService.kt` | Collection 2 h (héros / secondaire / lignes) et sélecteur confort (2 carrés d’arrêts par ligne), clics fill-in |
 | `WidgetFormat.kt` | Formatage `HH:mm`, countdown, tokens de couleur du widget |

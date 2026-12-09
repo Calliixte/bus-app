@@ -113,6 +113,8 @@ Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** /
 
 Les releases GitHub publient uniquement `mes-arrets-standard-vX.Y.Z.apk`.
 
+Au lancement, l’application recherche aussi une nouvelle release GitHub et télécharge automatiquement l’APK standard si nécessaire. L’installateur Android s’ouvre ensuite : la première utilisation nécessite d’autoriser l’installation d’applications inconnues, et **une confirmation Android reste obligatoire** (aucune installation réellement silencieuse sans privilège système/root).
+
 ### Installer sur le Galaxy Z Flip 7 et ajouter le widget
 
 1. Sur le Galaxy Z Flip 7 (One UI 7/8), désactive temporairement **Paramètres → Sécurité et confidentialité → Bloqueur automatique** (*Auto Blocker*) pour autoriser l'installation d'un APK hors Play Store.

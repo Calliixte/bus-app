@@ -25,6 +25,7 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity() {
     private lateinit var webView: WebView
+    private lateinit var appUpdateManager: AppUpdateManager
     private val ioExecutor = Executors.newFixedThreadPool(4)
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -43,11 +44,23 @@ class MainActivity : Activity() {
 
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+        appUpdateManager = AppUpdateManager(this)
     }
 
     override fun onResume() {
         super.onResume()
         BusWidgetProvider.updateAllWidgets(this, forceRefresh = false)
+        if (::appUpdateManager.isInitialized) appUpdateManager.onResume()
+    }
+
+    override fun onPause() {
+        if (::appUpdateManager.isInitialized) appUpdateManager.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::appUpdateManager.isInitialized) appUpdateManager.close()
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")

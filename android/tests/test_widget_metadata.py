@@ -298,6 +298,13 @@ def test_layout_fills_allocated_space():
         check(a(list_view, "layout_width") == "match_parent"
               and a(list_view, "layout_height") == "match_parent",
               "layout: la ListView doit être match_parent/match_parent")
+        check(a(list_box, "layout_marginStart") == "8dp"
+              and a(list_box, "layout_marginEnd") == "8dp",
+              "layout: les départs doivent garder 8dp de retrait horizontal")
+        check(a(list_view, "paddingTop") == "2dp"
+              and a(list_view, "paddingBottom") == "6dp"
+              and a(list_view, "clipToPadding") == "false",
+              "layout: la liste doit garder 2dp/6dp de padding vertical")
     check("@+id/widget_empty" in views,
           "layout: la vue vide widget_empty doit être sœur de la ListView "
           "(setEmptyView l'exige)")
@@ -340,6 +347,15 @@ def test_cover_layout_is_full_bleed_with_top_right_actions():
           "cover: la liste doit occuper toute la hauteur restante")
     check(a(list_box, "layout_marginTop") == "6dp",
           "cover: conserver 6dp d'espace après l'en-tête")
+    check(a(list_box, "layout_marginStart") == "8dp"
+          and a(list_box, "layout_marginEnd") == "8dp",
+          "cover: la liste doit garder 8dp de retrait à gauche et à droite")
+    passages = next((v for v in list_box
+                     if a(v, "id") == "@+id/widget_passages_list"), None)
+    check(passages is not None and a(passages, "paddingTop") == "2dp"
+          and a(passages, "paddingBottom") == "6dp"
+          and a(passages, "clipToPadding") == "false",
+          "cover: la liste doit avoir 2dp/6dp de padding vertical sans rogner le dernier départ")
     title_box = next((v for v in header if a(v, "id") == "@+id/widget_title_box"), None)
     check(title_box is not None and a(title_box, "layout_weight") == "1",
           "cover: le titre doit garder l'espace flexible à gauche des actions")
@@ -364,8 +380,8 @@ def test_cover_layout_is_full_bleed_with_top_right_actions():
           "cover: aucun dock ne doit rester en bas et chevaucher l'horloge")
 
     src = kt()
-    check(src.count("R.layout.widget_bus_cover") == 2,
-          "provider: le layout cover doit être utilisé dans les deux chemins de rendu")
+    check(src.count("WidgetAppearance.rootLayout(cover, appearance)") == 2,
+          "provider: le layout cover/home choisi doit être utilisé dans les deux chemins de rendu")
     check("val fullCover = cover &&" in src and "if (fullCover) 0 else PAD_SIDE_DP" in src,
           "provider: le cover doit supprimer les marges latérales internes")
 
@@ -510,8 +526,8 @@ def kt():
 def test_provider_padding_constants():
     src = kt()
     # Le host Samsung encadre la carte au-dessus de l'horloge et des caméras.
-    # Le layout cover ne conserve aucune marge de racine ; les marges sont
-    # uniquement appliquées au contenu de l'en-tête.
+    # Le layout cover ne conserve aucune marge de racine ; les retraits sont
+    # appliqués au contenu de l'en-tête et à la zone de liste.
     m = re.search(r"PAD_BOTTOM_COVER_DP\s*=\s*(\d+)\b", src)
     check(m is not None and int(m.group(1)) == 0,
           "provider: PAD_BOTTOM_COVER_DP doit valoir 0 (plein cadre ; trouvé %r)"
@@ -529,7 +545,7 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
                      "setWidgetGlassMode", "remove(KEY_WIDGET_GLASS_MODE_PREFIX"):
         check(expected in store, "ConfigStore: préférence d'apparence absente (%s)" % expected)
     for expected in ("const val CLASSIC = 0", "const val GLASS = 1",
-                     "const val GLASS_LIGHT = 2", "fun normalize",
+                     "const val GLASS_LIGHT = 2", "const val TRANSPARENT = 3", "fun normalize",
                      "android.R.id.background", "Color.WHITE"):
         check(expected in appearance or expected in kt(),
               "apparence widget: invariant absent (%s)" % expected)
@@ -539,8 +555,8 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
     group = ids.get("@+id/config_widget_appearance_group")
     check(group is not None and group.tag == "RadioGroup",
           "configuration: le groupe Apparence du widget doit être présent")
-    for radio_id in ("config_appearance_classic", "config_appearance_glass",
-                     "config_appearance_glass_light"):
+    for radio_id in ("config_appearance_classic", "config_appearance_transparent",
+                     "config_appearance_glass", "config_appearance_glass_light"):
         radio = ids.get("@+id/" + radio_id)
         check(radio is not None and radio.tag == "RadioButton"
               and a(radio, "minHeight") == "48dp",
@@ -560,11 +576,64 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
           "configuration: un changement d'apparence doit être sauvegardé et rafraîchir le widget")
     passages = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     for expected in ("glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)",
+                     "WidgetAppearance.heroLayout(glassMode)",
+                     "WidgetAppearance.secondaryLayout(glassMode)",
+                     "WidgetAppearance.rowLayout(glassMode)",
                      "WidgetAppearance.heroBackground(glassMode, soon)",
                      "WidgetAppearance.secondaryBackground(glassMode)",
                      "WidgetAppearance.rowBackground(glassMode)"):
         check(expected in passages,
               "RemoteViews: l'apparence doit s'appliquer aux items (%s)" % expected)
+
+
+def test_transparent_appearance_is_white_shadowed_and_really_transparent():
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for expected in (
+        "GLASS, GLASS_LIGHT, TRANSPARENT -> mode",
+        "R.layout.widget_bus_cover_transparent", "R.layout.widget_bus_transparent",
+        "R.layout.widget_hero_transparent", "R.layout.widget_secondary_transparent",
+        "R.layout.widget_passage_row_transparent",
+        "R.drawable.widget_screen_bg_transparent", "R.drawable.widget_row_bg_transparent",
+        "R.drawable.widget_icon_btn_transparent", "fun usesWhiteText",
+    ):
+        check(expected in appearance, "apparence transparente: référence absente (%s)" % expected)
+
+    # Les ombres sont figées dans un thème XML dédié : setShadowLayer prend quatre
+    # arguments et ne peut pas être commuté par les setters RemoteViews à un argument.
+    themes = (RES / "values/themes.xml").read_text(encoding="utf-8")
+    for expected in ('name="WidgetTransparentTheme"', 'name="WidgetTransparentText"',
+                     'name="android:shadowColor">#C4000000',
+                     'name="android:shadowRadius">2'):
+        check(expected in themes, "apparence transparente: ombre XML absente (%s)" % expected)
+
+    variants = {
+        "widget_bus_transparent.xml": "widget_bus",
+        "widget_bus_cover_transparent.xml": "widget_bus_cover",
+        "widget_hero_transparent.xml": "widget_hero",
+        "widget_secondary_transparent.xml": "widget_secondary",
+        "widget_passage_row_transparent.xml": "widget_passage_row",
+    }
+    for filename, base_layout in variants.items():
+        root = parse(RES / "layout" / filename)
+        include = root.find("include")
+        check(include is not None and include.get("layout") == "@layout/" + base_layout
+              and a(include, "theme") == "@style/WidgetTransparentTheme",
+              "apparence transparente: %s doit reprendre %s avec le thème d'ombre"
+              % (filename, base_layout))
+
+    root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
+    check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,
+          "apparence transparente: aucun voile global, dégradé ou liseré ne doit assombrir le wallpaper")
+    row_bg = parse(RES / "drawable/widget_row_bg_transparent.xml")
+    check(row_bg.tag == "layer-list" and len(list(row_bg)) == 1
+          and "#40FFFFFF" in (RES / "drawable/widget_row_bg_transparent.xml").read_text(encoding="utf-8"),
+          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc local")
+
+    config = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
+        encoding="utf-8")
+    check(config.count("R.id.config_appearance_transparent") >= 2
+          and "WidgetAppearance.TRANSPARENT" in config,
+          "configuration: Transparent doit être sélectionnable et correctement restauré")
 
 
 def _luminance(hex_color):
@@ -606,8 +675,8 @@ def test_glass_text_contrast_on_bright_wallpaper():
               "%s: le texte des passages doit rester >= 4.5:1" % name)
 
     src = APPEARANCE_KT.read_text(encoding="utf-8")
-    check("if (isGlass(mode)) Color.WHITE" in src,
-          "verre: encre blanche opaque pour le texte lisible sur fond clair")
+    check("if (usesWhiteText(mode)) Color.WHITE" in src,
+          "verre/transparent: encre blanche opaque pour le texte lisible sur fond clair")
     check("#C7" in (RES / "drawable/widget_screen_bg_glass.xml").read_text(encoding="utf-8"),
           "verre fumé: la surface doit être à environ 78% d'opacité")
     check("#99" in (RES / "drawable/widget_screen_bg_glass_light.xml").read_text(encoding="utf-8"),
@@ -629,6 +698,31 @@ def test_glass_preview_covers_modes_wallpapers_and_limitation():
                      "wall-photo", "Flou CSS démo", "RemoteViews ne sait pas flouter",
                      "contrast('#ffffff'"):
         check(expected in text, "preview verre: élément interactif manquant (%s)" % expected)
+
+
+def test_seamless_preview_is_standalone_interactive_and_honest():
+    # Comme la preview verre, ce fichier racine n'existe pas dans le contexte Docker.
+    if not (BASE.parent / "README.md").exists():
+        return
+    preview = BASE.parent / "preview-widget-seamless.html"
+    check(preview.exists(), "preview seamless: preview-widget-seamless.html doit être versionné")
+    if not preview.exists():
+        return
+    text = preview.read_text(encoding="utf-8")
+    for expected in (
+        'data-mode="transparent"', 'data-mode="blur"', 'data-mode="halo"',
+        'data-wall="night"', 'data-wall="light"', 'data-wall="photo"', 'data-wall="vivid"',
+        'type="file"', 'accept="image/*"', 'URL.createObjectURL',
+        'type="range" min="0" max="16" step="1" value="8"',
+        'backdrop-filter: blur(22px)', 'Simulation CSS',
+        'flou indisponible dans un widget Android RemoteViews',
+        "value=\"both\">Accueil + cover", '352 × 339 dp', 'updateContrast()',
+    ):
+        check(expected in text, "preview seamless: élément interactif manquant (%s)" % expected)
+    check("<script src=" not in text and 'rel="stylesheet"' not in text,
+          "preview seamless: la maquette doit rester autonome, sans dépendance externe")
+    check("sampleImage(image)" in text and "getImageData" in text,
+          "preview seamless: le contraste d'un wallpaper importé doit être échantillonné localement")
 
 
 def test_apply_root_chrome_uses_allocated_height():

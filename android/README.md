@@ -17,8 +17,8 @@ Contrairement à la version web qui nécessite un serveur Node.js, l'application
 - **Widget Android v3 « Mes arrêts — Prochains passages »** :
   - **Même lecture que l’écran interne** : héros 80 dp pour le prochain passage, secondaire 48 dp, lignes 48 dp. Sur les deux layouts, l’en-tête contient le nom de l’arrêt et **⇄** / **↻** ; sur le cover, les commandes sont en haut à droite avec une marge de 12 dp. Plus d’onglets ni de boutons de 22 dp : la liste occupe toute la hauteur disponible.
   - **Timeline scrollable sur les 2 prochaines heures** : une `ListView` (collection Android `RemoteViewsService`) alimentée par tous les passages à venir dans les 120 min. Le héros est la première ligne de la liste : il disparaît au scroll. Le geste vertical natif est la seule navigation, et le rafraîchissement ne remet pas la liste en tête.
-  - **Widget cover** : son layout dédié remplit la surface attribuée par Samsung, avec **⇄ / ↻** dans l’en-tête en haut à droite. Il reste dans la carte de la page Widgets Samsung.
-  - **Apparence du widget, au choix pour chaque instance** : Classique opaque (par défaut), verre fumé (78 %) ou verre fin (60 %). Les fonds translucides ont un liseré et du texte blanc renforcé ; le flou d’arrière-plan n’est pas disponible dans `RemoteViews`. La [prévisualisation interactive](../preview-liquid-glass-widget.html) permet de comparer les options sur plusieurs fonds d’écran.
+  - **Widget cover** : son layout dédié remplit la surface attribuée par Samsung, avec **⇄ / ↻** dans l’en-tête en haut à droite. Il reste dans la carte de la page Widgets Samsung. Sur les deux formats, la liste conserve **8 dp de retrait horizontal** et **2/6 dp de padding vertical** pour que les départs ne touchent plus les bords.
+  - **Apparence du widget, au choix pour chaque instance** : Classique opaque (par défaut), **Transparent — texte blanc**, verre fumé (78 %) ou verre fin (60 %). Le mode Transparent ne dessine aucun fond global et applique une légère ombre XML au texte ; le wallpaper reste donc réellement visible et la lisibilité dépend de ses couleurs. Les fonds verre conservent une teinte et un liseré ; le flou d’arrière-plan n’est pas disponible dans `RemoteViews`. La [prévisualisation interactive](../preview-liquid-glass-widget.html) permet de comparer les options sur plusieurs fonds d’écran. Une [maquette seamless dédiée](../preview-widget-seamless.html) compare aussi texte transparent, halos locaux et flou CSS (explicitement non disponible dans un widget), avec wallpapers importables et retrait réglable.
   - **Mode « Toutes les lignes d'un arrêt » sur un même widget** : possibilité de regrouper toutes les lignes desservant un arrêt (ou un quai) sur un seul widget. Chaque passage affiche alors le **badge coloré officiel de sa ligne** (`[4202]`, `[402]`, `[D]`, etc.), le temps d'attente, l'heure et la destination, en garantissant que chaque ligne desservant l'arrêt est représentée.
   - **Mode « Ligne unique »** : affiche les prochains passages d'une ligne précise à l'arrêt choisi.
   - Bandeau et badges dessinés aux couleurs officielles IDFM de la ligne (rond pour Métro, pilule pour Tram, carré arrondi pour Bus/RER).
@@ -163,7 +163,7 @@ Tu peux ajouter le widget de plusieurs façons :
       - Choisis dans la première section **« 🚏 [Nom de l'arrêt] — Toutes les lignes »** pour regrouper toutes les lignes et tous les quais de cet arrêt sur le même widget.
       - Ou coche **« Afficher toutes les lignes passant par le quai sélectionné »** avant de choisir un quai précis.
       - Ou sélectionne simplement une ligne particulière.
-      - Choisis **Classique**, **Verre fumé (78 %)** ou **Verre fin (60 %)** dans « Apparence du widget ». Le choix est mémorisé par widget ; reconfigure une instance existante pour le modifier.
+      - Choisis **Classique**, **Transparent — texte blanc**, **Verre fumé (78 %)** ou **Verre fin (60 %)** dans « Apparence du widget ». Le choix est mémorisé par widget ; touche le nom de l’arrêt dans l’en-tête d’une instance existante pour le modifier séparément.
    - Tu peux ajouter plusieurs widgets sur ton écran d'accueil et les redimensionner librement. En 4×2, l’en-tête, le héros et le passage secondaire restent visibles ; la suite se fait au scroll, sans bouton.
 
 ### Étape 3 : Ajouter le widget au FlexWindow
@@ -192,7 +192,7 @@ La logique métier dans `android/app/src/main/java/fr/mesarrets/app/` reprend ex
 | `Cache.kt` | Cache mémoire thread-safe avec TTL (30 s passages, 24 h lignes) |
 | `Models.kt` | Modèles de données (`StopConfig`, `Arrival`, `LineInfo`, `MonitoredVisit`) |
 | `ConfigStore.kt` | Persistance locale (`SharedPreferences`) de la clé API, des arrêts et des widgets |
-| `WidgetAppearance.kt` | Modes Classic/verre par widget, ressources de fond et palette texte à fort contraste |
+| `WidgetAppearance.kt` | Modes Classique/Transparent/verre par widget, layouts à ombre XML, ressources de fond et palette texte |
 | `PrimClient.kt` | Appels temps réel PRIM (`stop-monitoring`), repli `StopPoint` → `StopArea` |
 | `OpenDataClient.kt` | Référentiel des lignes (couleurs/mode) et recherche d'arrêts sans clé |
 | `StopsService.kt` | Calcul des prochains passages, filtrage par ligne/sens et recherche groupée |

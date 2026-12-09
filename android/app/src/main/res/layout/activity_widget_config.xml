@@ -99,7 +99,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="6dp"
-                android:text="Le verre laisse voir le fond d’écran. Le flou d’arrière-plan n’est pas disponible pour les widgets Android."
+                android:text="Transparent affiche un texte blanc avec une légère ombre, sans fond global. Les départs sont retirés de 8 dp. Le verre est teinté ; aucun flou d’arrière-plan n’est disponible pour les widgets Android."
                 android:textColor="@color/mute"
                 android:textSize="13sp" />
 
@@ -115,6 +115,15 @@
                     android:layout_height="wrap_content"
                     android:minHeight="48dp"
                     android:text="Classique — opaque"
+                    android:textColor="@color/ink"
+                    android:textSize="14sp" />
+
+                <RadioButton
+                    android:id="@+id/config_appearance_transparent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="Transparent — texte blanc"
                     android:textColor="@color/ink"
                     android:textSize="14sp" />
 

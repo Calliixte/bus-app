@@ -2,7 +2,9 @@
 <!--
   Widget cover sans marge de racine : boutons 48 dp en haut à droite, avec
   12 dp de marge aux bords. Le titre garde la même marge à gauche. La liste
-  en weight 1 remplit le reste ; aucun contrôle ne recouvre l'horloge en bas.
+  en weight 1 remplit le reste, avec 8 dp de retrait latéral et un padding
+  vertical pour éviter que les passages touchent ou soient rognés aux bords.
+  Aucun contrôle ne recouvre l'horloge en bas.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
@@ -110,7 +112,9 @@
         android:id="@+id/widget_list_box"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginStart="8dp"
         android:layout_marginTop="6dp"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1">
 
         <ListView
@@ -119,6 +123,8 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
+            android:paddingTop="2dp"
+            android:paddingBottom="6dp"
             android:dividerHeight="4dp"
             android:fadeScrollbars="false"
             android:listSelector="@android:color/transparent"

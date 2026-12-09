@@ -30,8 +30,8 @@ import kotlin.math.roundToInt
  * En-tête 48 dp (arrêt + ⇄/↻) puis collection scrollable : passages sur 2 h
  * (héros 80 dp, secondaire 48 dp, lignes 48 dp) ou sélecteur confort d'arrêts
  * (deux carrés de 158 dp par ligne). Le host Samsung encadre déjà la carte du
- * widget au-dessus de l'horloge et des caméras : le padding bas du cover reste
- * donc minimal (4 dp) pour que les arrêts aillent jusqu'au bas de la carte.
+ * widget au-dessus de l'horloge et des caméras : la racine cover reste sans
+ * padding, tandis que sa liste garde ses propres retraits pour les départs.
  */
 open class BusWidgetProvider : AppWidgetProvider() {
 
@@ -166,8 +166,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private const val HORIZON_SECONDS = 7200L
 
         // La racine cover n'a aucune marge : son layout place le titre et les
-        // actions en haut, loin de l'horloge en bas. L'écran d'accueil conserve
-        // ses marges de carte (12 dp / 8 dp).
+        // actions en haut, loin de l'horloge en bas, et applique les retraits
+        // de la liste directement sur widget_list_box. L'accueil garde 12/8 dp.
         private const val PAD_SIDE_DP = 12
         private const val PAD_TOP_DP = 8
         private const val PAD_BOTTOM_COVER_DP = 0
@@ -579,9 +579,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
         ) {
             try {
                 val cover = isCoverWidget(appWidgetManager, appWidgetId)
+                val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
                 val views = RemoteViews(
                     context.packageName,
-                    if (cover) R.layout.widget_bus_cover else R.layout.widget_bus
+                    WidgetAppearance.rootLayout(cover, appearance)
                 )
                 val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
                 val apiKey = ConfigStore.getApiKey(context)
@@ -702,9 +703,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val cover = isCoverWidget(appWidgetManager, appWidgetId)
+            val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
             val views = RemoteViews(
                 context.packageName,
-                if (cover) R.layout.widget_bus_cover else R.layout.widget_bus
+                WidgetAppearance.rootLayout(cover, appearance)
             )
             val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
             val apiKey = ConfigStore.getApiKey(context)

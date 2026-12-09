@@ -6,4 +6,16 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/bg</item>
     </style>
+
+    <!-- Ombre statique : setShadowLayer(radius, dx, dy, color) n'est pas
+         appelable à distance avec les setters RemoteViews à un argument. -->
+    <style name="WidgetTransparentTheme" parent="Theme.MesArrets">
+        <item name="android:textViewStyle">@style/WidgetTransparentText</item>
+    </style>
+    <style name="WidgetTransparentText" parent="android:Widget.TextView">
+        <item name="android:shadowColor">#C4000000</item>
+        <item name="android:shadowDx">0</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">2</item>
+    </style>
 </resources>

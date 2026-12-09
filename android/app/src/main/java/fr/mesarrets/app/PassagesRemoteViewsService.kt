@@ -117,7 +117,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 return buildStopPair(position)
             }
             if (position < 0 || position >= items.size) {
-                return RemoteViews(context.packageName, R.layout.widget_passage_row)
+                return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode))
             }
             return when (position) {
                 POSITION_HERO -> buildHero(items[position], position)
@@ -128,7 +128,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Héros 80 dp : même focus block que B1/B2, Now Bar absorbée. */
         private fun buildHero(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_hero)
+            val rv = RemoteViews(context.packageName, WidgetAppearance.heroLayout(glassMode))
             val minutes = WidgetFormat.minutes(a.t)
             val due = minutes <= 0
             val soon = minutes in 0..3
@@ -191,7 +191,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Secondaire 48 dp : le passage suivant, même poids de carte que les lignes. */
         private fun buildSecondary(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_secondary)
+            val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout(glassMode))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
             val (cd, _) = WidgetFormat.countdown(a.t)
@@ -233,7 +233,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Ligne 48 dp : heure, badge, destination, countdown. */
         private fun buildRow(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_passage_row)
+            val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
             val (cd, _) = WidgetFormat.countdown(a.t)
@@ -405,7 +405,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             if (ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)) {
                 return RemoteViews(context.packageName, R.layout.widget_stop_pair)
             }
-            return RemoteViews(context.packageName, R.layout.widget_passage_row).apply {
+            return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode)).apply {
                 setInt(
                     R.id.row_root,
                     "setBackgroundResource",

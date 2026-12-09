@@ -52,6 +52,7 @@ class WidgetConfigActivity : Activity() {
         syncAppearanceSelection()
         appearanceGroup.setOnCheckedChangeListener { _, checkedId ->
             val mode = when (checkedId) {
+                R.id.config_appearance_transparent -> WidgetAppearance.TRANSPARENT
                 R.id.config_appearance_glass -> WidgetAppearance.GLASS
                 R.id.config_appearance_glass_light -> WidgetAppearance.GLASS_LIGHT
                 else -> WidgetAppearance.CLASSIC
@@ -102,6 +103,7 @@ class WidgetConfigActivity : Activity() {
         val appearanceGroup = findViewById<RadioGroup>(R.id.config_widget_appearance_group) ?: return
         appearanceGroup.check(
             when (ConfigStore.getWidgetGlassMode(this, appWidgetId)) {
+                WidgetAppearance.TRANSPARENT -> R.id.config_appearance_transparent
                 WidgetAppearance.GLASS -> R.id.config_appearance_glass
                 WidgetAppearance.GLASS_LIGHT -> R.id.config_appearance_glass_light
                 else -> R.id.config_appearance_classic

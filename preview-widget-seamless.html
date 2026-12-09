@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes arrêts — maquettes du widget seamless</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --ink: #ffffff;
+  --ink-rgb: 255, 255, 255;
+  --halo-rgb: 5, 12, 18;
+  --text-shadow: 0 1px 3px rgba(0, 0, 0, .88), 0 0 6px rgba(0, 0, 0, .46);
+  --list-inset: 8px;
+  --wallpaper: linear-gradient(145deg, #07101e, #173657 55%, #080d18);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 320px;
+  color: #eef5f7;
+  background:
+    radial-gradient(circle at 10% 0, rgba(0, 212, 180, .10), transparent 32rem),
+    #080f14;
+}
+button, input, select { font: inherit; }
+button, select, .file-button { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible, select:focus-visible, .file-button:focus-within {
+  outline: 3px solid #69f5dc;
+  outline-offset: 3px;
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px clamp(16px, 4vw, 48px);
+  border-bottom: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(8, 15, 20, .94);
+}
+.brand h1 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.brand p { margin: 4px 0 0; color: #a9bbc4; font-size: 12px; }
+.native-note {
+  max-width: 580px;
+  padding: 9px 12px;
+  color: #c8d7dd;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.native-note strong { color: #79ffe4; }
+main { width: min(1540px, 100%); margin: 0 auto; padding: 26px clamp(12px, 3vw, 36px) 48px; }
+.intro { max-width: 920px; }
+.intro h2 { margin: 0; font-size: clamp(25px, 4vw, 39px); letter-spacing: -.04em; line-height: 1.08; }
+.intro p { margin: 12px 0 0; color: #b2c2ca; font-size: 14px; line-height: 1.6; }
+.intro b { color: #f5fafb; }
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, .65fr);
+  gap: 12px;
+  margin: 22px 0;
+}
+.control-group {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 18px;
+  background: #101b22;
+}
+.control-group legend { padding: 0 6px; color: #c9d7dc; font-size: 12px; font-weight: 750; }
+.control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.control-row + .control-row { margin-top: 11px; }
+.chip, .file-button, .view-select, .ink-button {
+  min-height: 40px;
+  padding: 8px 12px;
+  color: #eaf2f5;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 11px;
+  background: #17262f;
+  font-size: 12px;
+}
+.chip[aria-pressed="true"], .ink-button[aria-pressed="true"] {
+  color: #79ffe4;
+  border-color: #52dbc4;
+  background: rgba(0, 212, 180, .10);
+  box-shadow: 0 0 0 2px rgba(0, 212, 180, .08);
+}
+.file-button { display: inline-flex; align-items: center; cursor: pointer; }
+.file-button input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.field-label { display: inline-flex; align-items: center; gap: 8px; color: #c2d0d6; font-size: 12px; }
+.field-label input[type="color"] { width: 42px; height: 32px; padding: 2px; border: 0; border-radius: 8px; background: transparent; }
+.field-label input[type="range"] { width: min(190px, 42vw); accent-color: #00d4b4; }
+output { min-width: 130px; color: #79ffe4; font-size: 12px; font-variant-numeric: tabular-nums; }
+.help { margin: 9px 1px 0; color: #98acb6; font-size: 11px; line-height: 1.5; }
+#wall-status { color: #a9bbc4; font-size: 11px; }
+.mode-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.mode-card {
+  position: relative;
+  min-height: 132px;
+  padding: 15px;
+  color: #eaf2f4;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 18px;
+  background: #101b22;
+  text-align: left;
+}
+.mode-card[aria-pressed="true"] { border-color: #62edd4; box-shadow: inset 0 0 0 1px rgba(98, 237, 212, .35); }
+.mode-letter {
+  display: inline-grid;
+  width: 29px;
+  height: 29px;
+  margin-right: 7px;
+  place-items: center;
+  color: #07130f;
+  border-radius: 9px;
+  background: #79ffe4;
+  font-weight: 850;
+}
+.mode-card[data-mode="blur"] .mode-letter { color: #2c2200; background: #ffd875; }
+.mode-name { font-size: 15px; font-weight: 800; }
+.mode-card p { margin: 10px 0 0; color: #a9bbc4; font-size: 12px; line-height: 1.5; }
+.feasibility { display: inline-block; margin-top: 9px; color: #79ffe4; font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.mode-card[data-mode="blur"] .feasibility { color: #ffd875; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.stage.compare { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.proposal {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 24px;
+  background: rgba(15, 26, 33, .82);
+}
+.proposal-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.proposal-heading h3 { margin: 0; font-size: 16px; }
+.proposal-heading p { max-width: 620px; margin: 5px 0 0; color: #a8bbc3; font-size: 11px; line-height: 1.45; }
+.devices { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 20px; }
+.stage:not(.compare) .devices { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; }
+.contrast {
+  min-width: 190px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 12px;
+  background: #0a141a;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.contrast strong { display: block; color: #79ffe4; font-size: 12px; }
+.contrast.warning strong { color: #ffd875; }
+.contrast small { display: block; margin-top: 2px; color: #96abb5; font-size: 9px; }
+.device { width: min(390px, 100%); min-width: 0; }
+.device-caption { display: flex; justify-content: space-between; gap: 8px; margin: 0 4px 9px; color: #bfd0d7; font-size: 11px; }
+.device-caption span:last-child { color: #8199a5; }
+.phone {
+  position: relative;
+  width: 100%;
+  padding: 7px;
+  border: 1px solid rgba(255, 255, 255, .23);
+  border-radius: 38px;
+  background: #030507;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .34), inset 0 0 0 1px rgba(255, 255, 255, .06);
+}
+.screen {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 31px;
+  background-image: var(--wallpaper);
+  background-position: center;
+  background-size: cover;
+}
+.home-screen { height: 730px; padding: 0 12px 16px; }
+.cover-screen { display: flex; height: 458px; flex-direction: column; align-items: center; padding: 0 12px 8px; }
+.statusbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  height: 27px;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 750;
+  text-shadow: 0 1px 3px #000, 0 0 4px #000;
+}
+.home-clock { margin: 26px 5px 24px; color: #fff; text-shadow: 0 2px 7px rgba(0, 0, 0, .75); }
+.home-clock strong { display: block; font-size: 49px; font-weight: 300; letter-spacing: -.06em; line-height: 1; }
+.home-clock span { display: block; margin-top: 8px; font-size: 12px; }
+.home-widget-slot { display: flex; justify-content: center; }
+.app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 16px; margin: 30px 14px 0; }
+.app-icon { color: #fff; font-size: 9px; text-align: center; text-shadow: 0 1px 4px #000; }
+.app-icon i { display: grid; width: 43px; height: 43px; margin: 0 auto 6px; place-items: center; border-radius: 13px; background: rgba(238, 245, 249, .90); color: #23303a; font-size: 18px; font-style: normal; text-shadow: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .16); }
+.app-icon:nth-child(3n) i { background: rgba(18, 41, 55, .88); color: #7cf7df; }
+.home-dock { display: flex; justify-content: center; gap: 13px; margin-top: 31px; }
+.home-dock i { width: 46px; height: 46px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 50%; background: rgba(255, 255, 255, .17); }
+.cover-clock { display: grid; min-height: 74px; margin-top: auto; place-content: center; color: #fff; text-align: center; text-shadow: 0 2px 6px #000; }
+.cover-clock strong { font-size: 33px; font-weight: 350; letter-spacing: -.05em; line-height: 1; }
+.cover-clock span { margin-top: 4px; font-size: 9px; }
+.camera { position: absolute; z-index: 3; top: 9px; right: 53px; width: 8px; height: 8px; border: 2px solid #17212b; border-radius: 50%; background: #020507; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16); }
+.widget {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 352px;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--ink);
+  border-radius: 24px;
+  font-family: "Roboto Condensed", "Arial Narrow", "Segoe UI", sans-serif;
+  text-shadow: var(--text-shadow);
+}
+.home-widget { height: 214px; padding: 8px 12px; }
+.cover-widget { height: 339px; flex: none; border-radius: 20px; }
+.widget-header { display: flex; min-width: 0; flex: none; align-items: center; gap: 6px; }
+.home-widget .widget-header { height: 48px; }
+.cover-widget .widget-header { height: 64px; padding: 0 12px; }
+.titlebox { min-width: 0; flex: 1; }
+.stop { overflow: hidden; font-size: 16px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.subtitle { display: flex; align-items: center; gap: 5px; margin-top: 3px; overflow: hidden; font-size: 9.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.live { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px rgba(var(--ink-rgb), .16); }
+.actions { display: flex; flex: none; gap: 6px; }
+.action {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  place-items: center;
+  border-radius: 14px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+.passage-list { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 4px; margin-top: 6px; padding: 2px var(--list-inset) 6px; overflow: hidden; }
+.row {
+  display: grid;
+  min-width: 0;
+  min-height: 48px;
+  flex: none;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  font-size: 11px;
+}
+.row.hero { display: flex; min-height: 80px; flex-direction: column; align-items: stretch; justify-content: center; gap: 3px; padding: 7px 11px; }
+.hero-line { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+.hero-meta { overflow: hidden; color: var(--ink); font-size: 9px; font-weight: 800; letter-spacing: .06em; text-overflow: ellipsis; white-space: nowrap; }
+.countdown { font-size: 29px; font-weight: 850; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
+.hero-destination { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.badge { min-width: 26px; padding: 3px 5px; color: #fff; border-radius: 5px; background: #315e9e; font-size: 9px; font-weight: 850; text-align: center; text-shadow: none; white-space: nowrap; }
+.badge.bus { background: #00877a; }
+.badge.orange { color: #211600; background: #f2b32c; }
+.clock { font-family: ui-monospace, monospace; font-size: 10px; white-space: nowrap; }
+.destination { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.minutes { font-size: 13px; font-weight: 800; text-align: right; white-space: nowrap; }
+.secondary .minutes { font-size: 16px; }
+/* A : le wallpaper n'est recouvert par aucun voile global. */
+.mode-transparent .widget { border: 0; background: transparent; box-shadow: none; }
+.mode-transparent .row { border: 0; border-bottom: 1px solid rgba(var(--ink-rgb), .25); border-radius: 0; background: transparent; }
+.mode-transparent .row:last-child { border-bottom-color: transparent; }
+.mode-transparent .action { border: 1px solid rgba(var(--ink-rgb), .34); background: transparent; }
+/* B : comparaison idéale uniquement. Ce flou n'est pas exportable en RemoteViews. */
+.mode-blur .widget {
+  border: 1px solid rgba(var(--ink-rgb), .24);
+  background: rgba(var(--halo-rgb), .52);
+  box-shadow: inset 0 1px rgba(var(--ink-rgb), .22), 0 12px 28px rgba(0, 0, 0, .16);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  backdrop-filter: blur(22px) saturate(145%);
+  text-shadow: none;
+}
+.mode-blur .row { border: 1px solid rgba(var(--ink-rgb), .14); background: rgba(var(--ink-rgb), .08); }
+.mode-blur .action { border: 1px solid rgba(var(--ink-rgb), .20); background: rgba(var(--ink-rgb), .10); }
+/* C : halos opaques/translucides locaux, sans flou ni assombrissement global. */
+.mode-halo .widget { border: 0; background: transparent; box-shadow: none; }
+.mode-halo .titlebox { padding: 7px 9px; border: 1px solid rgba(var(--ink-rgb), .13); border-radius: 12px; background: rgba(var(--halo-rgb), .48); }
+.mode-halo .row { border: 1px solid rgba(var(--ink-rgb), .13); background: linear-gradient(100deg, rgba(var(--halo-rgb), .48), rgba(var(--halo-rgb), .62) 18%, rgba(var(--halo-rgb), .62) 82%, rgba(var(--halo-rgb), .48)); }
+.mode-halo .action { border: 1px solid rgba(var(--ink-rgb), .16); background: rgba(var(--halo-rgb), .52); }
+.comparison-table { width: 100%; margin-top: 25px; border-collapse: collapse; overflow: hidden; border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px; font-size: 12px; }
+.comparison-table caption { margin-bottom: 10px; color: #dce8ec; font-size: 15px; font-weight: 800; text-align: left; }
+.comparison-table th, .comparison-table td { padding: 12px; border-bottom: 1px solid rgba(255, 255, 255, .10); text-align: left; vertical-align: top; }
+.comparison-table th { color: #79ffe4; background: #111f27; }
+.comparison-table td { color: #b4c5cc; background: rgba(15, 26, 33, .72); line-height: 1.5; }
+.comparison-table td:first-child { color: #eff6f8; font-weight: 750; }
+.footer { margin-top: 22px; color: #9eb1ba; font-size: 11px; line-height: 1.65; }
+.footer strong { color: #edf5f7; }
+.warning-text { color: #ffd875 !important; }
+@media (max-width: 1279px) {
+  .stage.compare { grid-template-columns: minmax(0, 1fr); }
+  .stage.compare .devices { grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; }
+}
+@media (max-width: 900px) {
+  .controls { grid-template-columns: minmax(0, 1fr); }
+  .mode-picker { grid-template-columns: minmax(0, 1fr); }
+  .mode-card { min-height: 0; }
+  .stage:not(.compare) .devices, .stage.compare .devices { grid-template-columns: minmax(0, 390px); }
+}
+@media (max-width: 560px) {
+  main { padding-inline: 8px; }
+  .topbar { padding-inline: 14px; }
+  .proposal { padding: 10px 5px; }
+  .proposal-heading { padding-inline: 6px; }
+  .home-screen { height: 680px; }
+  .comparison-table { display: block; overflow-x: auto; }
+  .row { gap: 5px; padding-inline: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Mes arrêts · widget seamless</h1>
+    <p>Laboratoire visuel autonome — ne modifie pas l’application</p>
+  </div>
+  <div class="native-note"><strong>Limite Android :</strong> un <code>RemoteViews</code> peut être transparent, mais ne peut pas flouter les pixels du wallpaper derrière lui.</div>
+</header>
+<main>
+  <section class="intro">
+    <h2>Le wallpaper reste visible.<br>La lisibilité se règle localement.</h2>
+    <p>Compare trois directions sur le même écran, y compris avec ta propre image. <b>Aucune maquette n’ajoute de voile sombre sur tout le téléphone.</b> Les contrastes sont calculés sur quelques échantillons représentatifs : ils guident le choix, mais seul un test sur le téléphone valide le rendu réel.</p>
+  </section>
+
+  <section class="controls" aria-label="Réglages de la prévisualisation">
+    <fieldset class="control-group">
+      <legend>1 · Wallpaper de situation</legend>
+      <div class="control-row" id="wallpaper-presets">
+        <button class="chip" type="button" data-wall="night" aria-pressed="true">Nuit</button>
+        <button class="chip" type="button" data-wall="light" aria-pressed="false">Clair</button>
+        <button class="chip" type="button" data-wall="photo" aria-pressed="false">Ville détaillée</button>
+        <button class="chip" type="button" data-wall="vivid" aria-pressed="false">Couleurs vives</button>
+        <label class="file-button">Importer une image…
+          <input id="wallpaper-file" type="file" accept="image/*" aria-label="Importer un wallpaper local">
+        </label>
+      </div>
+      <p class="help" id="wall-status" role="status">Fond Nuit · image locale jamais envoyée sur le réseau.</p>
+    </fieldset>
+
+    <fieldset class="control-group">
+      <legend>2 · Texte et espacements</legend>
+      <div class="control-row">
+        <label class="field-label" for="text-color">Couleur <input id="text-color" type="color" value="#ffffff"></label>
+        <button class="ink-button" type="button" data-ink="#ffffff">Blanc</button>
+        <button class="ink-button" type="button" data-ink="#101820">Encre</button>
+        <button class="ink-button" id="auto-ink" type="button" aria-pressed="false">Auto</button>
+      </div>
+      <div class="control-row">
+        <label class="field-label" for="list-inset">Retrait des départs
+          <input id="list-inset" type="range" min="0" max="16" step="1" value="8">
+        </label>
+        <output id="inset-output" for="list-inset">8 dp / côté · bas 6 dp</output>
+      </div>
+      <p class="help">Le retrait horizontal est réglable de 0 à 16 dp ; 8 dp est la proposition cover intégrée.</p>
+    </fieldset>
+  </section>
+
+  <div class="mode-picker" role="group" aria-label="Choisir une proposition">
+    <button class="mode-card" type="button" data-mode="transparent" aria-pressed="true">
+      <span class="mode-letter">A</span><span class="mode-name">Transparent</span>
+      <p>Aucun fond global ni carte de départ. Texte avec ombre légère et séparateurs fins.</p>
+      <span class="feasibility">Piste native · maximum de wallpaper</span>
+    </button>
+    <button class="mode-card" type="button" data-mode="blur" aria-pressed="false">
+      <span class="mode-letter">B</span><span class="mode-name">Flou CSS</span>
+      <p>Verre flouté pour visualiser un idéal Liquid Glass, pas une promesse de rendu Android.</p>
+      <span class="feasibility">Simulation CSS · indisponible en widget</span>
+    </button>
+    <button class="mode-card" type="button" data-mode="halo" aria-pressed="false">
+      <span class="mode-letter">C</span><span class="mode-name">Halo local</span>
+      <p>Wallpaper libre entre les lignes ; petites surfaces translucides derrière les départs.</p>
+      <span class="feasibility">Piste native · meilleur compromis</span>
+    </button>
+  </div>
+
+  <div class="control-row" style="margin: 0 0 16px">
+    <button class="chip" id="compare" type="button" aria-pressed="false">Comparer A + B + C</button>
+    <label class="field-label" for="format">Écrans
+      <select class="view-select" id="format">
+        <option value="both">Accueil + cover</option>
+        <option value="home">Accueil 4 × 2</option>
+        <option value="cover">Cover 4 × 4</option>
+      </select>
+    </label>
+  </div>
+
+  <section id="stage" class="stage" aria-label="Maquettes sur téléphone"></section>
+  <noscript><p class="native-note">Active JavaScript pour utiliser cette prévisualisation interactive. Elle fonctionne ensuite sans serveur ni réseau.</p></noscript>
+
+  <table class="comparison-table">
+    <caption>Lecture des trois propositions</caption>
+    <thead><tr><th>Proposition</th><th>Wallpaper</th><th>Lisibilité</th><th>Widget Android</th></tr></thead>
+    <tbody>
+      <tr><td>A · Transparent</td><td>Intégral, y compris sous les lignes</td><td>Dépend fortement du fond ; l’ombre aide mais ne garantit pas le contraste</td><td>Choix intégré : texte blanc, ombre XML et retrait de 8 dp</td></tr>
+      <tr><td>B · Flou CSS</td><td>Visible mais filtré sous la carte</td><td>Le plus régulier visuellement</td><td class="warning-text">Simulation CSS uniquement : flou d’arrière-plan impossible en RemoteViews</td></tr>
+      <tr><td>C · Halo local</td><td>Libre autour et entre les départs</td><td>Renforcée uniquement là où se trouve le texte</td><td>Envisageable avec des drawables translucides, sans flou</td></tr>
+    </tbody>
+  </table>
+
+  <footer class="footer">
+    <strong>Choix intégré :</strong> A · Transparent, texte blanc et retrait de 8 dp. B et C restent des comparaisons. Les badges de ligne restent opaques pour conserver leurs couleurs officielles. Le cover conserve son en-tête, ses cibles de 48 dp et sa taille déclarée de 352 × 339 dp ; l’horloge Samsung reste visible sous le widget. Le ratio affiché ne tient pas compte des ombres et ne remplace pas une mesure pixel par pixel.
+  </footer>
+</main>
+<script>
+(() => {
+  'use strict';
+
+  const root = document.documentElement;
+  const stage = document.querySelector('#stage');
+  const modeButtons = [...document.querySelectorAll('.mode-card[data-mode]')];
+  const wallButtons = [...document.querySelectorAll('[data-wall]')];
+  const compareButton = document.querySelector('#compare');
+  const formatSelect = document.querySelector('#format');
+  const inkInput = document.querySelector('#text-color');
+  const autoInkButton = document.querySelector('#auto-ink');
+  const insetInput = document.querySelector('#list-inset');
+  const insetOutput = document.querySelector('#inset-output');
+  const fileInput = document.querySelector('#wallpaper-file');
+  const wallStatus = document.querySelector('#wall-status');
+
+  // Illustration embarquée : zones claires, sombres et très détaillées, sans ressource réseau.
+  const citySvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280">
+    <defs>
+      <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#172c52"/><stop offset=".48" stop-color="#d68572"/><stop offset=".72" stop-color="#f3c785"/><stop offset="1" stop-color="#314554"/></linearGradient>
+      <linearGradient id="glass" x2="1" y2="1"><stop stop-color="#f7d9a1"/><stop offset=".4" stop-color="#354d5c"/><stop offset="1" stop-color="#101a29"/></linearGradient>
+      <filter id="grain"><feTurbulence baseFrequency=".75" numOctaves="3" seed="8"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 .13 0"/></filter>
+    </defs>
+    <rect width="720" height="1280" fill="url(#sky)"/>
+    <circle cx="548" cy="440" r="103" fill="#ffe6ad" opacity=".88"/>
+    <path d="M0 570L92 489l63 41 99-123 87 105 85-55 94 88 86-122 114 119v268H0z" fill="#334654" opacity=".64"/>
+    <path d="M0 662l92-62 91 31 84-93 109 76 83-31 115 64 146-85v284H0z" fill="#172b38"/>
+    <g fill="#f4c780" opacity=".78">
+      <path d="M52 681h16v25H52zm48-31h14v24h-14zm99 5h17v26h-17zm72-46h15v25h-15zm94 38h17v25h-17zm111-8h14v24h-14zm104 18h16v26h-16z"/>
+    </g>
+    <path d="M0 821l720-112v571H0z" fill="#17232c"/>
+    <path d="M0 1280V862l386-94 334 65v447z" fill="url(#glass)"/>
+    <g stroke="#b9c4bd" stroke-width="7" opacity=".52">
+      <path d="M40 863v417M105 847v433M170 831v449M235 816v464M300 800v480M365 784v496M430 786v494M495 800v480M560 813v467M625 826v454M690 839v441"/>
+    </g>
+    <g stroke="#12202b" stroke-width="12" opacity=".84">
+      <path d="M0 918l720-78M0 1003l720-69M0 1094l720-61M0 1187l720-49"/>
+    </g>
+    <path d="M0 1100l270-202 72 32-188 350H0z" fill="#e4b36e" opacity=".33"/>
+    <path d="M720 894L470 802l-58 42 206 436h102z" fill="#07121e" opacity=".54"/>
+    <g fill="#fff0bc"><circle cx="97" cy="1035" r="7"/><circle cx="181" cy="1114" r="5"/><circle cx="537" cy="979" r="8"/><circle cx="624" cy="1134" r="6"/></g>
+    <rect width="720" height="1280" filter="url(#grain)" opacity=".42"/>
+  </svg>`;
+
+  const wallpapers = {
+    night: {
+      label: 'Nuit',
+      css: 'radial-gradient(circle at 76% 18%, #385d83 0, transparent 29%), radial-gradient(circle at 16% 74%, #182c50 0, transparent 35%), linear-gradient(145deg, #050a14, #102943 55%, #060b14)',
+      samples: ['#07101e', '#385d83', '#182c50', '#102943', '#050a14']
+    },
+    light: {
+      label: 'Clair',
+      css: 'radial-gradient(circle at 75% 20%, #ffffff 0, transparent 32%), linear-gradient(135deg, #dce8f0, #fff4dc 52%, #b7cede)',
+      samples: ['#ffffff', '#fff4dc', '#dce8f0', '#b7cede', '#f8fafc']
+    },
+    photo: {
+      label: 'Ville détaillée',
+      css: `url("data:image/svg+xml,${encodeURIComponent(citySvg)}")`,
+      samples: ['#172c52', '#d68572', '#ffe6ad', '#17232c', '#b9c4bd', '#07121e']
+    },
+    vivid: {
+      label: 'Couleurs vives',
+      css: 'radial-gradient(circle at 16% 18%, #ffef66 0 8%, transparent 31%), radial-gradient(circle at 84% 22%, #ff4f8b 0 12%, transparent 36%), radial-gradient(circle at 68% 82%, #00e5c0 0 9%, transparent 35%), linear-gradient(145deg, #2455ff, #8d32d9 45%, #ff7538)',
+      samples: ['#ffef66', '#ff4f8b', '#00e5c0', '#2455ff', '#8d32d9', '#ff7538']
+    }
+  };
+
+  const designs = {
+    transparent: {
+      letter: 'A', name: 'Transparent',
+      description: 'Texte directement sur le wallpaper, ombre légère, aucune surface globale.',
+      caveat: 'Ratio sur wallpaper brut · ombre non comptée'
+    },
+    blur: {
+      letter: 'B', name: 'Flou CSS',
+      description: 'Simulation CSS idéale — flou indisponible dans un widget Android RemoteViews.',
+      caveat: 'Estimation de la simulation · non portable nativement'
+    },
+    halo: {
+      letter: 'C', name: 'Halo local',
+      description: 'Surfaces translucides uniquement derrière le contenu, sans flou.',
+      caveat: 'Ratio estimé avec le halo · sans compter l’ombre'
+    }
+  };
+
+  const state = {
+    mode: 'transparent', wall: 'night', ink: '#ffffff', autoInk: false,
+    inset: 8, compare: false, format: 'both', customSamples: null, customUrl: null
+  };
+
+  const badge = (label, extra = '') => `<span class="badge ${extra}">${label}</span>`;
+  const compactRow = (time, line, destination, minutes, extra = '') => `
+    <div class="row"><span class="clock">${time}</span>${badge(line, extra)}<span class="destination">→ ${destination}</span><span class="minutes">${minutes}</span></div>`;
+  const secondaryRow = () => `
+    <div class="row secondary"><span class="minutes">8 min</span>${badge('4202', 'bus')}<span class="destination">→ Aunettes · Orangis Bois</span><span class="clock">14:48</span></div>`;
+  const heroRow = () => `
+    <div class="row hero">
+      <div class="hero-line"><span class="hero-meta">●&nbsp; PROCHAIN · RER D</span><span class="clock">14:42</span></div>
+      <div class="hero-line"><span class="countdown">3 min</span>${badge('D')}</div>
+      <div class="hero-destination">→ Paris Gare de Lyon</div>
+    </div>`;
+
+  function widgetMarkup(format) {
+    const home = format === 'home';
+    return `<div class="widget ${home ? 'home-widget' : 'cover-widget'}">
+      <header class="widget-header">
+        <div class="titlebox"><div class="stop">${home ? 'Ratisbonne · Q3952' : 'Ratisbonne'}</div><div class="subtitle"><i class="live"></i>5 passages · 14:39–16:39</div></div>
+        <div class="actions" aria-hidden="true"><span class="action">⇄</span><span class="action">↻</span></div>
+      </header>
+      <div class="passage-list">
+        ${heroRow()}${secondaryRow()}
+        ${home ? '' : compactRow('14:56', '402', 'Gare d’Évry-Courcouronnes', '16 min', 'orange') + compactRow('15:03', 'D', 'Melun', '23 min')}
+      </div>
+    </div>`;
+  }
+
+  function deviceMarkup(format) {
+    if (format === 'home') {
+      return `<article class="device"><div class="device-caption"><span>Accueil · 4 × 2</span><span>wallpaper intact autour</span></div>
+        <div class="phone"><div class="screen home-screen">
+          <div class="statusbar"><span>14:39</span><span>5G&nbsp;&nbsp;▰</span></div>
+          <div class="home-clock"><strong>14:39</strong><span>mardi 9 décembre</span></div>
+          <div class="home-widget-slot">${widgetMarkup('home')}</div>
+          <div class="app-grid"><div class="app-icon"><i>☎</i>Téléphone</div><div class="app-icon"><i>◌</i>Messages</div><div class="app-icon"><i>⌖</i>Plans</div><div class="app-icon"><i>▣</i>Photos</div></div>
+          <div class="home-dock"><i></i><i></i><i></i></div>
+        </div></div></article>`;
+    }
+    return `<article class="device"><div class="device-caption"><span>FlexWindow · 4 × 4</span><span>352 × 339 dp</span></div>
+      <div class="phone"><div class="screen cover-screen">
+        <i class="camera" aria-hidden="true"></i><div class="statusbar" style="width:100%"><span>14:39</span><span>5G&nbsp;&nbsp;▰</span></div>
+        ${widgetMarkup('cover')}
+        <div class="cover-clock"><strong>14:39</strong><span>mar. 9 déc. · horloge Samsung</span></div>
+      </div></div></article>`;
+  }
+
+  function render() {
+    const modes = state.compare ? Object.keys(designs) : [state.mode];
+    const formats = state.format === 'both' ? ['home', 'cover'] : [state.format];
+    stage.classList.toggle('compare', state.compare);
+    stage.innerHTML = modes.map(mode => {
+      const design = designs[mode];
+      return `<section class="proposal mode-${mode}">
+        <div class="proposal-heading"><div><h3>${design.letter} · ${design.name}</h3><p>${design.description}</p></div>
+          <div class="contrast" data-contrast="${mode}" aria-live="polite"></div></div>
+        <div class="devices">${formats.map(deviceMarkup).join('')}</div>
+      </section>`;
+    }).join('');
+    updateContrast();
+  }
+
+  function channels(hex) {
+    return [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
+  }
+  const toHex = rgb => '#' + rgb.map(value => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')).join('');
+  const composite = (foreground, background, alpha) => foreground.map((value, index) => value * alpha + background[index] * (1 - alpha));
+  function luminance(rgb) {
+    return rgb.map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
+      .reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+  }
+  function contrast(first, second) {
+    const values = [luminance(first), luminance(second)].sort((a, b) => b - a);
+    return (values[0] + .05) / (values[1] + .05);
+  }
+  function samples() {
+    return state.wall === 'custom' && state.customSamples ? state.customSamples : wallpapers[state.wall].samples;
+  }
+  function surfaceFor(mode, background, inkIsLight) {
+    const halo = inkIsLight ? [5, 12, 18] : [250, 252, 253];
+    if (mode === 'blur') return composite(halo, background, .52);
+    if (mode === 'halo') return composite(halo, background, .60);
+    return background;
+  }
+  function updateContrast() {
+    const ink = channels(state.ink);
+    const inkIsLight = luminance(ink) > .35;
+    Object.keys(designs).forEach(mode => {
+      const primary = [];
+      const secondary = [];
+      samples().forEach(hex => {
+        const surface = surfaceFor(mode, channels(hex), inkIsLight);
+        primary.push(contrast(ink, surface));
+        secondary.push(contrast(composite(ink, surface, .80), surface));
+      });
+      const min = Math.min(...primary);
+      const minSecondary = Math.min(...secondary);
+      const pass = min >= 4.5 && minSecondary >= 4.5;
+      const status = pass ? 'AA sur ces échantillons ✓' : min >= 4.5 ? 'Texte secondaire à renforcer' : 'Contraste à renforcer';
+      document.querySelectorAll(`[data-contrast="${mode}"]`).forEach(node => {
+        node.classList.toggle('warning', !pass);
+        node.innerHTML = `<strong>${min.toFixed(1).replace('.', ',')}:1 min · ${status}</strong>Secondaire : ${minSecondary.toFixed(1).replace('.', ',')}:1 min<small>${designs[mode].caveat}</small>`;
+      });
+    });
+  }
+
+  function applyInk() {
+    const rgb = channels(state.ink);
+    const lightText = luminance(rgb) > .35;
+    root.style.setProperty('--ink', state.ink);
+    root.style.setProperty('--ink-rgb', rgb.join(', '));
+    root.style.setProperty('--halo-rgb', lightText ? '5, 12, 18' : '250, 252, 253');
+    root.style.setProperty('--text-shadow', lightText
+      ? '0 1px 3px rgba(0,0,0,.88), 0 0 6px rgba(0,0,0,.46)'
+      : '0 1px 3px rgba(255,255,255,.88), 0 0 6px rgba(255,255,255,.52)');
+    inkInput.value = state.ink;
+    autoInkButton.setAttribute('aria-pressed', String(state.autoInk));
+    updateContrast();
+  }
+
+  function chooseAutomaticInk() {
+    const backgrounds = samples().map(channels);
+    const whiteWorst = Math.min(...backgrounds.map(background => contrast([255, 255, 255], background)));
+    const darkWorst = Math.min(...backgrounds.map(background => contrast([16, 24, 32], background)));
+    state.ink = whiteWorst >= darkWorst ? '#ffffff' : '#101820';
+    applyInk();
+  }
+
+  function selectMode(mode) {
+    state.mode = mode;
+    modeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+    render();
+  }
+
+  function selectWall(wall) {
+    state.wall = wall;
+    wallButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.wall === wall)));
+    root.style.setProperty('--wallpaper', wall === 'custom' ? `url("${state.customUrl}")` : wallpapers[wall].css);
+    wallStatus.textContent = wall === 'custom'
+      ? 'Fond importé · traité uniquement dans ce navigateur, jamais envoyé sur le réseau.'
+      : `Fond ${wallpapers[wall].label} · aucun assombrissement global du téléphone.`;
+    if (state.autoInk) chooseAutomaticInk();
+    updateContrast();
+  }
+
+  modeButtons.forEach(button => button.addEventListener('click', () => selectMode(button.dataset.mode)));
+  wallButtons.forEach(button => button.addEventListener('click', () => selectWall(button.dataset.wall)));
+  compareButton.addEventListener('click', () => {
+    state.compare = !state.compare;
+    compareButton.setAttribute('aria-pressed', String(state.compare));
+    compareButton.textContent = state.compare ? 'Afficher la proposition sélectionnée' : 'Comparer A + B + C';
+    render();
+  });
+  formatSelect.addEventListener('change', () => { state.format = formatSelect.value; render(); });
+  inkInput.addEventListener('input', () => { state.ink = inkInput.value; state.autoInk = false; applyInk(); });
+  document.querySelectorAll('[data-ink]').forEach(button => button.addEventListener('click', () => {
+    state.ink = button.dataset.ink;
+    state.autoInk = false;
+    applyInk();
+  }));
+  autoInkButton.addEventListener('click', () => {
+    state.autoInk = !state.autoInk;
+    if (state.autoInk) chooseAutomaticInk(); else applyInk();
+  });
+  insetInput.addEventListener('input', () => {
+    state.inset = Number(insetInput.value);
+    root.style.setProperty('--list-inset', `${state.inset}px`);
+    insetOutput.textContent = `${state.inset} dp / côté · bas 6 dp`;
+  });
+
+  function sampleImage(image) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, 0, 0, 48, 48);
+    return [[.2, .2], [.8, .2], [.5, .5], [.2, .8], [.8, .8], [.5, .72]].map(([x, y]) => {
+      const pixel = context.getImageData(Math.floor(x * 47), Math.floor(y * 47), 1, 1).data;
+      return toHex([pixel[0], pixel[1], pixel[2]]);
+    });
+  }
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      wallStatus.textContent = 'Ce fichier n’est pas une image. Choisis un wallpaper PNG, JPEG ou WebP.';
+      fileInput.value = '';
+      return;
+    }
+    const nextUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        state.customSamples = sampleImage(image);
+        if (state.customUrl) URL.revokeObjectURL(state.customUrl);
+        state.customUrl = nextUrl;
+        selectWall('custom');
+        wallStatus.textContent = `${file.name} · import local, échantillons de contraste calculés dans le navigateur.`;
+      } catch (_) {
+        URL.revokeObjectURL(nextUrl);
+        wallStatus.textContent = 'Impossible de lire cette image dans le navigateur.';
+      }
+      fileInput.value = '';
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(nextUrl);
+      wallStatus.textContent = 'Impossible de charger cette image.';
+      fileInput.value = '';
+    };
+    image.src = nextUrl;
+  });
+
+  applyInk();
+  selectWall('night');
+  render();
+})();
+</script>
+</body>
+</html>

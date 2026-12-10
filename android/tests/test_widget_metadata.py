@@ -1035,6 +1035,12 @@ def test_release_workflow_publishes_only_classic_apk():
           "release: setup-android@v3 installe des outils incompatibles avec sdkmanager tools")
     check("cmdline-tools/latest/bin/sdkmanager" in text,
           "release: le SDK préinstallé du runner doit être utilisé")
+    check('cp android/debug.keystore "$RUNNER_TEMP/android-release.keystore"' in text
+          and 'ANDROID_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/android-release.keystore' in text
+          and '>> "$GITHUB_ENV"' in text,
+          "release: la clé stable versionnée doit être utilisée quand aucun secret n’est configuré")
+    check("ANDROID_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}" not in text,
+          "release: ne pas écraser la configuration de signature exportée par GITHUB_ENV")
 
     tests_ci = repo / ".github/workflows/android-tests.yml"
     if tests_ci.exists():

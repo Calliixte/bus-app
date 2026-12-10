@@ -55,6 +55,14 @@ jobs:
              [ -z "$ANDROID_RELEASE_KEY_ALIAS" ] && \
              [ -z "$ANDROID_RELEASE_KEY_PASSWORD" ]; then
             echo "::warning::Aucun secret de signature : utilisation de la clé debug stable du projet, comme pour les releases précédentes."
+            cp android/debug.keystore "$RUNNER_TEMP/android-release.keystore"
+            {
+              echo "ANDROID_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/android-release.keystore"
+              echo "ANDROID_RELEASE_KEYSTORE_PASSWORD=android"
+              echo "ANDROID_RELEASE_KEY_ALIAS=androiddebugkey"
+              echo "ANDROID_RELEASE_KEY_PASSWORD=android"
+            } >> "$GITHUB_ENV"
+            test -s "$RUNNER_TEMP/android-release.keystore"
             exit 0
           fi
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || \
@@ -66,14 +74,15 @@ jobs:
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-release.keystore"
           test -s "$RUNNER_TEMP/android-release.keystore"
+          {
+            echo "ANDROID_RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/android-release.keystore"
+            echo "ANDROID_RELEASE_KEYSTORE_PASSWORD=$ANDROID_RELEASE_KEYSTORE_PASSWORD"
+            echo "ANDROID_RELEASE_KEY_ALIAS=$ANDROID_RELEASE_KEY_ALIAS"
+            echo "ANDROID_RELEASE_KEY_PASSWORD=$ANDROID_RELEASE_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
 
-      - name: Tests JVM et assemblage de l'APK standard
+      - name: Tests JVM et assemblage de l’APK standard
         working-directory: android
-        env:
-          ANDROID_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/android-release.keystore
-          ANDROID_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
-          ANDROID_RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
-          ANDROID_RELEASE_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: ./gradlew testReleaseUnitTest assembleRelease --no-daemon
 
       - name: Préparer les artefacts versionnés

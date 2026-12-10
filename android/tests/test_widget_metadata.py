@@ -604,24 +604,44 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     # arguments et ne peut pas être commuté par les setters RemoteViews à un argument.
     themes = (RES / "values/themes.xml").read_text(encoding="utf-8")
     for expected in ('name="WidgetTransparentTheme"', 'name="WidgetTransparentText"',
-                     'name="android:shadowColor">#C4000000',
-                     'name="android:shadowRadius">2'):
-        check(expected in themes, "apparence transparente: ombre XML absente (%s)" % expected)
+                     'name="android:textColor">#FFFFFFFF', 'name="android:textStyle">bold',
+                     'name="android:shadowColor">#E0000000',
+                     'name="android:shadowRadius">3'):
+        check(expected in themes, "lisibilité renforcée: style de texte absent (%s)" % expected)
 
-    variants = {
-        "widget_bus_transparent.xml": "widget_bus",
-        "widget_bus_cover_transparent.xml": "widget_bus_cover",
-        "widget_hero_transparent.xml": "widget_hero",
-        "widget_secondary_transparent.xml": "widget_secondary",
-        "widget_passage_row_transparent.xml": "widget_passage_row",
+    layouts = {
+        "widget_bus_transparent.xml": None,
+        "widget_bus_cover_transparent.xml": None,
+        "widget_hero_transparent.xml": "82dp",
+        "widget_secondary_transparent.xml": "50dp",
+        "widget_passage_row_transparent.xml": "50dp",
     }
-    for filename, base_layout in variants.items():
+    for filename, expected_height in layouts.items():
         root = parse(RES / "layout" / filename)
-        include = root.find("include")
-        check(include is not None and include.get("layout") == "@layout/" + base_layout
-              and a(include, "theme") == "@style/WidgetTransparentTheme",
-              "apparence transparente: %s doit reprendre %s avec le thème d'ombre"
-              % (filename, base_layout))
+        check(a(root, "theme") == "@style/WidgetTransparentTheme",
+              "lisibilité renforcée: %s doit appliquer le thème de texte" % filename)
+        if expected_height:
+            check(a(root, "layout_height") == expected_height,
+                  "lisibilité renforcée: %s doit mesurer %s" % (filename, expected_height))
+        else:
+            check(a(root, "id") == "@android:id/background",
+                  "lisibilité renforcée: %s doit conserver l'identifiant de fond" % filename)
+            list_view = next((node for node in root.iter()
+                              if a(node, "id") == "@+id/widget_passages_list"), None)
+            check(list_view is not None and a(list_view, "clipToPadding") == "true"
+                  and a(list_view, "paddingBottom") == "18dp",
+                  "lisibilité renforcée: la liste doit réserver 18 dp pour l'horloge sans dessiner dedans")
+            buttons = [node for node in root.iter()
+                       if a(node, "id") in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh")]
+            check(len(buttons) == 2 and all(a(b, "layout_width") == "48dp"
+                                            and a(b, "layout_height") == "48dp"
+                                            and a(b, "background") == "@drawable/widget_icon_btn_transparent"
+                                            for b in buttons),
+                  "lisibilité renforcée: les actions doivent rester des cibles de 48 dp sans contour")
+
+    icon_bg = (RES / "drawable/widget_icon_btn_transparent.xml").read_text(encoding="utf-8")
+    check("<stroke" not in icon_bg and "#00000000" in icon_bg,
+          "lisibilité renforcée: les boutons doivent être transparents sans liseré")
 
     root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
     check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,

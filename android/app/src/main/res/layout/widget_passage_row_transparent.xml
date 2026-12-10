@@ -1,9 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ligne 50 dp de la timeline transparente renforcée. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row_root"
     android:layout_width="match_parent"
-    android:layout_height="48dp"
-    android:orientation="vertical">
-    <include
-        layout="@layout/widget_passage_row"
-        android:theme="@style/WidgetTransparentTheme" />
+    android:layout_height="50dp"
+    android:background="@drawable/widget_row_bg_transparent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:theme="@style/WidgetTransparentTheme">
+
+    <TextView
+        android:id="@+id/row_hm"
+        android:layout_width="34dp"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="9:55"
+        android:textColor="#FFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/row_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="18dp"
+        android:layout_marginStart="6dp"
+        android:background="#3164A8"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-condensed"
+        android:gravity="center"
+        android:maxLines="1"
+        android:minWidth="26dp"
+        android:paddingHorizontal="5dp"
+        android:text="D"
+        android:textColor="#FFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/row_dest"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="→ Juvisy · Paris Gare de Lyon"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/row_cd"
+        android:layout_width="48dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-condensed"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="14 min"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
 </LinearLayout>

@@ -2,44 +2,67 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mes arrêts</title>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:Barlow;src:url("fonts/barlow-400.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:Barlow;src:url("fonts/barlow-600.ttf") format("truetype");font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:Barlow;src:url("fonts/barlow-700.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlow-condensed-500.ttf") format("truetype");font-style:normal;font-weight:500;font-display:swap}
+@font-face{font-family:"Barlow Condensed";src:url("fonts/barlow-condensed-700.ttf") format("truetype");font-style:normal;font-weight:700;font-display:swap}
 :root{
-  --bg:#e8ecef;--card:#fff;--card-alt:#f1f5f8;--ink:#14212b;--mute:#667785;--line:#d5dce1;
-  --accent:#00a88f;--soon:#d9381e;--soon-bg:rgba(217,56,30,.12);
+  --bg:#e8ecef;--card:#fff;--card-alt:#f1f5f8;--ink:#14212b;--mute:#536674;--line:#d5dce1;
+  --accent:#007565;--accent-rgb:0,117,101;--soon:#a52a16;--soon-bg:rgba(217,56,30,.12);
   --brand-rgb:0,168,143;
-  font-family:Barlow,system-ui,sans-serif
+  font-family:Barlow,system-ui,sans-serif;color-scheme:light
+}
+:root[data-theme="dark"]{
+  --bg:#0c1216;--card:#141e25;--card-alt:#1a2730;--ink:#eef4f7;--mute:#9aabb5;--line:#23323d;
+  --accent:#00d4b4;--accent-rgb:0,212,180;--soon:#ff8065;--soon-bg:rgba(255,107,74,.16);
+  --brand-rgb:0,212,180;color-scheme:dark
 }
 @media(prefers-color-scheme:dark){
-  :root{
-    --bg:#0c1216;--card:#141e25;--card-alt:#1a2730;--ink:#eef4f7;--mute:#7e93a1;--line:#23323d;
-    --accent:#00d4b4;--soon:#ff6b4a;--soon-bg:rgba(255,107,74,.16);
-    --brand-rgb:0,212,180
+  :root:not([data-theme="light"]):not([data-theme="dark"]){
+    --bg:#0c1216;--card:#141e25;--card-alt:#1a2730;--ink:#eef4f7;--mute:#9aabb5;--line:#23323d;
+    --accent:#00d4b4;--accent-rgb:0,212,180;--soon:#ff8065;--soon-bg:rgba(255,107,74,.16);
+    --brand-rgb:0,212,180;color-scheme:dark
   }
 }
 :root{--r-xl:26px;--tap:48px;--gap:8px;--safe:24px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;padding:16px 16px 92px;background:var(--bg);color:var(--ink)}
+body{margin:0;padding:calc(16px + env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);transition:background-color .18s,color .18s}
 /* One UI : zone de lecture en haut (titre seul), zone d'interaction en bas */
-header{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0 0 14px;padding:6px 4px 0}
+header{width:min(100%,760px);display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0 auto 14px;padding:6px 4px 0}
 h1{margin:0;font:700 30px 'Barlow Condensed',sans-serif;letter-spacing:.3px}
 #clock{font:600 13px Barlow,sans-serif;color:var(--mute)}
 button{font:inherit;cursor:pointer;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:var(--tap)}
 button:active{opacity:.75;transform:scale(.96)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-#grid{display:flex;flex-direction:column;gap:10px}
+.fb[role="button"]:focus-visible,.nowbar[role="button"]:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#grid{width:min(100%,760px);margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.status-banner{width:min(100%,760px);margin:0 auto 10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--mute);font-size:12px;line-height:1.45}
+.status-banner[hidden]{display:none}
+.status-banner.warn{color:var(--ink);border-color:rgba(165,42,22,.35);background:var(--soon-bg)}
+.status-banner button{min-height:36px;margin-left:8px;padding:5px 10px;font-size:12px}
+.empty-state{display:grid;justify-items:center;gap:10px;margin:20px 0;padding:28px 20px;text-align:center;border:1px solid var(--line);border-radius:var(--r-xl);background:var(--card)}
+.empty-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:rgba(var(--accent-rgb),.12);color:var(--accent);font-size:28px}
+.empty-state h2{margin:0;font:700 22px 'Barlow Condensed',sans-serif}
+.empty-state p{max-width:34em;margin:0;color:var(--mute);font-size:13px;line-height:1.5}
+.empty-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:4px}
+.empty-actions .primary{min-width:170px}
+.skeleton{height:142px;border-radius:var(--r-xl);background:linear-gradient(100deg,var(--card-alt) 25%,var(--card) 40%,var(--card-alt) 60%);background-size:300% 100%;animation:shimmer 1.4s ease infinite}
+@keyframes shimmer{to{background-position:-150% 0}}
 /* Focus blocks One UI : 26 dp, héros + secondaires, dégradé « sentimental » */
 .fb{position:relative;display:flex;flex-direction:column;gap:7px;padding:16px;border-radius:var(--r-xl);background:var(--card);border:1px solid var(--line);overflow:hidden;cursor:pointer;min-height:var(--tap)}
 .fb.hero{padding:18px 16px 16px;gap:9px;background:linear-gradient(135deg,rgba(var(--brand-rgb),.20),var(--card) 58%,rgba(var(--brand-rgb),.05));border-color:rgba(var(--brand-rgb),.45);box-shadow:0 10px 28px rgba(0,0,0,.18)}
 .fb.hero::after{content:"";position:absolute;top:-40px;right:-40px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(var(--brand-rgb),.16),transparent 70%);pointer-events:none}
-.fb.urgent{background:linear-gradient(135deg,rgba(217,56,30,.24),var(--card) 62%);border-color:rgba(217,56,30,.5)}
+.fb.urgent{background:linear-gradient(135deg,rgba(217,56,30,.18),var(--card) 62%);border-color:rgba(165,42,22,.5)}
 .fb.wide{border-color:var(--accent)}
-.fb.urgent::after{background:radial-gradient(circle,rgba(217,56,30,.18),transparent 70%)}
+.fb.urgent::after{background:radial-gradient(circle,rgba(217,56,30,.15),transparent 70%)}
 .fb.urgent .big{color:var(--soon)}
 .fb.urgent .sens{color:var(--soon);background:var(--soon-bg)}
 .fb .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .fb .stop{flex:1;min-width:0;font:700 16px 'Barlow Condensed',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fb .sens{max-width:54%;overflow:hidden;text-overflow:ellipsis;font:700 10.5px Barlow,sans-serif;letter-spacing:.4px;color:var(--accent);background:rgba(0,168,143,.13);border-radius:999px;padding:5px 10px;white-space:nowrap;flex:none}
+.fb .sens{max-width:54%;overflow:hidden;text-overflow:ellipsis;font:700 10.5px Barlow,sans-serif;letter-spacing:.4px;color:var(--accent);background:rgba(var(--accent-rgb),.13);border-radius:999px;padding:5px 10px;white-space:nowrap;flex:none}
 .fb .sens.alt{color:var(--soon);background:var(--soon-bg)}
 .fb .big{font:700 62px/1 'Barlow Condensed',sans-serif;letter-spacing:-1.5px}
 .fb .big.mid{font-size:40px}
@@ -48,20 +71,27 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-of
 .fb .meta{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--mute)}
 .fb .badges{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
 .fb .badge,.fb .logo{height:23px;width:auto;min-width:30px;font-size:12px;border-radius:7px;padding:0 6px}
+.fb .more-badge{display:grid;place-items:center;min-width:28px;height:23px;padding:0 6px;border-radius:7px;background:var(--card-alt);color:var(--mute);font:700 11px Barlow,sans-serif}
 .fb.row{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px}
 .fb.row .big{font-size:24px}
 .fb.row .badge{height:22px}
-.live{width:9px;height:9px;border-radius:50%;background:var(--soon);box-shadow:0 0 0 4px var(--soon-bg);flex:none}
-.nowbar{display:flex;align-items:center;gap:10px;min-height:56px;padding:0 15px;margin-top:12px;background:linear-gradient(100deg,rgba(0,168,143,.22),var(--card) 78%);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.2);cursor:pointer}
-.nowbar.hot{background:linear-gradient(100deg,rgba(217,56,30,.26),var(--card) 78%);border-color:rgba(217,56,30,.45)}
+.live{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(var(--accent-rgb),.13);flex:none}
+.live.urgent{background:var(--soon);box-shadow:0 0 0 4px var(--soon-bg)}
+.nowbar{width:min(100%,760px);margin-left:auto;margin-right:auto;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 15px;margin-top:12px;background:linear-gradient(100deg,rgba(var(--accent-rgb),.18),var(--card) 78%);border:1px solid var(--line);border-radius:999px;box-shadow:0 6px 22px rgba(0,0,0,.16);cursor:pointer}
+.nowbar.hot{background:linear-gradient(100deg,rgba(217,56,30,.18),var(--card) 78%);border-color:rgba(165,42,22,.4)}
 .nowbar .t{font:700 17px 'Barlow Condensed',sans-serif;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nowbar .hm{font:600 12px Barlow,sans-serif;color:var(--mute);flex:none}
 .nowbar .badge,.nowbar .logo{height:24px;min-width:28px;font-size:12px;border-radius:7px;padding:0 5px}
-.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;align-items:center;min-height:68px;background:var(--card);border-top:1px solid var(--line);padding:0 6px env(safe-area-inset-bottom)}
+.bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;align-items:center;min-height:68px;background:var(--card);border-top:1px solid var(--line);padding:0 6px calc(4px + env(safe-area-inset-bottom))}
 .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:64px;min-height:var(--tap);border:0;background:none;color:var(--mute);font:600 10px Barlow,sans-serif;cursor:pointer;padding:4px 6px;border-radius:12px}
 .nav-item .ic{font-size:19px;line-height:1}
 .nav-item.on{color:var(--accent)}
 .nav-item:active{transform:scale(.96)}
+.toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:14px;max-width:min(92vw,520px);padding:9px 12px 9px 16px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 5px 18px #0003;font-size:13px;transform:translate(-50%,20px);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast button{min-height:36px;padding:4px 10px;border:0;border-radius:999px;background:var(--accent);color:var(--bg);font-size:12px;font-weight:700}
+.refreshing #bRefresh::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 
 /* Mode Flex Galaxy Z Flip 7 (plié à 90° posé sur table) */
 body.flex-mode{display:flex;flex-direction:column;height:100vh;overflow:hidden;padding:12px 12px 80px}
@@ -193,9 +223,10 @@ body.timeline-mode #timelineView{
 @keyframes dash{to{background-position:-24px 0}}
 @keyframes drive{from{left:-12%}to{left:100%}}
 @media(prefers-reduced-motion:reduce){.road::after,.veh{animation:none}.veh{left:12px}}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
 .in{color:var(--mute)}
 /* Bottom sheets One UI / Material 3 (28 dp) au lieu de modales centrées « PC » */
-dialog{width:min(480px,94vw);max-height:86vh;max-height:86dvh;overflow-y:auto;padding:20px;border:0;border-radius:20px;background:var(--card);color:var(--ink)}
+dialog{width:min(480px,94vw);max-height:86vh;max-height:86dvh;overflow-y:auto;padding:20px;border:0;border-radius:20px;background:var(--card);color:var(--ink);color-scheme:light dark}
 dialog.sheet-dlg{position:fixed;inset:auto 0 0 0;width:100%;max-width:100%;margin:0;padding:8px 20px 24px;border-radius:28px 28px 0 0;max-height:88vh;max-height:88dvh}
 dialog::backdrop{background:#0008}
 .handle{width:34px;height:4px;border-radius:4px;background:var(--line);margin:4px auto 12px}
@@ -203,7 +234,16 @@ dialog h2{margin:0 0 6px;font:700 22px 'Barlow Condensed',sans-serif}
 dialog .hint{font-size:12.5px;color:var(--mute);margin:0 0 12px}
 input{width:100%;margin:4px 0;padding:12px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;min-height:var(--tap)}
 .res button{display:flex;width:100%;gap:10px;margin-top:8px;text-align:left;align-items:center;min-height:64px;padding:10px 12px;border-radius:16px}
-.res button.all-lines-btn{border-color:#00a88f;background:rgba(0,168,143,.1)}
+.res button.all-lines-btn{border-color:var(--accent);background:rgba(var(--accent-rgb),.1)}
+.search-hint{margin:8px 2px;color:var(--mute);font-size:12px}
+.search-recents{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.search-recents button{min-height:36px;padding:5px 10px;border-radius:999px;font-size:12px}
+.search-progress{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+.spinner{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+.search-result{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card-alt)}
+.search-result strong{display:block;font-size:13px}
+.search-result small{display:block;margin-top:2px;font-size:11px}
+.search-result .arrow{color:var(--accent);font-size:18px}
 .res .ghead{display:flex;gap:8px;align-items:center;margin:14px 0 2px;font:700 15px 'Barlow Condensed',sans-serif}
 .res .ghead small{font-family:Barlow,sans-serif;font-weight:400}
 .res .ghead .logo,.res .ghead .badge{height:28px;min-width:28px;font-size:15px;border-radius:6px}
@@ -218,11 +258,33 @@ a{color:inherit}
 .passage .txt small{font-size:11px;color:var(--mute)}
 .passage .hm{font:600 13px 'Barlow Condensed',sans-serif;color:var(--mute);flex:none}
 .passage .badge,.passage .logo{height:24px;min-width:28px;font-size:12px;border-radius:7px;padding:0 5px}
+.timeline-list{display:grid;gap:6px;max-height:38dvh;overflow:auto;padding-right:2px}
+.timeline-row{display:flex;align-items:center;gap:8px;min-height:46px;padding:7px 9px;border-radius:12px;background:var(--card-alt);border:1px solid var(--line)}
+.timeline-row .cd{width:48px;flex:none;font:700 15px 'Barlow Condensed',sans-serif;color:var(--accent)}
+.timeline-row .badge,.timeline-row .logo{width:auto;height:22px;min-width:26px;font-size:11px}
+.timeline-row .dest{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.timeline-row .time{flex:none;color:var(--mute);font:600 11px 'Barlow Condensed',sans-serif}
+.timeline-toggle{width:100%;margin:4px 0 8px}
+.update-card{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card-alt)}
+.update-card h3{margin:0 0 4px;font:700 16px 'Barlow Condensed',sans-serif}
+.update-card p{margin:4px 0;color:var(--mute);font-size:12px;line-height:1.45}
+.update-progress{width:100%;height:7px;margin:8px 0;border:0;border-radius:999px;overflow:hidden;background:var(--line);accent-color:var(--accent)}
+.theme-options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.theme-options button{min-height:44px;padding:6px;font-size:12px}
+.theme-options button[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:rgba(var(--accent-rgb),.08);font-weight:700}
+.settings-label{display:block;margin:14px 0 7px;font-size:12px;color:var(--mute);font-weight:700}
+.setting-check{display:flex;align-items:center;gap:10px;min-height:48px;color:var(--ink);font-size:13px}
+.setting-check input{width:20px;min-height:20px;margin:0;accent-color:var(--accent)}
+.stop-order{display:flex;gap:6px;margin-top:6px}
+.stop-order .sheet-btn{flex:1;justify-content:center}
+.widget-stop-choice{padding:10px 0 12px;border-bottom:1px solid var(--line)}
+.widget-stop-choice>strong,.widget-stop-choice>small{display:block}
+.widget-stop-choice>small{margin-top:3px;color:var(--mute);font-size:12px}
 .sheet-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--tap);margin-top:8px;padding:10px 14px;border-radius:14px;text-align:left;font:600 14px Barlow,sans-serif}
 .sheet-btn.primary{background:var(--accent);color:#04110e;border-color:var(--accent);font-weight:700;justify-content:center}
 .sheet-btn.ghost{background:var(--card-alt);color:var(--ink)}
 .sheet-note{font-size:11.5px;color:var(--mute);margin:10px 0 0;line-height:1.45}
-.row-actions{display:flex;gap:8px;margin-top:8px}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .row-actions .sheet-btn{flex:1;justify-content:center}
 </style></head>
 <body>
@@ -231,15 +293,18 @@ a{color:inherit}
   <h1>Mes arrêts</h1>
   <div id="clock"></div>
 </header>
-<main id="grid"></main>
+<div id="statusBanner" class="status-banner" role="status" aria-live="polite" hidden></div>
+<main id="grid" aria-live="polite" aria-busy="true">
+  <div class="skeleton" aria-hidden="true"></div>
+</main>
 <div id="nowBar"></div>
 
 <!-- Zone d'interaction One UI : 4 entrées, cibles 48 dp, toujours sous le pouce -->
-<nav class="bottom-nav" id="bottomNav">
-  <button class="nav-item on" data-a="home"><span class="ic">⌂</span>Accueil</button>
-  <button class="nav-item" data-a="add"><span class="ic">＋</span>Ajouter</button>
-  <button class="nav-item" data-a="widgets"><span class="ic">▤</span>Widgets</button>
-  <button class="nav-item" data-a="settings"><span class="ic">⚙</span>Réglages</button>
+<nav class="bottom-nav" id="bottomNav" aria-label="Navigation principale">
+  <button class="nav-item on" data-a="home" aria-current="page"><span class="ic" aria-hidden="true">⌂</span>Accueil</button>
+  <button class="nav-item" data-a="add"><span class="ic" aria-hidden="true">＋</span>Ajouter</button>
+  <button class="nav-item" data-a="widgets"><span class="ic" aria-hidden="true">▤</span>Widgets</button>
+  <button class="nav-item" data-a="settings"><span class="ic" aria-hidden="true">⚙</span>Réglages</button>
 </nav>
 
 <!-- Option A — En-tête Onglets Fusionnés + Micro-Timeline (mode Compact) -->
@@ -257,23 +322,28 @@ a{color:inherit}
   </div>
 </section>
 
-<dialog id="dKey" class="sheet-dlg">
+<dialog id="dKey" class="sheet-dlg" aria-labelledby="keyTitle">
   <div class="handle"></div>
-  <h2>Clé API PRIM</h2>
+  <h2 id="keyTitle">Clé API PRIM</h2>
   <p>Crée un compte gratuit sur <a href="https://prim.iledefrance-mobilites.fr/" target="_blank" rel="noopener">prim.iledefrance-mobilites.fr</a>, souscris à « Prochains passages » (requête unitaire), génère ton jeton et colle-le ici. Il reste stocké uniquement sur ton téléphone.</p>
+  <label class="sr-only" for="key">Jeton API PRIM</label>
   <input id="key" type="password" placeholder="Colle ta clé API" autocomplete="off">
-  <p><button id="saveKey">Enregistrer</button> <button onclick="this.closest('dialog').close()">Fermer</button></p>
+  <p><button id="toggleKey" type="button" class="sheet-btn ghost">Afficher la clé</button></p>
+  <p><button id="saveKey" type="button">Enregistrer la clé</button> <button onclick="this.closest('dialog').close()">Fermer</button></p>
 </dialog>
 
-<dialog id="dAdd" class="sheet-dlg">
+<dialog id="dAdd" class="sheet-dlg" aria-labelledby="addTitle">
   <div class="handle"></div>
-  <h2>Ajouter un arrêt</h2>
-  <input id="q" placeholder="Nom de l'arrêt (ex. Châtelet, Villepinte…)" autocomplete="off">
-  <div class="res" id="res"></div>
-  <details><summary>Saisie manuelle</summary>
-    <input id="mRef" placeholder="Identifiant, ex. STIF:StopPoint:Q:22092:">
-    <input id="mLine" placeholder="Ligne (vide = toutes les lignes de l'arrêt)">
-    <input id="mName" placeholder="Nom affiché">
+  <h2 id="addTitle">Ajouter un arrêt</h2>
+  <label class="sr-only" for="q">Nom de l’arrêt à rechercher</label>
+  <input id="q" type="search" enterkeyhint="search" minlength="3" placeholder="Nom de l'arrêt (ex. Châtelet, Villepinte…)" autocomplete="off" aria-describedby="searchHint">
+  <p class="search-hint" id="searchHint">Saisis au moins 3 caractères. Les arrêts récents restent enregistrés sur cet appareil.</p>
+  <div id="recentSearches"></div>
+  <div class="res" id="res" aria-live="polite" aria-busy="false"></div>
+    <details><summary>Saisie manuelle</summary>
+    <input id="mRef" aria-label="Identifiant PRIM de l’arrêt" placeholder="Identifiant, ex. STIF:StopPoint:Q:22092:">
+    <input id="mLine" aria-label="Identifiant de ligne, facultatif" placeholder="Ligne (vide = toutes les lignes de l'arrêt)">
+    <input id="mName" aria-label="Nom de l’arrêt à afficher" placeholder="Nom affiché">
     <p><button id="mAdd">Ajouter</button></p>
   </details>
   <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
@@ -295,16 +365,36 @@ a{color:inherit}
 </dialog>
 
 <!-- Actions secondaires déplacées hors de la zone de lecture -->
-<dialog id="dSettings" class="sheet-dlg">
+<dialog id="dSettings" class="sheet-dlg" aria-labelledby="settingsTitle">
   <div class="handle"></div>
-  <h2>Réglages</h2>
+  <h2 id="settingsTitle">Réglages</h2>
   <button class="sheet-btn ghost" id="bRefresh">↻ Rafraîchir les horaires</button>
   <button class="sheet-btn ghost" id="bTimeline">▤ Mode Compact (écran externe)</button>
+  <button class="sheet-btn ghost" id="bCompactAuto">↩ Mode Compact automatique</button>
   <button class="sheet-btn ghost" id="bFlex">◧ Mode Flex (Z Flip plié à 90°)</button>
   <button class="sheet-btn ghost" id="bKey">🔑 Clé API PRIM</button>
-  <p class="sheet-note">Le widget de l'écran externe affiche les passages des 2 prochaines heures : glisse verticalement dans sa liste, ou utilise les boutons ⌄ / ↑.</p>
+  <label class="settings-label">Thème</label>
+  <div class="theme-options" id="themeOptions" role="group" aria-label="Thème de l’application">
+    <button type="button" data-theme-choice="system" aria-pressed="true">Système</button>
+    <button type="button" data-theme-choice="light" aria-pressed="false">Clair</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="false">Sombre</button>
+  </div>
+  <label class="setting-check"><input id="updateWifiOnly" type="checkbox"> Télécharger les mises à jour uniquement en Wi‑Fi</label>
+  <div class="update-card" id="updateCard" aria-live="polite">
+    <h3 id="appVersion">Mes arrêts</h3>
+    <p id="updateMessage">État de la mise à jour…</p>
+    <progress class="update-progress" id="updateProgress" max="100" value="0" hidden></progress>
+    <button class="sheet-btn ghost" id="bCheckUpdate" type="button">Vérifier les mises à jour</button>
+    <button class="sheet-btn ghost" id="bCancelUpdate" type="button" hidden>Annuler le téléchargement</button>
+    <button class="sheet-btn primary" id="bInstallUpdate" type="button" hidden>Installer la mise à jour</button>
+    <button class="sheet-btn ghost" id="bReleaseNotes" type="button">Notes de version GitHub</button>
+    <p class="sheet-note">Android affichera sa demande de confirmation avant d’installer l’APK téléchargé.</p>
+  </div>
+  <p class="sheet-note">Le widget externe permet de faire défiler les passages sur 2 h. Les boutons ⇄ et ↻ restent dans son en-tête.</p>
   <p><button onclick="this.closest('dialog').close()">Fermer</button></p>
 </dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" type="button" hidden>Annuler</button></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -333,6 +423,82 @@ const J = (u, m, b) => {
 const hm = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
 let cfg = { stops: [], hasKey: false }, data = { stops: {}, lines: {} };
 let activeTlTab = 'all';
+let refreshing = false, dataUpdatedAt = 0, updatePollTimer = null, toastTimer = null;
+let lastGoodData = { stops: {}, lines: {} }, lastGoodAt = 0, searchSeq = 0, undoDelete = null;
+let appTheme = 'system';
+
+const readLocal = (key, fallback = null) => {
+  try { const value = localStorage.getItem(key); return value === null ? fallback : JSON.parse(value); }
+  catch { return fallback; }
+};
+const writeLocal = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+};
+function setTheme(theme, save = true) {
+  appTheme = ['system', 'light', 'dark'].includes(theme) ? theme : 'system';
+  document.documentElement.dataset.theme = appTheme;
+  document.querySelectorAll('[data-theme-choice]').forEach(button =>
+    button.setAttribute('aria-pressed', String(button.dataset.themeChoice === appTheme)));
+  if (save && cfg) {
+    cfg.theme = appTheme;
+    J('/api/config', 'PUT', { theme: appTheme }).catch(() => {});
+  }
+}
+function setStatus(message = '', type = '', actionLabel = '', action = null) {
+  const banner = $('#statusBanner');
+  banner.replaceChildren();
+  if (!message) { banner.hidden = true; banner.className = 'status-banner'; return; }
+  banner.hidden = false;
+  banner.className = `status-banner ${type}`.trim();
+  const text = document.createElement('span');
+  text.textContent = message;
+  banner.append(text);
+  if (actionLabel && action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = actionLabel;
+    button.addEventListener('click', action, { once: true });
+    banner.append(button);
+  }
+}
+function showToast(message, actionLabel = '', action = null) {
+  const toast = $('#toast');
+  $('#toastText').textContent = message;
+  const button = $('#toastAction');
+  button.hidden = !actionLabel || !action;
+  button.textContent = actionLabel || '';
+  button.onclick = action || null;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), action ? 6500 : 2800);
+}
+function cachedData() {
+  const saved = readLocal('mes-arrets-last-good-data', null);
+  if (saved && saved.data && saved.at) {
+    lastGoodData = saved.data;
+    lastGoodAt = Number(saved.at) || 0;
+  }
+}
+function saveGoodData(next) {
+  lastGoodData = next;
+  lastGoodAt = Date.now();
+  writeLocal('mes-arrets-last-good-data', { data: next, at: lastGoodAt });
+  J('/api/cache', 'PUT', { data: next, at: lastGoodAt }).catch(() => {});
+}
+async function restoreDashboardCache() {
+  cachedData();
+  try {
+    const saved = await J('/api/cache');
+    if (saved?.data && Number(saved.at) > lastGoodAt) {
+      lastGoodData = saved.data;
+      lastGoodAt = Number(saved.at);
+      writeLocal('mes-arrets-last-good-data', saved);
+    }
+  } catch {}
+}
+function formatUpdatedAt(value) {
+  return value ? hm.format(new Date(value)) : '';
+}
 
 const baseStopName = name => String(name || '').split(' (')[0].trim();
 const parenHint = name => {
@@ -557,7 +723,11 @@ const lineOf = (x, s) => x?.lineName || data.lines[x?.line]?.name || s.lineName 
 function updateClocks() {
   const { max } = sensNumbers();
   const date = dateFmt.format(new Date()).replace(/,\s*/, ' · ');
-  $('#clock').textContent = date + ' · ' + cfg.stops.length + ' arrêt' + (cfg.stops.length > 1 ? 's' : '') + ' · ' + max + ' sens';
+  const summary = cfg.stops.length
+    ? ` · ${cfg.stops.length} arrêt${cfg.stops.length > 1 ? 's' : ''} · ${max} sens`
+    : '';
+  const updated = dataUpdatedAt ? ` · maj ${formatUpdatedAt(dataUpdatedAt)}` : '';
+  $('#clock').textContent = date + summary + updated;
 }
 
 // B1/B2 — Focus blocks + Now Bar : UN héros (prochain passage), un bloc
@@ -565,7 +735,30 @@ function updateClocks() {
 function render() {
   renderTimeline();
   updateClocks();
+  $('#grid').setAttribute('aria-busy', String(refreshing));
   const { out: sensNo } = sensNumbers();
+  if (!cfg.stops.length) {
+    const needsKey = !cfg.hasKey;
+    $('#grid').innerHTML = `<section class="empty-state" aria-labelledby="emptyTitle">
+      <div class="empty-icon" aria-hidden="true">${needsKey ? '🔑' : '🚏'}</div>
+      <h2 id="emptyTitle">${needsKey ? 'Commençons par votre clé API' : 'Suivez vos premiers départs'}</h2>
+      <p>${needsKey
+        ? 'Ajoutez votre jeton PRIM pour consulter les horaires en temps réel, puis choisissez vos arrêts.'
+        : 'Ajoutez un arrêt pour voir les prochains bus, métros, trams et RER près de vous.'}</p>
+      <div class="empty-actions">
+        ${needsKey
+          ? '<button class="sheet-btn primary" data-empty-action="key">Configurer la clé API</button>'
+          : '<button class="sheet-btn primary" data-empty-action="add">＋ Ajouter un arrêt</button>'}
+        ${needsKey ? '<button class="sheet-btn ghost" data-empty-action="add">Ajouter un arrêt</button>' : ''}
+      </div>
+    </section>`;
+    $('#nowBar').innerHTML = '';
+    return;
+  }
+  if (!cfg.hasKey) {
+    setStatus('Clé API PRIM manquante · ajoute-la pour afficher les horaires.', 'warn',
+      'Configurer', () => $('#dKey').showModal());
+  }
   const infos = cfg.stops.map(s => {
     const d = data.stops[s.uid] || {};
     const a = (d.arrivals || []).filter(x => x.t && new Date(x.t) > Date.now() - 60000);
@@ -573,7 +766,7 @@ function render() {
   });
   const heroIdx = Math.max(0, infos.findIndex(o => o.a.length));
 
-  $('#grid').innerHTML = infos.length ? infos.map((o, i) => {
+  $('#grid').innerHTML = infos.map((o, i) => {
     const { s, d, a } = o;
     const isHero = i === heroIdx;
     const first = a[0], t = first?.t;
@@ -584,34 +777,39 @@ function render() {
     const destTxt = dests.length ? '→ ' + dests.join(' · ') : (s.town || base);
     const short = shortDest(dests[0] || parenHint(s.name));
     const line = lineOf(first, s);
-    const big = t ? (urgent ? 'À quai' : inTxt(t)) : (d.error ? '—' : '…');
+    const big = t ? (urgent ? 'À quai' : inTxt(t)) : (d.error || !refreshing ? '—' : '…');
     const em = t ? hm.format(new Date(t)) : '';
     const cdSpan = t && !urgent ? `<span data-t="${esc(t)}">${esc(inTxt(t))}</span>` : esc(big);
-    const badges = a.slice(0, 5).map(x => passageBadge(x, s)).join('');
-    const err = d.error ? `<div class="meta">${esc(d.error)}</div>` : '';
+    const badges = a.slice(0, 3).map(x => passageBadge(x, s)).join('') +
+      (a.length > 3 ? `<span class="more-badge" aria-label="${a.length - 3} autres lignes">+${a.length - 3}</span>` : '');
+    const err = d.error ? `<div class="meta" role="status">${esc(d.error)}${d.stale ? ' · horaires précédents conservés' : ''}</div>` : '';
     const more = s.wide && a.length > 1
-      ? `<div class="meta">${esc(a.slice(1, 3).map(x => hm.format(new Date(x.t)) + ' · ' + (x.dest || '')).join('   |   '))}</div>`
+      ? `<div class="meta">${esc(a.slice(1, 3).map(x => hm.format(new Date(x.t)) + ' · ' + (x.dest || '')).join(' · '))}</div>`
       : '';
+    const spoken = `${base}, ${isHero ? 'prochain passage' : 'arrêt'}, ${t ? inTxt(t) + ' à ' + hm.format(new Date(t)) : d.error ? 'horaires indisponibles' : refreshing ? 'chargement' : 'aucun passage prévu'}, ${destTxt}. Ouvrir le détail.`;
+    const cardAttrs = `data-u="${esc(s.uid)}" role="button" tabindex="0" aria-label="${esc(spoken)}"`;
 
-    if (isHero) return `<article class="fb hero ${urgent ? 'urgent' : ''} ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+    if (isHero) return `<article class="fb hero ${urgent ? 'urgent' : ''} ${s.wide ? 'wide' : ''}" ${cardAttrs}>
       <div class="top"><span class="stop">${esc(base)}</span><span class="sens">${urgent ? 'À QUAI · ' : ''}SENS ${n}${short ? ' · → ' + esc(short) : ''}</span></div>
       <div class="big">${cdSpan} <em>${esc(em)}</em></div>
       <div class="dest">${esc(destTxt)}</div>
-      ${err || `<div class="meta"><span class="live"></span>${urgent ? 'Partez maintenant' : 'Prochain passage'} · ${esc(line)}</div>`}
+      ${err || (t
+        ? `<div class="meta"><span class="live ${urgent ? 'urgent' : ''}"></span>${urgent ? 'Partez maintenant' : 'Prochain passage'} · ${esc(line)}</div>`
+        : `<div class="meta">${refreshing ? 'Actualisation…' : 'Aucun passage prévu sur les 2 prochaines heures'}</div>`)}
       ${more}<div class="badges">${badges}</div>
     </article>`;
 
-    if (i === heroIdx + 1) return `<article class="fb ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+    if (i === heroIdx + 1) return `<article class="fb ${s.wide ? 'wide' : ''}" ${cardAttrs}>
       <div class="top"><span class="stop">${esc(base)} · Sens ${n}</span><span class="sens alt">${short ? '→ ' + esc(short) : 'TOUTES LES LIGNES'}</span></div>
       <div class="big mid">${cdSpan} <em>${esc(em)}</em></div>
       <div class="dest">${esc(destTxt)}</div>${err}${more}
     </article>`;
 
-    return `<article class="fb row ${s.wide ? 'wide' : ''}" data-u="${esc(s.uid)}">
+    return `<article class="fb row ${s.wide ? 'wide' : ''}" ${cardAttrs}>
       <div style="min-width:0"><div class="stop">${esc(base)}</div><div class="dest">${esc(destTxt)}</div>${more}</div>
       <div style="display:flex;align-items:center;gap:8px;flex:none">${a.length ? passageBadge(a[0], s) : ''}<b class="big">${cdSpan}</b></div>
     </article>`;
-  }).join('') : '<p class="in">Aucun arrêt pour l’instant. Appuie sur « Ajouter ».</p>';
+  }).join('');
 
   // Now Bar (spéc. B1/B2) : 🚌 ligne · destination · compte à rebours, ou « À quai ».
   const all = infos.flatMap(o => o.a.map(x => ({ x, s: o.s })))
@@ -619,22 +817,73 @@ function render() {
   const nxt = all[0];
   if (!nxt) { $('#nowBar').innerHTML = ''; return; }
   const hot = mins(nxt.x.t) <= 1;
+  const heroStopUid = infos[heroIdx]?.s.uid;
+  if (!hot && nxt.s.uid === heroStopUid) { $('#nowBar').innerHTML = ''; return; }
   const nbLine = lineOf(nxt.x, nxt.s);
   const nbDest = nxt.x.dest || baseStopName(nxt.s.name);
   const nbText = hot
     ? `🚌 ${esc(nbLine)} · À quai · ${esc(nbDest)}`
     : `🚌 ${esc(nbLine)} · ${esc(nbDest)} · <span data-t="${esc(nxt.x.t)}">${esc(inTxt(nxt.x.t))}</span>`;
-  $('#nowBar').innerHTML = `<div class="nowbar ${hot ? 'hot' : ''}" data-u="${esc(nxt.s.uid)}">
-    <span class="live"></span><span class="t">${nbText}</span>
+  $('#nowBar').innerHTML = `<div class="nowbar ${hot ? 'hot' : ''}" data-u="${esc(nxt.s.uid)}" role="button" tabindex="0" aria-label="${esc(`Prochain passage ${nbLine}, ${nbDest}, ${inTxt(nxt.x.t)} à ${hm.format(new Date(nxt.x.t))}. Ouvrir le détail.`)}">
+    <span class="live ${hot ? 'urgent' : ''}"></span><span class="t">${nbText}</span>
     <span class="hm">${esc(hm.format(new Date(nxt.x.t)))}</span></div>`;
 }
 
-async function refresh() {
-  if (cfg.stops.length && cfg.hasKey) {
-    try { data = Object.assign({ stops: {}, lines: {} }, await J('/api/data')); } catch {}
-    if (splitStops()) return persist();
+async function refresh(manual = false) {
+  if (refreshing) return;
+  if (!cfg.stops.length || !cfg.hasKey) {
+    setStatus();
+    render();
+    return;
   }
+  refreshing = true;
+  document.body.classList.add('refreshing');
+  if (manual) setStatus('Actualisation des horaires…');
   render();
+  try {
+    const response = await J('/api/data');
+    if (!response || response.error) throw new Error(response?.error || 'Réponse invalide');
+    const incoming = Object.assign({ stops: {}, lines: {} }, response);
+    const incomingStops = incoming.stops || {};
+    const failures = Object.values(incomingStops).filter(stop => stop?.error);
+    if (failures.length && Object.keys(lastGoodData.stops || {}).length) {
+      for (const [uid, result] of Object.entries(incomingStops)) {
+        if (!result?.error) continue;
+        const previous = lastGoodData.stops[uid];
+        if (previous) incomingStops[uid] = { ...previous, error: result.error, stale: true };
+      }
+      data = incoming;
+      dataUpdatedAt = lastGoodAt;
+      setStatus(`Connexion partielle · ${failures.length} arrêt${failures.length > 1 ? 's' : ''} avec horaires précédents conservés${lastGoodAt ? ` (maj ${formatUpdatedAt(lastGoodAt)})` : ''}.`, 'warn', 'Réessayer', () => refresh(true));
+    } else {
+      data = incoming;
+      if (failures.length) {
+        setStatus('Certains horaires sont temporairement indisponibles.', 'warn', 'Réessayer', () => refresh(true));
+      } else {
+        saveGoodData(incoming);
+        dataUpdatedAt = lastGoodAt;
+        setStatus();
+      }
+    }
+    if (splitStops()) {
+      await persist();
+      return;
+    }
+  } catch (error) {
+    console.warn('Actualisation des horaires impossible', error);
+    if (Object.keys(lastGoodData.stops || {}).length) {
+      data = lastGoodData;
+      dataUpdatedAt = lastGoodAt;
+      setStatus(`Hors ligne · horaires précédents conservés${lastGoodAt ? ` (maj ${formatUpdatedAt(lastGoodAt)})` : ''}.`, 'warn', 'Réessayer', () => refresh(true));
+    } else {
+      data = { stops: {}, lines: {} };
+      setStatus('Connexion impossible · vérifie ton réseau puis réessaie.', 'warn', 'Réessayer', () => refresh(true));
+    }
+  } finally {
+    refreshing = false;
+    document.body.classList.remove('refreshing');
+    render();
+  }
 }
 function splitStops() {
   let changed = false;
@@ -647,8 +896,47 @@ function splitStops() {
   });
   return changed;
 }
-const persist = async () => { await J('/api/config', 'PUT', { stops: cfg.stops }); refresh(); };
-const addStop = o => { cfg.stops.push({ uid: Date.now().toString(36), ...o }); $('#dAdd').close(); persist(); };
+const persist = async () => {
+  try {
+    const result = await J('/api/config', 'PUT', { stops: cfg.stops });
+    if (result?.error) throw new Error(result.error);
+    render();
+    refresh();
+    return true;
+  } catch (error) {
+    showToast('Enregistrement impossible · réessaie');
+    return false;
+  }
+};
+const addStop = o => {
+  const query = $('#q').value.trim();
+  if (query.length >= 3) saveRecentSearch(query);
+  cfg.stops.push({ uid: Date.now().toString(36), ...o });
+  $('#dAdd').close();
+  persist();
+  showToast(`${baseStopName(o.name || 'Arrêt')} ajouté`);
+};
+function recentSearches() {
+  const saved = Array.isArray(cfg.recentSearches)
+    ? cfg.recentSearches
+    : readLocal('mes-arrets-recent-searches', []);
+  return Array.isArray(saved) ? saved.filter(x => typeof x === 'string').slice(0, 5) : [];
+}
+function saveRecentSearch(query) {
+  const clean = String(query || '').trim();
+  if (clean.length < 3) return;
+  cfg.recentSearches = [clean, ...recentSearches().filter(item =>
+    item.toLocaleLowerCase('fr-FR') !== clean.toLocaleLowerCase('fr-FR'))].slice(0, 5);
+  writeLocal('mes-arrets-recent-searches', cfg.recentSearches);
+  J('/api/config', 'PUT', { recentSearches: cfg.recentSearches }).catch(() => {});
+}
+function renderRecentSearches() {
+  const recent = recentSearches();
+  $('#recentSearches').innerHTML = recent.length
+    ? `<div class="search-recents" aria-label="Recherches récentes">${recent.map(q =>
+        `<button type="button" data-recent-query="${esc(q)}">${esc(q)}</button>`).join('')}</div>`
+    : '';
+}
 
 // B3 — Feuille « détail du sens » : titre « Arrêt · Sens N », hint quai/lignes,
 // 3 passages, « Voir les 2 h ⌄ », action primaire « Épingler ce sens en widget ».
@@ -656,7 +944,8 @@ function openDetail(uid) {
   const s = cfg.stops.find(x => x.uid === uid);
   if (!s) return;
   const d = data.stops[uid] || {};
-  const a = (d.arrivals || []).slice(0, 3);
+  const allArrivals = (d.arrivals || []).filter(x => x.t && new Date(x.t).getTime() <= Date.now() + 120 * 60_000);
+  const firstArrivals = allArrivals.slice(0, 3);
   const base = baseStopName(s.name);
   const n = sensNumbers().out[uid] || 1;
   const dests = d.dests?.length ? d.dests : [];
@@ -664,30 +953,69 @@ function openDetail(uid) {
   const hint = [dests.length ? '→ ' + dests.join(' · ') : '',
     'quai ' + quaiOf(s), lines.length + ' ligne' + (lines.length > 1 ? 's' : '')]
     .filter(Boolean).join(' · ');
-  const rows = d.error ? `<p class="in">${esc(d.error)}</p>`
-    : a.length ? a.map((x, i) => `<div class="passage"><span class="cd">${i === 0 ? esc(inTxt(x.t)) : esc(Math.max(0, mins(x.t)))}</span>${passageBadge(x, s)}
-        <span class="txt"><b>→ ${esc(x.dest || '')}</b><small>${esc(x.lineName || s.lineName || '')}</small></span>
-        <span class="hm">${esc(hm.format(new Date(x.t)))}</span></div>`).join('')
+  const passageRow = (x, i) => `<div class="passage" aria-label="${esc(`${lineOf(x, s)}, vers ${x.dest || base}, ${inTxt(x.t)}, ${hm.format(new Date(x.t))}`)}">
+      <span class="cd">${esc(inTxt(x.t))}</span>${passageBadge(x, s)}
+      <span class="txt"><b>→ ${esc(x.dest || '')}</b><small>${esc(x.lineName || s.lineName || 'Ligne')}</small></span>
+      <span class="hm">${esc(hm.format(new Date(x.t)))}</span></div>`;
+  const rows = d.error && !allArrivals.length ? `<p class="in">${esc(d.error)}</p>`
+    : firstArrivals.length ? firstArrivals.map(passageRow).join('')
       : `<p class="in">${data.stops[uid] ? 'Aucun passage prévu' : 'Chargement…'}</p>`;
+  const remaining = allArrivals.slice(3);
+  const timeline = remaining.length ? `<button class="sheet-btn ghost timeline-toggle" id="toggleTimeline" aria-expanded="false">Afficher la suite · ${remaining.length} départs</button>
+    <div class="timeline-list" id="timelineList" hidden>${remaining.map(passageRow).join('')}</div>` : '';
+  const index = cfg.stops.findIndex(stop => stop.uid === uid);
   $('#detailBody').innerHTML = `<h2>${esc(base)} · Sens ${n}</h2>
-    <p class="hint">${esc(hint)}</p>${rows}
-    <button class="sheet-btn ghost" data-a="twohours">Voir les 2 prochaines heures ⌄</button>
-    <div id="twoHoursNote"></div>
+    <p class="hint">${esc(hint)}${d.error && allArrivals.length ? ` · ${esc(d.error)} · données précédentes` : ''}</p>
+    ${rows}${timeline}
     <button class="sheet-btn primary" data-a="pin">📌 Épingler ce sens en widget</button>
     <div class="row-actions">
       <button class="sheet-btn ghost" data-a="pin-all">🚏 Toutes les lignes</button>
       <button class="sheet-btn ghost" data-a="wide">⇔ Agrandir</button>
       <button class="sheet-btn ghost" data-a="del">✕ Supprimer</button>
     </div>
+    <div class="stop-order">
+      <button class="sheet-btn ghost" data-a="move-up" ${index <= 0 ? 'disabled' : ''}>↑ Prioriser</button>
+      <button class="sheet-btn ghost" data-a="move-down" ${index >= cfg.stops.length - 1 ? 'disabled' : ''}>↓ Déprioriser</button>
+    </div>
     <button class="sheet-btn ghost" data-a="close">Fermer</button>`;
   $('#dDetail').dataset.u = uid;
   $('#dDetail').showModal();
+  const toggle = $('#toggleTimeline');
+  if (toggle) toggle.onclick = () => {
+    const list = $('#timelineList');
+    const open = list.hidden;
+    list.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? 'Masquer la suite ↑' : `Afficher la suite · ${remaining.length} départs`;
+  };
 }
 const openDetailClick = c => { if (c) openDetail(c.dataset.u); };
-$('#grid').onclick = e => openDetailClick(e.target.closest('.fb[data-u]'));
+$('#grid').onclick = e => {
+  const emptyAction = e.target.closest('[data-empty-action]');
+  if (emptyAction) {
+    if (emptyAction.dataset.emptyAction === 'key') $('#dKey').showModal();
+    else { renderRecentSearches(); $('#dAdd').showModal(); requestAnimationFrame(() => $('#q').focus()); }
+    return;
+  }
+  openDetailClick(e.target.closest('.fb[data-u]'));
+};
+$('#grid').onkeydown = e => {
+  if (!['Enter', ' '].includes(e.key)) return;
+  const card = e.target.closest('.fb[role="button"][data-u]');
+  if (!card || e.target !== card) return;
+  e.preventDefault();
+  openDetail(card);
+};
 $('#nowBar').onclick = e => {
   const c = e.target.closest('.nowbar[data-u]');
   if (c) openDetail(c.dataset.u);
+};
+$('#nowBar').onkeydown = e => {
+  if (!['Enter', ' '].includes(e.key)) return;
+  const card = e.target.closest('.nowbar[role="button"][data-u]');
+  if (!card || e.target !== card) return;
+  e.preventDefault();
+  openDetail(card.dataset.u);
 };
 $('#dDetail').onclick = e => {
   const b = e.target.closest('button[data-a]');
@@ -697,31 +1025,50 @@ $('#dDetail').onclick = e => {
   if (!s) return;
   const a = b.dataset.a;
   if (a === 'close') { $('#dDetail').close(); return; }
-  if (a === 'twohours') {
-    const el = $('#twoHoursNote');
-    if (el) {
-      el.innerHTML = el.innerHTML ? '' : `<p class="sheet-note">${esc(
-        (data.stops[uid]?.arrivals || []).map(x => hm.format(new Date(x.t)) + ' · ' + (x.lineName || '') + ' → ' + (x.dest || '')).join(' · ')
-      )} — et jusqu'à 2 h sur le widget de l'écran externe.</p>`;
-    }
-    return;
-  }
   if (a === 'pin' || a === 'pin-all') {
     const allLines = a === 'pin-all' || !!(s.allLines || !s.line);
     if (window.AndroidBridge && window.AndroidBridge.pinWidget) window.AndroidBridge.pinWidget(uid, allLines);
     $('#dDetail').close();
     return;
   }
-  if (a === 'del') cfg.stops = cfg.stops.filter(x => x !== s);
+  if (a === 'del') {
+    const previousIndex = cfg.stops.indexOf(s);
+    cfg.stops = cfg.stops.filter(x => x !== s);
+    $('#dDetail').close();
+    persist();
+    showToast(`${baseStopName(s.name)} supprimé`, 'Annuler', () => {
+      cfg.stops.splice(Math.max(0, Math.min(previousIndex, cfg.stops.length)), 0, s);
+      persist();
+      showToast('Suppression annulée');
+    });
+    return;
+  }
+  if (a === 'move-up' || a === 'move-down') {
+    const index = cfg.stops.indexOf(s);
+    const target = a === 'move-up' ? index - 1 : index + 1;
+    if (target >= 0 && target < cfg.stops.length) {
+      [cfg.stops[index], cfg.stops[target]] = [cfg.stops[target], cfg.stops[index]];
+      $('#dDetail').close();
+      persist();
+      showToast('Ordre des arrêts mis à jour');
+    }
+    return;
+  }
   if (a === 'wide') s.wide = !s.wide;
   $('#dDetail').close();
   persist();
 };
 function openWidgets() {
   $('#widgetsList').innerHTML = cfg.stops.length ? cfg.stops.map(s =>
-    `<button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin">📌 ${esc(s.name)}</button>
-     <button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin-all">🚏 Toutes les lignes · ${esc(baseStopName(s.name))}</button>`
-  ).join('') : '<p class="in">Ajoute d’abord un arrêt.</p>';
+    `<section class="widget-stop-choice">
+      <strong>${esc(baseStopName(s.name))}</strong>
+      <small>${esc(parenHint(s.name) || s.lineName || s.town || 'Arrêt suivi')}</small>
+      <div class="row-actions">
+        <button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin">📌 Ce sens</button>
+        <button class="sheet-btn ghost" data-u="${esc(s.uid)}" data-a="pin-all">🚏 Toutes lignes</button>
+      </div>
+    </section>`
+  ).join('') : '<p class="in">Ajoute d’abord un arrêt pour créer un widget.</p>';
   $('#dWidgets').showModal();
 }
 $('#dWidgets').onclick = e => {
@@ -737,14 +1084,65 @@ $('#bottomNav').onclick = e => {
   const b = e.target.closest('button[data-a]');
   if (!b) return;
   const a = b.dataset.a;
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.classList.toggle('on', item === b);
+    if (item === b) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  });
   if (a === 'home') {
-    document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('on', x === b));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  if (a === 'add') $('#dAdd').showModal();
+  if (a === 'add') { renderRecentSearches(); $('#dAdd').showModal(); requestAnimationFrame(() => $('#q').focus()); }
   if (a === 'widgets') openWidgets();
-  if (a === 'settings') $('#dSettings').showModal();
+  if (a === 'settings') { $('#dSettings').showModal(); pollUpdateStatus(); }
 };
+document.querySelectorAll('dialog.sheet-dlg').forEach(dialog => {
+  dialog.addEventListener('close', () => {
+    const active = document.querySelector('.nav-item.on');
+    active?.focus({ preventScroll: true });
+  });
+});
+
+function renderUpdateStatus(status) {
+  const state = status?.state || 'idle';
+  const tag = status?.tag || '';
+  const labels = {
+    idle: 'Recherche automatique au lancement.',
+    checking: 'Recherche de la dernière version…',
+    up_to_date: 'Application à jour.',
+    downloading: `Téléchargement de ${tag || 'la mise à jour'}…`,
+    installing: `Version ${tag || ''} téléchargée. Android demandera de confirmer l’installation.`,
+    permission: 'Autorise l’installation pour continuer la mise à jour.',
+    cancelled: 'Téléchargement annulé.',
+    error: status?.message || 'Mise à jour indisponible · Réessaie.'
+  };
+  $('#appVersion').textContent = `Mes arrêts · v${status?.version || '—'}`;
+  const checkedAt = status?.lastCheck ? ` · vérifié ${formatUpdatedAt(status.lastCheck)}` : '';
+  $('#updateMessage').textContent = (status?.message || labels[state] || labels.idle) + checkedAt;
+  const progress = $('#updateProgress');
+  progress.hidden = state !== 'downloading';
+  progress.value = Number(status?.progress) || 0;
+  $('#bCancelUpdate').hidden = state !== 'downloading';
+  $('#bInstallUpdate').hidden = state !== 'ready';
+  $('#bCheckUpdate').disabled = state === 'checking';
+}
+async function loadUpdateStatus() {
+  try { renderUpdateStatus(await J('/api/update/status')); }
+  catch { renderUpdateStatus({ version: '—', state: 'error', message: 'État de mise à jour indisponible.' }); }
+}
+function pollUpdateStatus() {
+  clearInterval(updatePollTimer);
+  loadUpdateStatus();
+  updatePollTimer = setInterval(async () => {
+    if (!$('#dSettings').open) { clearInterval(updatePollTimer); return; }
+    await loadUpdateStatus();
+    const state = $('#updateProgress').hidden ? '' : 'downloading';
+    const message = $('#updateMessage').textContent;
+    if (!state && !/recherche d’une mise à jour|recherche de la dernière version/i.test(message)) {
+      clearInterval(updatePollTimer);
+    }
+  }, 1800);
+}
 
 $('#tlTabs').onclick = e => {
   const b = e.target.closest('button[data-tl-tab]');
@@ -784,18 +1182,97 @@ $('#tlCards').onclick = () => {
   document.body.classList.remove('timeline-mode');
 };
 
-$('#bRefresh').onclick = () => { $('#dSettings').close(); refresh(); };
+$('#bRefresh').onclick = () => { $('#dSettings').close(); refresh(true); };
 $('#bTimeline').onclick = () => {
   $('#dSettings').close();
   userToggledMode = true;
   document.body.classList.toggle('timeline-mode');
+  cfg.compactMode = document.body.classList.contains('timeline-mode') ? 'on' : 'off';
+  J('/api/config', 'PUT', { compactMode: cfg.compactMode }).catch(() => showToast('Mode non enregistré'));
   renderTimeline();
 };
-$('#bFlex').onclick = () => { $('#dSettings').close(); document.body.classList.toggle('flex-mode'); };
+$('#bCompactAuto').onclick = () => {
+  $('#dSettings').close();
+  cfg.compactMode = 'auto';
+  userToggledMode = false;
+  J('/api/config', 'PUT', { compactMode: 'auto' }).catch(() => showToast('Mode non enregistré'));
+  syncScreenMode();
+  render();
+};
+$('#bFlex').onclick = () => {
+  $('#dSettings').close();
+  const enabled = document.body.classList.toggle('flex-mode');
+  cfg.flexMode = enabled;
+  J('/api/config', 'PUT', { flexMode: enabled }).catch(() => showToast('Mode non enregistré'));
+};
 $('#bKey').onclick = () => { $('#dSettings').close(); $('#dKey').showModal(); };
+$('#dSettings').addEventListener('close', () => clearInterval(updatePollTimer));
+$('#dSettings').addEventListener('click', e => {
+  if (e.target.closest('#updateCard')) pollUpdateStatus();
+});
+$('#themeOptions').onclick = e => {
+  const button = e.target.closest('[data-theme-choice]');
+  if (button) setTheme(button.dataset.themeChoice);
+};
+$('#updateWifiOnly').onchange = async e => {
+  try {
+    const result = await J('/api/config', 'PUT', { updateWifiOnly: e.target.checked });
+    if (result?.error) throw new Error(result.error);
+    showToast(e.target.checked ? 'Mises à jour en Wi‑Fi uniquement' : 'Mises à jour en Wi‑Fi ou données mobiles');
+  } catch {
+    e.target.checked = !e.target.checked;
+    showToast('Préférence impossible à enregistrer');
+  }
+};
+$('#bCheckUpdate').onclick = async () => {
+  $('#bCheckUpdate').disabled = true;
+  renderUpdateStatus({ version: $('#appVersion').textContent.replace('Mes arrêts · v', ''), state: 'checking', message: 'Recherche de la dernière version…' });
+  try {
+    await J('/api/update/check', 'POST');
+    pollUpdateStatus();
+  } catch {
+    renderUpdateStatus({ state: 'error', message: 'Vérification indisponible · Réessaie.' });
+  } finally {
+    $('#bCheckUpdate').disabled = false;
+  }
+};
+$('#bCancelUpdate').onclick = async () => {
+  try { renderUpdateStatus(await J('/api/update/cancel', 'POST')); showToast('Téléchargement annulé'); }
+  catch { showToast('Impossible d’annuler le téléchargement'); }
+};
+$('#bReleaseNotes').onclick = () => {
+  if (window.AndroidBridge?.openReleaseNotes) window.AndroidBridge.openReleaseNotes();
+};
+$('#bInstallUpdate').onclick = async () => {
+  try { renderUpdateStatus(await J('/api/update/install', 'POST')); }
+  catch { renderUpdateStatus({ state: 'error', message: 'Installateur Android indisponible.' }); }
+};
+$('#toggleKey').onclick = () => {
+  const key = $('#key');
+  const visible = key.type === 'password';
+  key.type = visible ? 'text' : 'password';
+  $('#toggleKey').textContent = visible ? 'Masquer la clé' : 'Afficher la clé';
+};
 $('#saveKey').onclick = async () => {
-  const k = $('#key').value.trim(); if (!k) return;
-  await J('/api/config', 'PUT', { apiKey: k }); cfg.hasKey = true; $('#key').value = ''; $('#dKey').close(); refresh();
+  const k = $('#key').value.trim();
+  if (!k) { $('#key').focus(); return; }
+  const button = $('#saveKey');
+  button.disabled = true;
+  button.textContent = 'Enregistrement…';
+  try {
+    const result = await J('/api/config', 'PUT', { apiKey: k });
+    if (result?.error) throw new Error(result.error);
+    cfg.hasKey = true;
+    $('#key').value = '';
+    $('#dKey').close();
+    showToast('Clé API enregistrée');
+    refresh();
+  } catch {
+    setStatus('Clé impossible à enregistrer · vérifie la connexion puis réessaie.', 'warn');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Enregistrer la clé';
+  }
 };
 let timer, found = [], allPlatforms = [], seq = 0;
 const partLabel = p => p?.dests?.length ? '→ ' + p.dests.join(' · ')
@@ -818,14 +1295,27 @@ const toGroups = raw => {
 };
 $('#q').oninput = () => {
   clearTimeout(timer);
+  const q = $('#q').value.trim();
+  const my = ++seq;
+  if (q.length < 3) {
+    found = [];
+    allPlatforms = [];
+    $('#res').setAttribute('aria-busy', 'false');
+    $('#res').innerHTML = q.length
+      ? `<p class="search-hint">Encore ${3 - q.length} caractère${q.length === 2 ? '' : 's'} pour lancer la recherche.</p>`
+      : '';
+    renderRecentSearches();
+    return;
+  }
+  $('#res').setAttribute('aria-busy', 'true');
+  $('#res').innerHTML = `<p class="search-progress"><span class="spinner" aria-hidden="true"></span>Recherche des arrêts et quais…</p>`;
   timer = setTimeout(async () => {
-    const q = $('#q').value.trim();
-    if (q.length < 3) { found = []; allPlatforms = []; $('#res').innerHTML = ''; return; }
-    const my = ++seq;
     let raw;
     try { raw = await J('/api/search?q=' + encodeURIComponent(q)); }
-    catch { if (my !== seq) return; $('#res').innerHTML = '<p>Recherche indisponible. Réessaie.</p>'; return; }
+    catch { if (my !== seq) return; $('#res').setAttribute('aria-busy', 'false'); $('#res').innerHTML = '<p role="alert">Recherche indisponible. Réessaie.</p>'; return; }
     if (my !== seq) return;
+    $('#res').setAttribute('aria-busy', 'false');
+    if (raw?.error) { $('#res').innerHTML = `<p role="alert">${esc(raw.error)} · Réessaie.</p>`; return; }
     found = toGroups(raw);
     const prio = m => { m = String(m || '').toLowerCase();
       if (/rapid|rer|rail|train/.test(m)) return 0;
@@ -833,7 +1323,13 @@ $('#q').oninput = () => {
       if (/tram/.test(m)) return 2;
       if (/bus/.test(m)) return 3;
       return 4; };
-    found.sort((a, b) => prio(a.lineMode || a.mode) - prio(b.lineMode || b.mode));
+    const normalizeSearch = value => String(value || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr-FR');
+    const queryNorm = normalizeSearch(q);
+    const relevance = group => {
+      const name = normalizeSearch(group.name);
+      return name === queryNorm ? 0 : name.startsWith(queryNorm) ? 1 : name.includes(queryNorm) ? 2 : 3;
+    };
+    found.sort((a, b) => relevance(a) - relevance(b) || prio(a.lineMode || a.mode) - prio(b.lineMode || b.mode));
     const btn = (label, extra, gi, pi, di) => `<button data-g="${gi}" data-p="${pi}"${di === undefined ? '' : ` data-d="${di}"`}><b>${esc(label)}</b><small>${esc(extra)}</small></button>`;
     const buttonsFor = (g, p, gi, pi) => {
       if (p.byDir?.length > 1) return p.byDir.map((bd, di) => {
@@ -887,6 +1383,12 @@ $('#q').oninput = () => {
       : '<p>Aucun résultat. Utilise la saisie manuelle.</p>';
   }, 350);
 };
+$('#recentSearches').onclick = e => {
+  const button = e.target.closest('button[data-recent-query]');
+  if (!button) return;
+  $('#q').value = button.dataset.recentQuery;
+  $('#q').dispatchEvent(new Event('input'));
+};
 $('#res').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.allRef) {
@@ -938,10 +1440,39 @@ document.querySelectorAll('dialog.sheet-dlg').forEach(d => {
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
 });
 
-(async () => {
-  cfg = await J('/api/config');
-  if (!cfg.hasKey) $('#dKey').showModal();
-  refresh(); setInterval(refresh, 60000);
-})();
+async function initializeApp() {
+  await restoreDashboardCache();
+  data = lastGoodData;
+  dataUpdatedAt = lastGoodAt;
+  try {
+    const config = await J('/api/config');
+    if (!config || config.error) throw new Error(config?.error || 'Configuration indisponible');
+    cfg = Object.assign({ stops: [], hasKey: false, theme: 'system', updateWifiOnly: false }, config);
+    setTheme(cfg.theme, false);
+    $('#updateWifiOnly').checked = !!cfg.updateWifiOnly;
+    if (cfg.compactMode === 'on' || cfg.compactMode === 'off') {
+      userToggledMode = true;
+      document.body.classList.toggle('timeline-mode', cfg.compactMode === 'on');
+    } else {
+      userToggledMode = false;
+      syncScreenMode();
+    }
+    document.body.classList.toggle('flex-mode', !!cfg.flexMode);
+    render();
+    loadUpdateStatus();
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+  } catch (error) {
+    console.warn('Chargement de la configuration impossible', error);
+    cfg = { stops: [], hasKey: false, theme: 'system', updateWifiOnly: false };
+    setStatus('Connexion impossible · ta configuration est conservée sur le téléphone.', 'warn', 'Réessayer', initializeApp);
+    render();
+  }
+}
+window.addEventListener('online', () => refresh(true));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && cfg.stops.length && cfg.hasKey) refresh();
+});
+initializeApp();
 </script>
 </body></html>

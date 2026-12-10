@@ -41,13 +41,62 @@ class AppUpdateManager(private val activity: Activity) {
     private var installLaunched = false
 
     fun onResume() {
+        val returnedFromInstaller = installLaunched
         active = true
         installLaunched = false
+        if (returnedFromInstaller || prefs.getString(KEY_STATUS, null) == STATE_INSTALLING) {
+            val tag = pendingTag()
+            if (tag != null && !UpdateVersion.isNewer(tag, currentVersionName())) {
+                clearPendingDownload()
+                setStatus(STATE_UP_TO_DATE, "Mise à jour installée · merci !")
+            } else if (tag != null) {
+                setStatus(STATE_READY, "APK prêt · l’installation a été annulée")
+            }
+        }
         if (permissionRequestInFlight) {
             permissionRequestInFlight = false
-            if (!canRequestPackageInstalls()) markOffered(pendingTag())
+            if (!canRequestPackageInstalls()) {
+                markOffered(pendingTag())
+                setStatus(STATE_PERMISSION, "Autorisation d’installation requise")
+            } else {
+                prefs.edit().remove(KEY_OFFERED_TAG).apply()
+            }
+        }
+        if (prefs.getString(KEY_STATUS, null) == STATE_PERMISSION && canRequestPackageInstalls()) {
+            prefs.edit().remove(KEY_OFFERED_TAG).apply()
         }
         evaluate()
+    }
+
+    fun checkNow() {
+        lastCheckElapsed = 0L
+        checkLatestReleaseIfDue(force = true)
+    }
+
+    fun cancelDownload() {
+        val id = prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD)
+        if (id != NO_DOWNLOAD) {
+            downloadManager.remove(id)
+            pendingFile()?.delete()
+            clearPendingKeys()
+            setStatus(STATE_CANCELLED, "Téléchargement annulé")
+        }
+    }
+
+    fun installDownloadedUpdate() {
+        val id = prefs.getLong(KEY_DOWNLOAD_ID, NO_DOWNLOAD)
+        val tag = pendingTag()
+        if (id == NO_DOWNLOAD || tag == null || !active) return
+        activity.runOnUiThread { openInstallerWhenAllowed(id, tag) }
+    }
+
+    fun statusJson(): JSONObject = JSONObject().apply {
+        put("version", currentVersionName())
+        put("state", prefs.getString(KEY_STATUS, STATE_IDLE) ?: STATE_IDLE)
+        put("message", prefs.getString(KEY_STATUS_MESSAGE, "") ?: "")
+        put("progress", prefs.getInt(KEY_PROGRESS, 0))
+        put("tag", prefs.getString(KEY_AVAILABLE_TAG, "") ?: "")
+        put("lastCheck", prefs.getLong(KEY_LAST_CHECK, 0L))
     }
 
     fun onPause() {
@@ -68,6 +117,8 @@ class AppUpdateManager(private val activity: Activity) {
             if (!UpdateVersion.isNewer(tag, currentVersionName())) {
                 clearPendingDownload()
                 checkLatestReleaseIfDue()
+            } else if (prefs.getString(KEY_STATUS, null) == STATE_READY) {
+                return
             } else if (shouldOffer(tag)) {
                 monitorDownload(id, tag)
             }
@@ -77,12 +128,13 @@ class AppUpdateManager(private val activity: Activity) {
         }
     }
 
-    private fun checkLatestReleaseIfDue() {
+    private fun checkLatestReleaseIfDue(force: Boolean = false) {
         if (!active || checkInFlight) return
         val elapsed = SystemClock.elapsedRealtime()
-        if (lastCheckElapsed != 0L && elapsed - lastCheckElapsed < RECHECK_INTERVAL_MS) return
+        if (!force && lastCheckElapsed != 0L && elapsed - lastCheckElapsed < RECHECK_INTERVAL_MS) return
         checkInFlight = true
         lastCheckElapsed = elapsed
+        setStatus(STATE_CHECKING, "Recherche d’une mise à jour…")
         val currentVersion = currentVersionName()
         executor.execute {
             try {
@@ -90,7 +142,12 @@ class AppUpdateManager(private val activity: Activity) {
                 activity.runOnUiThread {
                     checkInFlight = false
                     if (active && update != null) {
+                        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+                        prefs.edit().putString(KEY_AVAILABLE_TAG, update.tag).apply()
                         startDownload(update)
+                    } else if (active) {
+                        prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
+                        setStatus(STATE_UP_TO_DATE, "Application à jour")
                     } else if (update != null) {
                         // Ne pas perdre une release trouvée pendant une courte pause.
                         lastCheckElapsed = 0L
@@ -98,7 +155,10 @@ class AppUpdateManager(private val activity: Activity) {
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "Recherche de mise à jour impossible", error)
-                activity.runOnUiThread { checkInFlight = false }
+                activity.runOnUiThread {
+                    checkInFlight = false
+                    if (active) setStatus(STATE_ERROR, "Vérification indisponible · Réessaie")
+                }
             }
         }
     }
@@ -147,9 +207,13 @@ class AppUpdateManager(private val activity: Activity) {
                 setDescription("Téléchargement de la mise à jour")
                 setMimeType(APK_MIME)
                 setAllowedNetworkTypes(
-                    DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
+                    if (ConfigStore.isUpdateWifiOnly(activity)) {
+                        DownloadManager.Request.NETWORK_WIFI
+                    } else {
+                        DownloadManager.Request.NETWORK_WIFI or DownloadManager.Request.NETWORK_MOBILE
+                    }
                 )
-                setAllowedOverMetered(true)
+                setAllowedOverMetered(!ConfigStore.isUpdateWifiOnly(activity))
                 setAllowedOverRoaming(false)
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
@@ -165,7 +229,9 @@ class AppUpdateManager(private val activity: Activity) {
                 .putLong(KEY_DOWNLOAD_ID, id)
                 .putString(KEY_TAG, update.tag)
                 .putString(KEY_PATH, destination.absolutePath)
+                .putString(KEY_AVAILABLE_TAG, update.tag)
                 .apply()
+            setStatus(STATE_DOWNLOADING, "Téléchargement de ${update.tag}…", 0)
             Toast.makeText(
                 activity,
                 "Mise à jour ${update.tag} : téléchargement…",
@@ -188,14 +254,28 @@ class AppUpdateManager(private val activity: Activity) {
                 return
             }
             when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> openInstallerWhenAllowed(id, tag)
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    setStatus(STATE_INSTALLING, "Téléchargement terminé · ouverture de l’installateur", 100)
+                    openInstallerWhenAllowed(id, tag)
+                }
                 DownloadManager.STATUS_FAILED -> {
                     val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     Log.w(TAG, "Échec du téléchargement $tag : $reason")
                     clearPendingDownload()
+                    setStatus(STATE_ERROR, "Téléchargement échoué · Réessaie")
                     Toast.makeText(activity, "Échec du téléchargement de $tag", Toast.LENGTH_LONG).show()
                 }
-                else -> handler.postDelayed({ monitorDownload(id, tag) }, DOWNLOAD_POLL_MS)
+                else -> {
+                    val downloaded = it.getLong(
+                        it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    )
+                    val total = it.getLong(
+                        it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    )
+                    val progress = if (total > 0) ((downloaded * 100) / total).toInt() else 0
+                    setStatus(STATE_DOWNLOADING, "Téléchargement de $tag…", progress)
+                    handler.postDelayed({ monitorDownload(id, tag) }, DOWNLOAD_POLL_MS)
+                }
             }
         }
     }
@@ -209,6 +289,7 @@ class AppUpdateManager(private val activity: Activity) {
             return
         }
         if (!canRequestPackageInstalls()) {
+            setStatus(STATE_PERMISSION, "Autorisation d’installation requise")
             requestUnknownSourcesPermission()
             return
         }
@@ -225,12 +306,15 @@ class AppUpdateManager(private val activity: Activity) {
             installLaunched = true
             activity.startActivity(install)
             markOffered(tag)
+            setStatus(STATE_INSTALLING, "Confirme l’installation dans Android", 100)
         } catch (_: ActivityNotFoundException) {
             installLaunched = false
+            setStatus(STATE_ERROR, "Installateur Android introuvable")
             Toast.makeText(activity, "Aucun installateur Android disponible", Toast.LENGTH_LONG).show()
         } catch (error: SecurityException) {
             installLaunched = false
             Log.w(TAG, "Installation refusée par Android", error)
+            setStatus(STATE_PERMISSION, "Autorise l’installation pour continuer")
             Toast.makeText(activity, "Autorise l’installation pour continuer", Toast.LENGTH_LONG).show()
         }
     }
@@ -291,6 +375,14 @@ class AppUpdateManager(private val activity: Activity) {
             .apply()
     }
 
+    private fun setStatus(state: String, message: String, progress: Int = 0) {
+        prefs.edit()
+            .putString(KEY_STATUS, state)
+            .putString(KEY_STATUS_MESSAGE, message)
+            .putInt(KEY_PROGRESS, progress.coerceIn(0, 100))
+            .apply()
+    }
+
     private fun pendingTag(): String? = prefs.getString(KEY_TAG, null)
 
     private fun pendingFile(): File? {
@@ -335,6 +427,20 @@ class AppUpdateManager(private val activity: Activity) {
         private const val KEY_PATH = "path"
         private const val KEY_OFFERED_TAG = "offered_tag"
         private const val KEY_OFFERED_AT = "offered_at"
+        private const val KEY_STATUS = "status"
+        private const val KEY_STATUS_MESSAGE = "status_message"
+        private const val KEY_PROGRESS = "progress"
+        private const val KEY_AVAILABLE_TAG = "available_tag"
+        private const val KEY_LAST_CHECK = "last_check"
+        private const val STATE_IDLE = "idle"
+        private const val STATE_CHECKING = "checking"
+        private const val STATE_UP_TO_DATE = "up_to_date"
+        private const val STATE_DOWNLOADING = "downloading"
+        private const val STATE_INSTALLING = "installing"
+        private const val STATE_READY = "ready"
+        private const val STATE_PERMISSION = "permission"
+        private const val STATE_CANCELLED = "cancelled"
+        private const val STATE_ERROR = "error"
         private const val NO_DOWNLOAD = -1L
         private const val MIN_APK_BYTES = 100_000L
         private const val DOWNLOAD_POLL_MS = 1_500L

@@ -113,7 +113,7 @@ Le widget reprend la hiérarchie de l’écran interne : en-tête avec **⇄** /
 
 Les releases GitHub publient uniquement `mes-arrets-standard-vX.Y.Z.apk`.
 
-Au lancement, l’application recherche aussi une nouvelle release GitHub et télécharge automatiquement l’APK standard si nécessaire. L’installateur Android s’ouvre ensuite : la première utilisation nécessite d’autoriser l’installation d’applications inconnues, et **une confirmation Android reste obligatoire** (aucune installation réellement silencieuse sans privilège système/root).
+Au lancement, l’application recherche aussi une nouvelle release GitHub et télécharge automatiquement l’APK standard si nécessaire. Réglages affiche la version, la progression, les notes et permet de choisir le Wi‑Fi uniquement. L’installateur Android s’ouvre ensuite : la première utilisation nécessite d’autoriser l’installation d’applications inconnues, et **une confirmation Android reste obligatoire** (aucune installation réellement silencieuse sans privilège système/root). Les dernières données de transport restent visibles hors ligne, avec leur heure de mise à jour.
 
 ### Installer sur le Galaxy Z Flip 7 et ajouter le widget
 

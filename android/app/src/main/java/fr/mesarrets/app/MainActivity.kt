@@ -42,9 +42,9 @@ class MainActivity : Activity() {
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
         }
 
+        appUpdateManager = AppUpdateManager(this)
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
-        appUpdateManager = AppUpdateManager(this)
     }
 
     override fun onResume() {
@@ -88,6 +88,26 @@ class MainActivity : Activity() {
                     if (!isDestroyed && !isFinishing) {
                         webView.evaluateJavascript("window.__onAndroidResponse($reqId, $escaped);", null)
                     }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun openReleaseNotes() {
+            runOnUiThread {
+                try {
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://github.com/Calliixte/bus-app/releases")
+                        )
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Impossible d’ouvrir les notes de version",
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             }
         }
@@ -165,19 +185,51 @@ class MainActivity : Activity() {
             val path = uri.path ?: "/"
 
             return when {
+                path == "/api/cache" && method == "GET" -> {
+                    DashboardCache.get(this@MainActivity).toString()
+                }
+                path == "/api/cache" && method == "PUT" -> {
+                    val body = if (!bodyJson.isNullOrEmpty()) JSONObject(bodyJson) else JSONObject()
+                    val cached = body.optJSONObject("data")
+                    if (cached != null) {
+                        DashboardCache.set(
+                            this@MainActivity,
+                            cached,
+                            body.optLong("at", System.currentTimeMillis())
+                        )
+                    }
+                    JSONObject().put("ok", cached != null).toString()
+                }
                 path == "/api/config" && method == "GET" -> {
                     ConfigStore.getConfigJson(this@MainActivity).toString()
                 }
                 path == "/api/config" && method == "PUT" -> {
                     val body = if (!bodyJson.isNullOrEmpty()) JSONObject(bodyJson) else JSONObject()
                     ConfigStore.updateFromJson(this@MainActivity, body)
-                    BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)
+                    if (body.has("apiKey") || body.has("stops")) {
+                        BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = true)
+                    }
                     JSONObject().put("ok", true).toString()
                 }
                 path == "/api/data" -> {
                     val res = StopsService.getDataJson(this@MainActivity)
                     BusWidgetProvider.updateAllWidgets(this@MainActivity, forceRefresh = false)
                     res.toString()
+                }
+                path == "/api/update/status" && method == "GET" -> {
+                    appUpdateManager.statusJson().toString()
+                }
+                path == "/api/update/check" && method == "POST" -> {
+                    appUpdateManager.checkNow()
+                    appUpdateManager.statusJson().toString()
+                }
+                path == "/api/update/cancel" && method == "POST" -> {
+                    appUpdateManager.cancelDownload()
+                    appUpdateManager.statusJson().toString()
+                }
+                path == "/api/update/install" && method == "POST" -> {
+                    appUpdateManager.installDownloadedUpdate()
+                    appUpdateManager.statusJson().toString()
                 }
                 path == "/api/search" -> {
                     val q = parseQueryParam(uri.rawQuery, "q")

@@ -296,11 +296,13 @@ object StopsService {
         for (s in stopsList) {
             if (WORD_REGEX.matches(s.line)) discoveredLines.add(s.line)
             try {
-                val dep = departures(s, key)
+                // L’écran de détail ouvre une timeline de 2 h. Garder jusqu’à
+                // 30 passages permet d’exposer l’horizon sans tronquer à 6.
+                val dep = departures(s, key, maxRows = 30)
                 dep.arrivals.forEach { a ->
                     if (WORD_REGEX.matches(a.line)) discoveredLines.add(a.line)
                 }
-                val maxArr = 6
+                val maxArr = 30
                 stopsJson.put(s.uid, dep.toJson(maxArrivals = maxArr))
             } catch (e: Exception) {
                 stopsJson.put(s.uid, JSONObject().put("error", e.message ?: "Erreur"))
@@ -328,11 +330,7 @@ object StopsService {
         val q = query.trim()
         if (q.length < 3 || q.length > 50) return JSONArray()
 
-        val flat = try {
-            OpenDataClient.search(q)
-        } catch (_: Exception) {
-            return JSONArray()
-        }
+        val flat = OpenDataClient.search(q)
 
         data class PartMut(
             val ref: String,

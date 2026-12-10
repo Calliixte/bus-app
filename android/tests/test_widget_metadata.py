@@ -685,6 +685,20 @@ def test_glass_text_contrast_on_bright_wallpaper():
           "RemoteViews: ne pas prétendre appliquer un flou de fond")
 
 
+def test_app_light_theme_small_text_has_wcag_aa_contrast():
+    root = parse(RES / "values/colors.xml")
+    colors = {node.get("name"): node.text for node in root.findall("color")}
+    surfaces = ("#E8ECEF", "#FFFFFF", "#F1F5F8")
+    for token in ("mute", "accent", "soon_badge"):
+        foreground = colors.get(token)
+        check(foreground is not None, "thème clair: couleur %s absente" % token)
+        if foreground is None:
+            continue
+        for background in surfaces:
+            check(_contrast_ratio(foreground, background) >= 4.5,
+                  "thème clair: %s doit atteindre 4.5:1 sur %s" % (token, background))
+
+
 def test_glass_preview_covers_modes_wallpapers_and_limitation():
     # Le Dockerfile prend android/ comme contexte et ne copie pas le dépôt racine.
     if not (BASE.parent / "README.md").exists():
@@ -859,13 +873,79 @@ def test_github_self_update_keeps_android_install_confirmation():
     for expected in ("AppUpdateManager(this)", "appUpdateManager.onResume()",
                      "appUpdateManager.onPause()", "appUpdateManager.close()"):
         check(expected in main, "MainActivity: cycle de vie de la mise à jour absent (%s)" % expected)
+    for expected in ("/api/update/status", "/api/update/check",
+                     "/api/update/cancel", "/api/update/install",
+                     "openReleaseNotes"):
+        check(expected in main,
+              "AndroidBridge: route d’état/contrôle de mise à jour absente (%s)" % expected)
     if version_path.exists():
         version = version_path.read_text(encoding="utf-8")
         check('Regex("^v(' in version and "fun isNewer" in version and "fun assetName" in version
               and "mes-arrets-standard-" in version,
               "mise à jour: les tags vX.Y.Z et l’asset standard doivent être validés")
-    check("silent" not in updater.lower() or "aucune installation" in updater,
+        check("silent" not in updater.lower() or "aucune installation" in updater,
           "mise à jour: ne jamais promettre une installation silencieuse sans autorisation système")
+
+
+def test_android_app_ux_states_accessibility_and_settings():
+    assets = BASE / "app/src/main/assets/index.html"
+    check(assets.exists(), "interface Android: index.html doit être présent dans assets")
+    if not assets.exists():
+        return
+    html = assets.read_text(encoding="utf-8")
+    for expected in (
+        "id=\"statusBanner\"", "aria-live=\"polite\"", "empty-state",
+        "data-empty-action=\"add\"", "role=\"button\" tabindex=\"0\" aria-label=",
+        "onkeydown", "Aucun passage prévu sur les 2 prochaines heures",
+        "data-theme-choice=\"system\"", "data-theme-choice=\"light\"",
+        "data-theme-choice=\"dark\"", "updateWifiOnly", "bCompactAuto",
+        "Mode Compact automatique",
+        "/api/update/status", "/api/update/check", "/api/update/cancel", "/api/update/install",
+        "recentSearches", "aria-busy=\"false\"", "Afficher la suite ·",
+        "aria-expanded=\"false\"", "data-a=\"move-up\"", "data-a=\"move-down\"",
+        "Annuler", "Télécharger les mises à jour uniquement en Wi",
+    ):
+        check(expected in html, "UX Android: amélioration absente (%s)" % expected)
+
+    check("fonts.googleapis.com" not in html and "fonts.gstatic.com" not in html,
+          "polices: l’application doit rester typographiquement stable hors ligne")
+    for font in ("barlow-400.ttf", "barlow-600.ttf", "barlow-700.ttf",
+                 "barlow-condensed-500.ttf", "barlow-condensed-700.ttf",
+                 "OFL-barlow.txt", "OFL-barlow-condensed.txt"):
+        check((BASE / "app/src/main/assets/fonts" / font).is_file(),
+              "polices: fichier local/licence absent (%s)" % font)
+
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    for expected in ("getAppTheme", "setAppTheme", "APP_THEME_SYSTEM",
+                     "isUpdateWifiOnly", "setUpdateWifiOnly",
+                     "getRecentSearches", "setRecentSearches",
+                     "getCompactMode", "setCompactMode", "isFlexMode", "setFlexMode"):
+        check(expected in config, "ConfigStore: préférence utilisateur absente (%s)" % expected)
+    service = (BASE / "app/src/main/java/fr/mesarrets/app/StopsService.kt").read_text(
+        encoding="utf-8")
+    check("departures(s, key, maxRows = 30)" in service and "val maxArr = 30" in service,
+          "départs: l’API doit exposer jusqu’à 30 horaires pour la timeline détaillée")
+    provider = (BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt").read_text(
+        encoding="utf-8")
+    cache = BASE / "app/src/main/java/fr/mesarrets/app/DashboardCache.kt"
+    check(cache.exists(), "cache Android: DashboardCache doit préserver les derniers horaires")
+    if cache.exists():
+        cache_source = cache.read_text(encoding="utf-8")
+        for expected in ("SharedPreferences", "fun get(", "fun set(", "saved_at"):
+            check(expected in cache_source, "cache Android: persistance manquante (%s)" % expected)
+    for path in ("/api/update/status", "/api/update/check", "/api/update/cancel",
+                 "/api/update/install", "/api/cache"):
+        check(path in provider, "AndroidBridge: route de mise à jour absente (%s)" % path)
+    manager = (BASE / "app/src/main/java/fr/mesarrets/app/AppUpdateManager.kt").read_text(
+        encoding="utf-8")
+    for expected in ("COLUMN_BYTES_DOWNLOADED_SO_FAR", "COLUMN_TOTAL_SIZE_BYTES",
+                     "STATE_READY", "installDownloadedUpdate", "isUpdateWifiOnly"):
+        check(expected in manager, "AppUpdateManager: progression/reprise absente (%s)" % expected)
+
+    root = ET.parse(RES / "values/colors.xml").getroot()
+    colors = {node.get("name"): node.text for node in root.findall("color")}
+    check(colors.get("mute") == "#536674" and colors.get("accent") == "#007565",
+          "thème Android: texte secondaire et accent doivent atteindre le contraste AA en clair")
 
 
 def test_version_fields():

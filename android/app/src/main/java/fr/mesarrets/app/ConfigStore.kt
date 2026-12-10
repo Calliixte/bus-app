@@ -24,9 +24,17 @@ data class WidgetStopOption(
  * association widget -> arrêt et option « toutes les lignes ») dans SharedPreferences.
  */
 object ConfigStore {
+    const val APP_THEME_SYSTEM = "system"
+    const val APP_THEME_LIGHT = "light"
+    const val APP_THEME_DARK = "dark"
     private const val PREFS_NAME = "mes_arrets_prefs"
     private const val KEY_API_KEY = "api_key"
     private const val KEY_STOPS = "stops_json"
+    private const val KEY_RECENT_SEARCHES = "recent_searches"
+    private const val KEY_APP_THEME = "app_theme"
+    private const val KEY_UPDATE_WIFI_ONLY = "update_wifi_only"
+    private const val KEY_COMPACT_MODE = "compact_mode"
+    private const val KEY_FLEX_MODE = "flex_mode"
     private const val KEY_WIDGET_STOP_PREFIX = "widget_stop_"
     private const val KEY_WIDGET_ALL_LINES_PREFIX = "widget_all_lines_"
     private const val KEY_WIDGET_PICKER_PREFIX = "widget_stop_picker_"
@@ -84,6 +92,11 @@ object ConfigStore {
         return JSONObject().apply {
             put("hasKey", key.isNotEmpty())
             put("stops", arr)
+            put("recentSearches", getRecentSearches(context))
+            put("theme", getAppTheme(context))
+            put("updateWifiOnly", isUpdateWifiOnly(context))
+            put("compactMode", getCompactMode(context))
+            put("flexMode", isFlexMode(context))
         }
     }
 
@@ -101,6 +114,110 @@ object ConfigStore {
             }
             saveStops(context, stops)
         }
+        if (body.has("recentSearches") && body.opt("recentSearches") is JSONArray) {
+            setRecentSearches(context, body.getJSONArray("recentSearches"))
+        }
+        if (body.has("theme") && !body.isNull("theme")) {
+            setAppTheme(context, body.optString("theme", APP_THEME_SYSTEM))
+        }
+        if (body.has("updateWifiOnly")) {
+            setUpdateWifiOnly(context, body.optBoolean("updateWifiOnly", false))
+        }
+        if (body.has("compactMode") && !body.isNull("compactMode")) {
+            setCompactMode(context, body.optString("compactMode", COMPACT_MODE_AUTO))
+        }
+        if (body.has("flexMode")) setFlexMode(context, body.optBoolean("flexMode", false))
+    }
+
+    fun getAppTheme(context: Context): String {
+        val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APP_THEME, APP_THEME_SYSTEM)
+        return when (value) {
+            APP_THEME_LIGHT, APP_THEME_DARK -> value
+            else -> APP_THEME_SYSTEM
+        }
+    }
+
+    fun setAppTheme(context: Context, theme: String) {
+        val normalized = when (theme) {
+            APP_THEME_LIGHT, APP_THEME_DARK -> theme
+            else -> APP_THEME_SYSTEM
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_APP_THEME, normalized)
+            .apply()
+    }
+
+    fun isUpdateWifiOnly(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_UPDATE_WIFI_ONLY, false)
+
+    fun setUpdateWifiOnly(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_UPDATE_WIFI_ONLY, enabled)
+            .apply()
+    }
+
+    fun getCompactMode(context: Context): String {
+        val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_COMPACT_MODE, COMPACT_MODE_AUTO)
+        return when (value) {
+            COMPACT_MODE_ON, COMPACT_MODE_OFF -> value
+            else -> COMPACT_MODE_AUTO
+        }
+    }
+
+    fun setCompactMode(context: Context, mode: String) {
+        val normalized = when (mode) {
+            COMPACT_MODE_ON, COMPACT_MODE_OFF -> mode
+            else -> COMPACT_MODE_AUTO
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_COMPACT_MODE, normalized)
+            .apply()
+    }
+
+    fun isFlexMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_FLEX_MODE, false)
+
+    fun setFlexMode(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_FLEX_MODE, enabled)
+            .apply()
+    }
+
+    const val COMPACT_MODE_AUTO = "auto"
+    const val COMPACT_MODE_ON = "on"
+    const val COMPACT_MODE_OFF = "off"
+
+    fun getRecentSearches(context: Context): JSONArray {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_RECENT_SEARCHES, "[]") ?: "[]"
+        return try {
+            JSONArray(raw)
+        } catch (_: Exception) {
+            JSONArray()
+        }
+    }
+
+    private fun setRecentSearches(context: Context, searches: JSONArray) {
+        val clean = JSONArray()
+        val seen = mutableSetOf<String>()
+        for (index in 0 until searches.length()) {
+            val value = searches.optString(index).trim()
+            val normalized = value.lowercase()
+            if (value.length >= 3 && seen.add(normalized)) clean.put(value)
+            if (clean.length() == 5) break
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_RECENT_SEARCHES, clean.toString())
+            .apply()
     }
 
     fun getWidgetStopUid(context: Context, appWidgetId: Int): String? {

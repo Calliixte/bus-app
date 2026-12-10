@@ -76,7 +76,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         private var pickerOpen = false
         private var stopOptions: List<WidgetStopOption> = emptyList()
         private var selectedStopUid: String? = null
-        private var glassMode = WidgetAppearance.CLASSIC
+        private var glassMode = WidgetAppearance.TRANSPARENT
 
         private fun loadData() {
             pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)

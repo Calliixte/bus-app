@@ -544,6 +544,8 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
     for expected in ("KEY_WIDGET_GLASS_MODE_PREFIX", "getWidgetGlassMode",
                      "setWidgetGlassMode", "remove(KEY_WIDGET_GLASS_MODE_PREFIX"):
         check(expected in store, "ConfigStore: préférence d'apparence absente (%s)" % expected)
+    check("KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId, WidgetAppearance.TRANSPARENT" in store,
+          "ConfigStore: la nouvelle instance de widget doit être transparente par défaut")
     for expected in ("const val CLASSIC = 0", "const val GLASS = 1",
                      "const val GLASS_LIGHT = 2", "const val TRANSPARENT = 3", "fun normalize",
                      "android.R.id.background", "Color.WHITE"):

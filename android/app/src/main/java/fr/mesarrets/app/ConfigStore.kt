@@ -255,7 +255,7 @@ object ConfigStore {
     fun getWidgetGlassMode(context: Context, appWidgetId: Int): Int {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return WidgetAppearance.normalize(
-            prefs.getInt(KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId, WidgetAppearance.CLASSIC)
+            prefs.getInt(KEY_WIDGET_GLASS_MODE_PREFIX + appWidgetId, WidgetAppearance.TRANSPARENT)
         )
     }
 

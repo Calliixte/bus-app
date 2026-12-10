@@ -12,6 +12,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import java.time.Instant
 import java.time.ZoneId
@@ -410,7 +412,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views: RemoteViews,
             stop: StopConfig?,
             subtitle: String,
-            liveDotColor: Int
+            liveDotColor: Int,
+            nextArrival: Arrival? = null,
+            cover: Boolean = false
         ) {
             val providerClass = providerClassFor(appWidgetManager, appWidgetId)
 
@@ -491,6 +495,59 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 R.id.widget_title_box,
                 context.getString(R.string.widget_title_action) + " — " + currentTitle
             )
+
+            // Cover transparent F1 : le prochain passage devient l'en-tête.
+            if (cover && appearance == WidgetAppearance.TRANSPARENT) {
+                views.setViewVisibility(R.id.widget_live_dot, View.GONE)
+                views.setTextViewTextSize(
+                    R.id.widget_stop_name,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    10f
+                )
+                views.setTextViewTextSize(
+                    R.id.widget_subtitle,
+                    TypedValue.COMPLEX_UNIT_SP,
+                    11f
+                )
+                views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
+                views.setTextColor(R.id.widget_glance_unit, WidgetAppearance.primaryText(appearance))
+                if (nextArrival == null) {
+                    views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
+                    views.setTextViewText(R.id.widget_glance_value, "—")
+                    views.setTextViewText(R.id.widget_glance_unit, "")
+                    views.setTextViewTextSize(
+                        R.id.widget_glance_value,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        22f
+                    )
+                } else {
+                    val (value, unit) = WidgetFormat.glanceParts(nextArrival.t)
+                    views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
+                    views.setTextViewText(R.id.widget_glance_value, value)
+                    views.setTextViewText(R.id.widget_glance_unit, unit)
+                    views.setTextViewTextSize(
+                        R.id.widget_glance_value,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        if (unit.isEmpty()) 22f else 34f
+                    )
+                    val lineLabel = nextArrival.lineName.ifEmpty {
+                        nextArrival.line.ifEmpty { "?" }
+                    }
+                    views.setTextViewText(R.id.widget_glance_badge, lineLabel)
+                    views.setInt(
+                        R.id.widget_glance_badge,
+                        "setBackgroundColor",
+                        WidgetFormat.color(nextArrival.lineColor)
+                    )
+                    views.setTextColor(
+                        R.id.widget_glance_badge,
+                        WidgetFormat.color(nextArrival.lineText, "#FFFFFF")
+                    )
+                    if (!pickerOpen && nextArrival.dest.isNotEmpty()) {
+                        views.setTextViewText(R.id.widget_subtitle, "→ ${nextArrival.dest}")
+                    }
+                }
+            }
         }
 
         /**
@@ -525,8 +582,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
+            val skipHero = !pickerOpen &&
+                ConfigStore.getWidgetGlassMode(context, appWidgetId) == WidgetAppearance.TRANSPARENT &&
+                isCoverWidget(appWidgetManager, appWidgetId)
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                putExtra(Constants.EXTRA_SKIP_HERO, skipHero)
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
@@ -661,7 +722,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     views = views,
                     stop = stop,
                     subtitle = subtitle,
-                    liveDotColor = liveDotColor(rows)
+                    liveDotColor = liveDotColor(rows),
+                    nextArrival = rows.firstOrNull(),
+                    cover = cover
                 )
 
                 bindCollection(
@@ -754,16 +817,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 result.error != null -> context.getString(R.string.widget_subtitle_error)
                 else -> subtitleWithCount(context, result.arrivals, nowHm, endHm)
             }
-            bindHeader(
-                context = context,
-                appWidgetManager = appWidgetManager,
-                appWidgetId = appWidgetId,
-                views = views,
-                stop = stop,
-                subtitle = subtitle,
-                liveDotColor = liveDotColor(result.arrivals)
-            )
-
             val rows = if (result.error != null && result.arrivals.isEmpty()) {
                 // Une fermeture du sélecteur peut finir avant cette réponse réseau.
                 // Ne jamais remplacer la dernière timeline valide par une erreur vide.
@@ -771,6 +824,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
             } else {
                 result.arrivals
             }
+            bindHeader(
+                context = context,
+                appWidgetManager = appWidgetManager,
+                appWidgetId = appWidgetId,
+                views = views,
+                stop = stop,
+                subtitle = subtitle,
+                liveDotColor = liveDotColor(rows),
+                nextArrival = rows.firstOrNull(),
+                cover = cover
+            )
             bindCollection(
                 context = context,
                 appWidgetManager = appWidgetManager,

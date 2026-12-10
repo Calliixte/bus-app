@@ -643,6 +643,27 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     check("<stroke" not in icon_bg and "#00000000" in icon_bg,
           "lisibilité renforcée: les boutons doivent être transparents sans liseré")
 
+    cover_transparent = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    for view_id in ("@+id/widget_glance_badge", "@+id/widget_glance_value", "@+id/widget_glance_unit"):
+        check(any(a(node, "id") == view_id for node in cover_transparent.iter()),
+              "F1: l’en-tête cover doit contenir %s" % view_id)
+    badge = next((node for node in cover_transparent.iter()
+                  if a(node, "id") == "@+id/widget_glance_badge"), None)
+    check(badge is not None and a(badge, "layout_width") == "40dp"
+          and a(badge, "layout_height") == "40dp",
+          "F1: le panneau de ligne doit rester 40 × 40 dp")
+
+    provider = kt()
+    for expected in ("WidgetFormat.glanceParts", "R.id.widget_glance_value",
+                     "R.id.widget_glance_badge", "Constants.EXTRA_SKIP_HERO"):
+        check(expected in provider, "F1: liaison du provider absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("skipHero" in service and "items.size - 1" in service,
+          "F1: la collection cover doit masquer le héros déjà affiché dans l’en-tête")
+    fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
+    for expected in ("fun glanceParts", '"À quai" to ""', 'to " min"'):
+        check(expected in fmt, "F1: formatage du compte à rebours absent (%s)" % expected)
+
     root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
     check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,
           "apparence transparente: aucun voile global, dégradé ou liseré ne doit assombrir le wallpaper")

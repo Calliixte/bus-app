@@ -42,6 +42,16 @@ object WidgetFormat {
         -1L
     }
 
+    /** Valeur et unité séparées pour l’en-tête F1 : 3 + « min », 1 h 05 sans unité. */
+    fun glanceParts(isoTime: String): Pair<String, String> {
+        val value = minutes(isoTime)
+        return when {
+            value <= 0 -> "À quai" to ""
+            value >= 60 -> "${value / 60} h ${(value % 60).toString().padStart(2, '0')}" to ""
+            else -> value.toString() to " min"
+        }
+    }
+
     /** Urgence visuelle : même seuil que la timeline historique (≤ 3 min). */
     fun isSoon(isoTime: String): Boolean = minutes(isoTime) in 0..3
 

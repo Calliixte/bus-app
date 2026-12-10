@@ -64,12 +64,14 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        return PassagesFactory(applicationContext, id)
+        val skipHero = intent.getBooleanExtra(Constants.EXTRA_SKIP_HERO, false)
+        return PassagesFactory(applicationContext, id, skipHero)
     }
 
     private class PassagesFactory(
         private val context: Context,
-        private val appWidgetId: Int
+        private val appWidgetId: Int,
+        private val skipHero: Boolean = false
     ) : RemoteViewsFactory {
 
         private var items: List<Arrival> = emptyList()
@@ -105,6 +107,8 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         override fun getCount(): Int = if (pickerOpen) {
             (stopOptions.size + 1) / 2
+        } else if (skipHero) {
+            maxOf(0, items.size - 1)
         } else {
             items.size
         }
@@ -116,13 +120,14 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 }
                 return buildStopPair(position)
             }
-            if (position < 0 || position >= items.size) {
+            val source = if (skipHero) position + 1 else position
+            if (source < 0 || source >= items.size) {
                 return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode))
             }
-            return when (position) {
-                POSITION_HERO -> buildHero(items[position], position)
-                POSITION_SECONDARY -> buildSecondary(items[position], position)
-                else -> buildRow(items[position], position)
+            return when (source) {
+                POSITION_HERO -> buildHero(items[source], source)
+                POSITION_SECONDARY -> buildSecondary(items[source], source)
+                else -> buildRow(items[source], source)
             }
         }
 
@@ -423,7 +428,8 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         override fun getViewTypeCount(): Int = VIEW_TYPE_COUNT
 
-        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getItemId(position: Int): Long =
+            (if (pickerOpen || !skipHero) position else position + 1).toLong()
 
         override fun hasStableIds(): Boolean = false
 

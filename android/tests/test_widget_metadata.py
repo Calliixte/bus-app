@@ -896,7 +896,8 @@ def test_android_app_ux_states_accessibility_and_settings():
     for expected in (
         "id=\"statusBanner\"", "aria-live=\"polite\"", "empty-state",
         "data-empty-action=\"add\"", "role=\"button\" tabindex=\"0\" aria-label=",
-        "onkeydown", "Aucun passage prévu sur les 2 prochaines heures",
+        "onkeydown", "[hidden]{display:none!important}",
+        "Aucun passage prévu sur les 2 prochaines heures",
         "data-theme-choice=\"system\"", "data-theme-choice=\"light\"",
         "data-theme-choice=\"dark\"", "updateWifiOnly", "bCompactAuto",
         "Mode Compact automatique",
@@ -939,7 +940,8 @@ def test_android_app_ux_states_accessibility_and_settings():
     manager = (BASE / "app/src/main/java/fr/mesarrets/app/AppUpdateManager.kt").read_text(
         encoding="utf-8")
     for expected in ("COLUMN_BYTES_DOWNLOADED_SO_FAR", "COLUMN_TOTAL_SIZE_BYTES",
-                     "STATE_READY", "installDownloadedUpdate", "isUpdateWifiOnly"):
+                     "STATE_READY", "installDownloadedUpdate", "isUpdateWifiOnly",
+                     "DOWNLOAD_QUERY_RETRIES", "attempts < DOWNLOAD_QUERY_RETRIES"):
         check(expected in manager, "AppUpdateManager: progression/reprise absente (%s)" % expected)
 
     root = ET.parse(RES / "values/colors.xml").getroot()

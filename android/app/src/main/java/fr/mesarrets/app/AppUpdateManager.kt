@@ -244,13 +244,22 @@ class AppUpdateManager(private val activity: Activity) {
         }
     }
 
-    private fun monitorDownload(id: Long, tag: String) {
+    private fun monitorDownload(id: Long, tag: String, attempts: Int = 0) {
         if (!active || installLaunched || permissionRequestInFlight || !shouldOffer(tag)) return
         val query = DownloadManager.Query().setFilterById(id)
         val cursor = downloadManager.query(query)
         cursor.use {
             if (!it.moveToFirst()) {
-                clearPendingDownload()
+                // DownloadManager peut ne pas encore avoir créé la ligne juste après enqueue().
+                if (attempts < DOWNLOAD_QUERY_RETRIES) {
+                    handler.postDelayed(
+                        { monitorDownload(id, tag, attempts + 1) },
+                        DOWNLOAD_POLL_MS
+                    )
+                } else {
+                    clearPendingDownload()
+                    setStatus(STATE_ERROR, "Téléchargement indisponible · Réessaie")
+                }
                 return
             }
             when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
@@ -444,6 +453,7 @@ class AppUpdateManager(private val activity: Activity) {
         private const val NO_DOWNLOAD = -1L
         private const val MIN_APK_BYTES = 100_000L
         private const val DOWNLOAD_POLL_MS = 1_500L
+        private const val DOWNLOAD_QUERY_RETRIES = 10
         private const val RECHECK_INTERVAL_MS = 10 * 60 * 1000L
         private const val OFFER_INTERVAL_MS = 24 * 60 * 60 * 1000L
     }

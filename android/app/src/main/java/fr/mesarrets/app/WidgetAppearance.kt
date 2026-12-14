@@ -32,9 +32,10 @@ object WidgetAppearance {
     }
 
     /**
-     * Le cover transparent utilise One UI Sans, police système par défaut des
-     * Galaxy depuis One UI 6. RemoteViews ne pouvant pas changer de typeface à
-     * l'exécution, la variante cover est un layout XML dédié.
+     * Le cover transparent utilise la famille système « sans-serif » : sur One
+     * UI 6+ elle correspond à la police par défaut du Cover Screen. Les polices
+     * embarquées (@font/) ne sont pas fiables dans les RemoteViews et il n'y a
+     * pas de setTypeface, d'où des layouts XML dédiés au cover.
      */
     fun heroLayout(mode: Int, cover: Boolean = false): Int = when {
         isTransparent(mode) && cover -> R.layout.widget_hero_transparent_cover

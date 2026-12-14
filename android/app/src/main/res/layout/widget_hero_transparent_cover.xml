@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Héros 82 dp de la variante transparente renforcée.  — variante cover FlexWindow, police One UI Sans. -->
+<!-- Héros 82 dp de la variante transparente renforcée.  — variante cover FlexWindow, famille système sans-serif. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/hero_root"
     android:layout_width="match_parent"
@@ -27,7 +27,7 @@
             android:text="●"
             android:textColor="#FFFFFF"
             android:textSize="7sp"
-            android:fontFamily="@font/oneui_sans"/>
+            android:fontFamily="sans-serif"/>
 
         <TextView
             android:id="@+id/hero_meta"
@@ -36,7 +36,7 @@
             android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:letterSpacing="0.06"
             android:maxLines="1"
@@ -50,7 +50,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="9:44"
@@ -71,7 +71,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="3 min"
@@ -86,7 +86,7 @@
             android:layout_marginStart="8dp"
             android:background="#00A88F"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:gravity="center"
             android:maxLines="1"
             android:minWidth="26dp"
@@ -103,7 +103,7 @@
         android:layout_height="18dp"
         android:layout_marginTop="1dp"
         android:ellipsize="end"
-        android:fontFamily="@font/oneui_sans"
+        android:fontFamily="sans-serif"
         android:gravity="center_vertical"
         android:includeFontPadding="false"
         android:maxLines="1"

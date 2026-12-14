@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="20dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -51,7 +51,7 @@
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -68,7 +68,7 @@
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -85,7 +85,7 @@
                 android:layout_weight="1"
                 android:importantForAccessibility="no"
                 android:text=""
-                android:fontFamily="@font/oneui_sans"/>
+                android:fontFamily="sans-serif"/>
 
             <TextView
                 android:id="@+id/stop_left_check"
@@ -100,7 +100,7 @@
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="invisible"
-                android:fontFamily="@font/oneui_sans"/>
+                android:fontFamily="sans-serif"/>
         </LinearLayout>
 
         <TextView
@@ -114,7 +114,7 @@
             android:textColor="#00D4B4"
             android:textSize="7.5sp"
             android:textStyle="bold"
-            android:fontFamily="@font/oneui_sans"/>
+            android:fontFamily="sans-serif"/>
 
         <TextView
             android:id="@+id/stop_left_direction"
@@ -122,7 +122,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="3"
             android:text="→ Juvisy · Paris Gare de Lyon"
@@ -136,14 +136,14 @@
             android:layout_weight="1"
             android:importantForAccessibility="no"
             android:text=""
-            android:fontFamily="@font/oneui_sans"/>
+            android:fontFamily="sans-serif"/>
 
         <TextView
             android:id="@+id/stop_left_name"
             android:layout_width="match_parent"
             android:layout_height="16dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="Ratisbonne"
@@ -157,7 +157,7 @@
             android:layout_height="13dp"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:gravity="center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"
@@ -190,7 +190,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="20dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -207,7 +207,7 @@
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -224,7 +224,7 @@
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
                 android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="@font/oneui_sans"
+                android:fontFamily="sans-serif"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:maxLines="1"
@@ -241,7 +241,7 @@
                 android:layout_weight="1"
                 android:importantForAccessibility="no"
                 android:text=""
-                android:fontFamily="@font/oneui_sans"/>
+                android:fontFamily="sans-serif"/>
 
             <TextView
                 android:id="@+id/stop_right_check"
@@ -256,7 +256,7 @@
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:visibility="invisible"
-                android:fontFamily="@font/oneui_sans"/>
+                android:fontFamily="sans-serif"/>
         </LinearLayout>
 
         <TextView
@@ -270,7 +270,7 @@
             android:textColor="#00D4B4"
             android:textSize="7.5sp"
             android:textStyle="bold"
-            android:fontFamily="@font/oneui_sans"/>
+            android:fontFamily="sans-serif"/>
 
         <TextView
             android:id="@+id/stop_right_direction"
@@ -278,7 +278,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="3"
             android:text="→ Juvisy · Paris Gare de Lyon"
@@ -292,14 +292,14 @@
             android:layout_weight="1"
             android:importantForAccessibility="no"
             android:text=""
-            android:fontFamily="@font/oneui_sans"/>
+            android:fontFamily="sans-serif"/>
 
         <TextView
             android:id="@+id/stop_right_name"
             android:layout_width="match_parent"
             android:layout_height="16dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="Grand Bourg"
@@ -313,7 +313,7 @@
             android:layout_height="13dp"
             android:layout_marginTop="2dp"
             android:ellipsize="end"
-            android:fontFamily="@font/oneui_sans"
+            android:fontFamily="sans-serif"
             android:gravity="center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"

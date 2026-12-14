@@ -679,22 +679,13 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
           "configuration: Transparent doit être sélectionnable et correctement restauré")
 
 
-def test_cover_transparent_uses_one_ui_sans():
-    """One UI Sans est la police système par défaut depuis One UI 6. Les apps
-    tierces restent en Roboto et RemoteViews ne permettent pas setTypeface():
-    le cover transparent doit donc embarquer la police dans ses layouts."""
-    family = RES / "font/oneui_sans.xml"
-    check(family.is_file(), "One UI Sans: la famille de polices doit être embarquée")
-    fonts = list(parse(family))
-    check(len(fonts) == 2, "One UI Sans: deux graisses doivent être déclarées (400 et 700)")
-    check({a(f, "fontWeight") for f in fonts} == {"400", "700"},
-          "One UI Sans: la graisse bold doit être une vraie police 700")
-    for name in ("oneui_sans_regular.ttf", "oneui_sans_bold.ttf"):
-        font = RES / "font" / name
-        check(font.is_file() and font.stat().st_size > 100_000,
-              "One UI Sans: le fichier %s doit être embarqué" % name)
-    check(not (RES / "font/oneui_sans_vf.ttf").exists(),
-          "One UI Sans: la fonte variable doit être remplacée par des instances statiques")
+def test_cover_transparent_uses_system_sans_family():
+    """Régression v1.7.6 : une police embarquée @font/ est ignorée par le host
+    du Cover Screen. Seule la famille système « sans-serif » est fiable dans
+    les RemoteViews ; sur One UI 6+ elle suit la police par défaut du cover."""
+    font_dir = RES / "font"
+    check(not font_dir.exists() or not any(font_dir.glob("*.ttf")),
+          "police cover: aucune police propriétaire ne doit être embarquée")
 
     expected_ids = {
         "widget_bus_cover_transparent.xml": (
@@ -720,24 +711,27 @@ def test_cover_transparent_uses_one_ui_sans():
         layout = parse(RES / "layout" / filename)
         for view_id in ids:
             node = next((n for n in layout.iter() if a(n, "id") == "@+id/" + view_id), None)
-            check(node is not None and a(node, "fontFamily") == "@font/oneui_sans",
-                  "One UI Sans: %s.%s doit utiliser la police du cover" % (filename, view_id))
+            check(node is not None and a(node, "fontFamily") == "sans-serif",
+                  "police cover: %s.%s doit utiliser la famille système" % (filename, view_id))
+        check("@font/" not in (RES / "layout" / filename).read_text(encoding="utf-8"),
+              "police cover: %s ne doit plus référencer de police embarquée" % filename)
 
     # Le périmètre reste le cover : les layouts partagés avec l'accueil sont intacts.
     for shared in ("widget_passage_row_transparent.xml", "widget_hero_transparent.xml",
                    "widget_secondary_transparent.xml", "widget_bus_transparent.xml",
                    "widget_stop_pair.xml"):
-        check("@font/oneui_sans" not in (RES / "layout" / shared).read_text(encoding="utf-8"),
-              "One UI Sans: %s ne doit pas être modifié (périmètre cover)" % shared)
+        text = (RES / "layout" / shared).read_text(encoding="utf-8")
+        check("android:fontFamily=\"sans-serif-condensed\"" in text,
+              "police cover: %s doit garder ses polices d'origine (périmètre cover)" % shared)
 
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",
                      "widget_passage_row_transparent_cover", "widget_stop_pair_cover",
                      "fun rowLayout(mode: Int, cover: Boolean"):
-        check(expected in appearance, "One UI Sans: sélection cover absente (%s)" % expected)
+        check(expected in appearance, "police cover: sélection cover absente (%s)" % expected)
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     check("Constants.EXTRA_COVER" in kt() and "Constants.EXTRA_COVER" in service,
-          "One UI Sans: le drapeau cover doit transiter vers la collection")
+          "police cover: le drapeau cover doit transiter vers la collection")
 
 
 def _luminance(hex_color):

@@ -468,11 +468,23 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 else WidgetAppearance.liveDot(appearance, liveDotColor)
             )
             views.setTextColor(R.id.widget_subtitle, WidgetAppearance.secondaryText(appearance))
-            views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
-            views.setTextColor(
-                R.id.widget_btn_switch,
-                if (pickerOpen) WidgetFormat.color("#04110E") else WidgetAppearance.primaryText(appearance)
-            )
+            val oneuiCover = cover && WidgetAppearance.isTransparent(appearance)
+            if (oneuiCover) {
+                // Le cover transparent utilise des icônes vectorielles One UI :
+                // RemoteViews ne peut pas poser de compound drawable sur un TextView.
+                views.setImageViewResource(
+                    R.id.widget_btn_switch,
+                    if (pickerOpen) R.drawable.ic_oneui_close else R.drawable.ic_oneui_swap
+                )
+                views.setImageViewResource(R.id.widget_btn_refresh, R.drawable.ic_oneui_refresh)
+            } else {
+                views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
+                views.setTextColor(
+                    R.id.widget_btn_switch,
+                    if (pickerOpen) WidgetFormat.color("#04110E") else WidgetAppearance.primaryText(appearance)
+                )
+                views.setTextColor(R.id.widget_btn_refresh, WidgetAppearance.primaryText(appearance))
+            }
             views.setInt(
                 R.id.widget_btn_switch,
                 "setBackgroundResource",
@@ -484,7 +496,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 "setBackgroundResource",
                 WidgetAppearance.iconButtonBackground(appearance)
             )
-            views.setTextColor(R.id.widget_btn_refresh, WidgetAppearance.primaryText(appearance))
             views.setContentDescription(
                 R.id.widget_btn_switch,
                 context.getString(
@@ -510,7 +521,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     11f
                 )
                 views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
-                views.setTextColor(R.id.widget_glance_unit, WidgetAppearance.primaryText(appearance))
+                views.setTextColor(
+                    R.id.widget_glance_unit,
+                    if (oneuiCover) context.resources.getColor(R.color.oneui_active, null)
+                    else WidgetAppearance.primaryText(appearance)
+                )
                 if (nextArrival == null) {
                     views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
                     views.setTextViewText(R.id.widget_glance_value, "—")

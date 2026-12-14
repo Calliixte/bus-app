@@ -62,6 +62,7 @@
                 android:layout_marginStart="3dp"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.04"
                 android:maxLines="1"
                 android:text="min"
                 android:textColor="#FFFFFF"
@@ -86,6 +87,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
+                android:letterSpacing="0.07"
                 android:maxLines="1"
                 android:text="Tous les arrêts"
                 android:textAllCaps="true"
@@ -129,34 +131,24 @@
             </LinearLayout>
         </LinearLayout>
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_switch"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="@drawable/widget_icon_btn_transparent"
             android:contentDescription="@string/widget_switch_stop"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:text="⇄"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:scaleType="center"
+            android:src="@drawable/ic_oneui_swap" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_btn_refresh"
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/widget_icon_btn_transparent"
             android:contentDescription="@string/widget_refresh"
-            android:fontFamily="sans-serif"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:text="↻"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:scaleType="center"
+            android:src="@drawable/ic_oneui_refresh" />
     </LinearLayout>
 
     <FrameLayout

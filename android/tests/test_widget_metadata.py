@@ -605,8 +605,8 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     themes = (RES / "values/themes.xml").read_text(encoding="utf-8")
     for expected in ('name="WidgetTransparentTheme"', 'name="WidgetTransparentText"',
                      'name="android:textColor">#FFFFFFFF', 'name="android:textStyle">bold',
-                     'name="android:shadowColor">#E0000000',
-                     'name="android:shadowRadius">3'):
+                     'name="android:shadowColor">#99000000',
+                     'name="android:shadowRadius">2'):
         check(expected in themes, "lisibilité renforcée: style de texte absent (%s)" % expected)
 
     layouts = {
@@ -690,8 +690,7 @@ def test_cover_transparent_uses_system_sans_family():
     expected_ids = {
         "widget_bus_cover_transparent.xml": (
             "widget_glance_badge", "widget_glance_value", "widget_glance_unit",
-            "widget_stop_name", "widget_subtitle", "widget_btn_switch",
-            "widget_btn_refresh", "widget_empty",
+            "widget_stop_name", "widget_subtitle", "widget_empty",
         ),
         "widget_hero_transparent_cover.xml": (
             "hero_meta", "hero_hm", "hero_cd", "hero_badge", "hero_dest",
@@ -732,6 +731,51 @@ def test_cover_transparent_uses_system_sans_family():
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     check("Constants.EXTRA_COVER" in kt() and "Constants.EXTRA_COVER" in service,
           "police cover: le drapeau cover doit transiter vers la collection")
+
+
+def test_cover_uses_oneui_tokens_and_icons():
+    """Identité visuelle One UI : couleurs officielles, rayons, icônes, ombre douce."""
+    colors = (RES / "values/colors_oneui.xml").read_text(encoding="utf-8")
+    for token in ("#0381FE", "#0072DE", "#3E91FF", "#FAFAFA"):
+        check(token in colors, "One UI: couleur officielle absente (%s)" % token)
+    dimens = (RES / "values/dimens_oneui.xml").read_text(encoding="utf-8")
+    for token in ("oneui_button_radius", "18dp", "oneui_card_radius", "12dp"):
+        check(token in dimens, "One UI: rayon absent (%s)" % token)
+    button_bg = (RES / "drawable/widget_icon_btn_transparent.xml").read_text(encoding="utf-8")
+    check("@dimen/oneui_button_radius" in button_bg,
+          "One UI: le bouton doit utiliser le rayon 18 dp")
+
+    for name in ("ic_oneui_swap.xml", "ic_oneui_refresh.xml", "ic_oneui_close.xml"):
+        root = parse(RES / "drawable" / name)
+        check(root.tag == "vector" and a(root, "width") == "24dp" and a(root, "height") == "24dp"
+              and a(root, "viewportWidth") == "24" and a(root, "viewportHeight") == "24",
+              "One UI: %s doit être une icône vectorielle 24 dp" % name)
+        check(any(c.get("{%s}fillColor" % ANDROID_NS) == "#FFFFFFFF" for c in root),
+              "One UI: %s doit être blanche pour le cover transparent" % name)
+
+    cover = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    for view_id, src in (("widget_btn_switch", "ic_oneui_swap"),
+                         ("widget_btn_refresh", "ic_oneui_refresh")):
+        node = next((n for n in cover.iter() if a(n, "id") == "@+id/" + view_id), None)
+        check(node is not None and node.tag == "ImageView"
+              and a(node, "src") == "@drawable/" + src
+              and a(node, "layout_width") == "48dp" and a(node, "layout_height") == "48dp"
+              and a(node, "background") == "@drawable/widget_icon_btn_transparent",
+              "One UI: %s doit rester une cible 48 dp avec l'icône %s" % (view_id, src))
+    unit = next((n for n in cover.iter() if a(n, "id") == "@+id/widget_glance_unit"), None)
+    check(unit is not None and a(unit, "letterSpacing") == "0.04",
+          "One UI: l'unité doit utiliser un espacement de label")
+    stop = next((n for n in cover.iter() if a(n, "id") == "@+id/widget_stop_name"), None)
+    check(stop is not None and a(stop, "letterSpacing") == "0.07",
+          "One UI: le surtitre doit utiliser un espacement de surtitre")
+
+    provider = kt()
+    for expected in ("ic_oneui_swap", "ic_oneui_close", "ic_oneui_refresh",
+                     "R.color.oneui_active", "setImageViewResource", "oneuiCover"):
+        check(expected in provider, "One UI: liaison provider absente (%s)" % expected)
+    for shared in ("widget_bus_transparent.xml", "widget_bus.xml", "widget_bus_cover.xml"):
+        check("⇄" in (RES / "layout" / shared).read_text(encoding="utf-8"),
+              "One UI: les autres formats conservent leurs actions texte (%s)" % shared)
 
 
 def _luminance(hex_color):

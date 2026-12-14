@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tokens One UI relevés dans le guide officiel et les images du design
+     system Samsung : primaire #0381fe, primaire sombre #0072de, actif
+     #3e91ff, blanc cassé #fafafa. -->
+<resources>
+    <color name="oneui_primary">#0381FE</color>
+    <color name="oneui_primary_dark">#0072DE</color>
+    <color name="oneui_active">#3E91FF</color>
+    <color name="oneui_white">#FAFAFA</color>
+</resources>

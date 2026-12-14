@@ -65,13 +65,15 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
         val skipHero = intent.getBooleanExtra(Constants.EXTRA_SKIP_HERO, false)
-        return PassagesFactory(applicationContext, id, skipHero)
+        val cover = intent.getBooleanExtra(Constants.EXTRA_COVER, false)
+        return PassagesFactory(applicationContext, id, skipHero, cover)
     }
 
     private class PassagesFactory(
         private val context: Context,
         private val appWidgetId: Int,
-        private val skipHero: Boolean = false
+        private val skipHero: Boolean = false,
+        private val cover: Boolean = false
     ) : RemoteViewsFactory {
 
         private var items: List<Arrival> = emptyList()
@@ -116,13 +118,13 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         override fun getViewAt(position: Int): RemoteViews {
             if (pickerOpen) {
                 if (position < 0 || position >= getCount()) {
-                    return RemoteViews(context.packageName, R.layout.widget_stop_pair)
+                    return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
                 }
                 return buildStopPair(position)
             }
             val source = if (skipHero) position + 1 else position
             if (source < 0 || source >= items.size) {
-                return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode))
+                return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover))
             }
             return when (source) {
                 POSITION_HERO -> buildHero(items[source], source)
@@ -133,7 +135,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Héros 80 dp : même focus block que B1/B2, Now Bar absorbée. */
         private fun buildHero(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.heroLayout(glassMode))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.heroLayout(glassMode, cover))
             val minutes = WidgetFormat.minutes(a.t)
             val due = minutes <= 0
             val soon = minutes in 0..3
@@ -196,7 +198,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Secondaire 48 dp : le passage suivant, même poids de carte que les lignes. */
         private fun buildSecondary(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout(glassMode))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout(glassMode, cover))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
             val (cd, _) = WidgetFormat.countdown(a.t)
@@ -238,7 +240,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Ligne 48 dp : heure, badge, destination, countdown. */
         private fun buildRow(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
             val (cd, _) = WidgetFormat.countdown(a.t)
@@ -292,7 +294,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** C1 : deux grands carrés de 158 dp par item de la ListView. */
         private fun buildStopPair(position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, R.layout.widget_stop_pair)
+            val rv = RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
             val left = stopOptions[position * 2]
             val right = stopOptions.getOrNull(position * 2 + 1)
             bindStopTile(
@@ -408,9 +410,9 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         override fun getLoadingView(): RemoteViews {
             if (ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)) {
-                return RemoteViews(context.packageName, R.layout.widget_stop_pair)
+                return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
             }
-            return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode)).apply {
+            return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover)).apply {
                 setInt(
                     R.id.row_root,
                     "setBackgroundResource",

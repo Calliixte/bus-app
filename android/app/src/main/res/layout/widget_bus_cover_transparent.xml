@@ -26,7 +26,7 @@
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:background="#8BC9DF"
-            android:fontFamily="sans-serif-condensed"
+            android:fontFamily="@font/oneui_sans"
             android:gravity="center"
             android:includeFontPadding="false"
             android:maxLines="1"
@@ -47,7 +47,7 @@
                 android:id="@+id/widget_glance_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/oneui_sans"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="3"
@@ -60,7 +60,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="3dp"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/oneui_sans"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="min"
@@ -84,7 +84,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-condensed"
+                android:fontFamily="@font/oneui_sans"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="Tous les arrêts"
@@ -109,7 +109,8 @@
                     android:text="●"
                     android:textColor="#FFFFFF"
                     android:textSize="7sp"
-                    android:visibility="gone" />
+                    android:visibility="gone"
+                    android:fontFamily="@font/oneui_sans"/>
 
                 <TextView
                     android:id="@+id/widget_subtitle"
@@ -118,7 +119,7 @@
                     android:layout_marginStart="5dp"
                     android:layout_weight="1"
                     android:ellipsize="end"
-                    android:fontFamily="sans-serif-condensed"
+                    android:fontFamily="@font/oneui_sans"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:text="→ Aunettes · Ratisbonne"
@@ -134,7 +135,7 @@
             android:layout_height="48dp"
             android:background="@drawable/widget_icon_btn_transparent"
             android:contentDescription="@string/widget_switch_stop"
-            android:fontFamily="sans-serif"
+            android:fontFamily="@font/oneui_sans"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="⇄"
@@ -149,7 +150,7 @@
             android:layout_marginStart="6dp"
             android:background="@drawable/widget_icon_btn_transparent"
             android:contentDescription="@string/widget_refresh"
-            android:fontFamily="sans-serif"
+            android:fontFamily="@font/oneui_sans"
             android:gravity="center"
             android:includeFontPadding="false"
             android:text="↻"
@@ -190,7 +191,8 @@
             android:text="@string/widget_loading"
             android:textColor="#FFFFFF"
             android:textSize="12sp"
-            android:visibility="gone" />
+            android:visibility="gone"
+            android:fontFamily="@font/oneui_sans"/>
     </FrameLayout>
 
 </LinearLayout>

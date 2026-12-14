@@ -20,6 +20,7 @@ object Constants {
     const val EXTRA_TAB_UID = "extra_tab_uid"
     const val EXTRA_PASSAGE_POSITION = "extra_passage_position"
     const val EXTRA_SKIP_HERO = "extra_skip_hero"
+    const val EXTRA_COVER = "extra_cover"
 
     // Arrêts préconfigurés par défaut (identiques à data/config.example.json)
     const val DEFAULT_STOPS_JSON = """

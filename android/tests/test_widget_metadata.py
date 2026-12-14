@@ -446,7 +446,7 @@ def test_stop_picker_is_native_and_does_not_open_an_activity():
           "sélecteur: le template broadcast des carrés doit être mutable")
     check("setPendingIntentTemplate" in provider and "ACTION_SELECT_TAB" in provider,
           "sélecteur: les carrés doivent sélectionner via un broadcast du widget")
-    check("R.layout.widget_stop_pair" in service
+    check("WidgetAppearance.stopPairLayout(glassMode, cover)" in service
           and "(stopOptions.size + 1) / 2" in service,
           "sélecteur: la RemoteViewsFactory doit grouper les arrêts deux par deux")
     check("setOnClickFillInIntent" in service and "EXTRA_TAB_UID" in service,
@@ -578,9 +578,9 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
           "configuration: un changement d'apparence doit être sauvegardé et rafraîchir le widget")
     passages = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     for expected in ("glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)",
-                     "WidgetAppearance.heroLayout(glassMode)",
-                     "WidgetAppearance.secondaryLayout(glassMode)",
-                     "WidgetAppearance.rowLayout(glassMode)",
+                     "WidgetAppearance.heroLayout(glassMode, cover)",
+                     "WidgetAppearance.secondaryLayout(glassMode, cover)",
+                     "WidgetAppearance.rowLayout(glassMode, cover)",
                      "WidgetAppearance.heroBackground(glassMode, soon)",
                      "WidgetAppearance.secondaryBackground(glassMode)",
                      "WidgetAppearance.rowBackground(glassMode)"):
@@ -677,6 +677,67 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     check(config.count("R.id.config_appearance_transparent") >= 2
           and "WidgetAppearance.TRANSPARENT" in config,
           "configuration: Transparent doit être sélectionnable et correctement restauré")
+
+
+def test_cover_transparent_uses_one_ui_sans():
+    """One UI Sans est la police système par défaut depuis One UI 6. Les apps
+    tierces restent en Roboto et RemoteViews ne permettent pas setTypeface():
+    le cover transparent doit donc embarquer la police dans ses layouts."""
+    family = RES / "font/oneui_sans.xml"
+    check(family.is_file(), "One UI Sans: la famille de polices doit être embarquée")
+    fonts = list(parse(family))
+    check(len(fonts) == 2, "One UI Sans: deux graisses doivent être déclarées (400 et 700)")
+    check({a(f, "fontWeight") for f in fonts} == {"400", "700"},
+          "One UI Sans: la graisse bold doit être une vraie police 700")
+    for name in ("oneui_sans_regular.ttf", "oneui_sans_bold.ttf"):
+        font = RES / "font" / name
+        check(font.is_file() and font.stat().st_size > 100_000,
+              "One UI Sans: le fichier %s doit être embarqué" % name)
+    check(not (RES / "font/oneui_sans_vf.ttf").exists(),
+          "One UI Sans: la fonte variable doit être remplacée par des instances statiques")
+
+    expected_ids = {
+        "widget_bus_cover_transparent.xml": (
+            "widget_glance_badge", "widget_glance_value", "widget_glance_unit",
+            "widget_stop_name", "widget_subtitle", "widget_btn_switch",
+            "widget_btn_refresh", "widget_empty",
+        ),
+        "widget_hero_transparent_cover.xml": (
+            "hero_meta", "hero_hm", "hero_cd", "hero_badge", "hero_dest",
+        ),
+        "widget_secondary_transparent_cover.xml": (
+            "sec_cd", "sec_badge", "sec_dest", "sec_hm",
+        ),
+        "widget_passage_row_transparent_cover.xml": (
+            "row_hm", "row_badge", "row_dest", "row_cd",
+        ),
+        "widget_stop_pair_cover.xml": (
+            "stop_left_name", "stop_left_meta", "stop_left_direction",
+            "stop_right_name", "stop_right_meta", "stop_right_direction",
+        ),
+    }
+    for filename, ids in expected_ids.items():
+        layout = parse(RES / "layout" / filename)
+        for view_id in ids:
+            node = next((n for n in layout.iter() if a(n, "id") == "@+id/" + view_id), None)
+            check(node is not None and a(node, "fontFamily") == "@font/oneui_sans",
+                  "One UI Sans: %s.%s doit utiliser la police du cover" % (filename, view_id))
+
+    # Le périmètre reste le cover : les layouts partagés avec l'accueil sont intacts.
+    for shared in ("widget_passage_row_transparent.xml", "widget_hero_transparent.xml",
+                   "widget_secondary_transparent.xml", "widget_bus_transparent.xml",
+                   "widget_stop_pair.xml"):
+        check("@font/oneui_sans" not in (RES / "layout" / shared).read_text(encoding="utf-8"),
+              "One UI Sans: %s ne doit pas être modifié (périmètre cover)" % shared)
+
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",
+                     "widget_passage_row_transparent_cover", "widget_stop_pair_cover",
+                     "fun rowLayout(mode: Int, cover: Boolean"):
+        check(expected in appearance, "One UI Sans: sélection cover absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("Constants.EXTRA_COVER" in kt() and "Constants.EXTRA_COVER" in service,
+          "One UI Sans: le drapeau cover doit transiter vers la collection")
 
 
 def _luminance(hex_color):

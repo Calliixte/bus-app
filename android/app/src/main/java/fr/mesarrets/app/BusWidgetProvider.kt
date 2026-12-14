@@ -582,12 +582,14 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
+            val cover = isCoverWidget(appWidgetManager, appWidgetId)
             val skipHero = !pickerOpen &&
                 ConfigStore.getWidgetGlassMode(context, appWidgetId) == WidgetAppearance.TRANSPARENT &&
-                isCoverWidget(appWidgetManager, appWidgetId)
+                cover
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 putExtra(Constants.EXTRA_SKIP_HERO, skipHero)
+                putExtra(Constants.EXTRA_COVER, cover)
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)

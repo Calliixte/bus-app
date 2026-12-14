@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One UI Sans : police système par défaut depuis One UI 6 (remplace Roboto).
+  Les deux instances statiques sont dérivées de OneUISans-VF.ttf (axe wght
+  100..900) pour que android:textStyle="bold" résolve une vraie graisse 700
+  dans les RemoteViews, où setTypeface() n'est pas disponible.
+-->
+<font-family xmlns:android="http://schemas.android.com/apk/res/android">
+    <font
+        android:font="@font/oneui_sans_regular"
+        android:fontStyle="normal"
+        android:fontWeight="400" />
+    <font
+        android:font="@font/oneui_sans_bold"
+        android:fontStyle="normal"
+        android:fontWeight="700" />
+</font-family>

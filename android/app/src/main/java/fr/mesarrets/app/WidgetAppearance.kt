@@ -31,14 +31,31 @@ object WidgetAppearance {
         else -> R.layout.widget_bus
     }
 
-    fun heroLayout(mode: Int): Int =
-        if (isTransparent(mode)) R.layout.widget_hero_transparent else R.layout.widget_hero
+    /**
+     * Le cover transparent utilise One UI Sans, police système par défaut des
+     * Galaxy depuis One UI 6. RemoteViews ne pouvant pas changer de typeface à
+     * l'exécution, la variante cover est un layout XML dédié.
+     */
+    fun heroLayout(mode: Int, cover: Boolean = false): Int = when {
+        isTransparent(mode) && cover -> R.layout.widget_hero_transparent_cover
+        isTransparent(mode) -> R.layout.widget_hero_transparent
+        else -> R.layout.widget_hero
+    }
 
-    fun secondaryLayout(mode: Int): Int =
-        if (isTransparent(mode)) R.layout.widget_secondary_transparent else R.layout.widget_secondary
+    fun secondaryLayout(mode: Int, cover: Boolean = false): Int = when {
+        isTransparent(mode) && cover -> R.layout.widget_secondary_transparent_cover
+        isTransparent(mode) -> R.layout.widget_secondary_transparent
+        else -> R.layout.widget_secondary
+    }
 
-    fun rowLayout(mode: Int): Int =
-        if (isTransparent(mode)) R.layout.widget_passage_row_transparent else R.layout.widget_passage_row
+    fun rowLayout(mode: Int, cover: Boolean = false): Int = when {
+        isTransparent(mode) && cover -> R.layout.widget_passage_row_transparent_cover
+        isTransparent(mode) -> R.layout.widget_passage_row_transparent
+        else -> R.layout.widget_passage_row
+    }
+
+    fun stopPairLayout(mode: Int, cover: Boolean = false): Int =
+        if (cover && isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair
 
     fun rootBackground(cover: Boolean, mode: Int): Int = when (normalize(mode)) {
         TRANSPARENT -> R.drawable.widget_screen_bg_transparent

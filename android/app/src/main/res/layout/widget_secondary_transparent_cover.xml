@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Second passage 50 dp de la variante transparente renforcée.  — variante cover FlexWindow, famille système sans-serif. -->
+<!-- Second passage 50 dp du cover FlexWindow : badge, destination, puis
+     temps restant à DROITE (comme toutes les autres lignes). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/sec_root"
     android:layout_width="match_parent"
@@ -12,23 +13,9 @@
     android:theme="@style/WidgetTransparentTheme">
 
     <TextView
-        android:id="@+id/sec_cd"
-        android:layout_width="58dp"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:fontFamily="sans-serif"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:text="8 min"
-        android:textColor="#FFFFFF"
-        android:textSize="18sp"
-        android:textStyle="bold" />
-
-    <TextView
         android:id="@+id/sec_badge"
         android:layout_width="wrap_content"
         android:layout_height="18dp"
-        android:layout_marginStart="6dp"
         android:background="#00877A"
         android:ellipsize="end"
         android:fontFamily="sans-serif"
@@ -54,6 +41,21 @@
         android:text="→ Ris-Orangis"
         android:textColor="#FFFFFF"
         android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/sec_cd"
+        android:layout_width="58dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:gravity="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="8 min"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <TextView

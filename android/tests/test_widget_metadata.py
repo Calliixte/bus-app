@@ -780,20 +780,36 @@ def test_cover_uses_oneui_tokens_and_icons():
 
 
 def test_cover_new_departure_layout():
-    """Départ centré pleine largeur, menu d'actions en bas à gauche, seuil à 31 min."""
+    """Départ étalé horizontalement, menu compact en bas à gauche, seuil à 31 min."""
     root = parse(RES / "layout/widget_bus_cover_transparent.xml")
     check(root.tag == "RelativeLayout",
           "interface cover: la racine doit permettre le menu superposé en bas")
     header = next((n for n in root.iter() if a(n, "id") == "@+id/widget_header"), None)
     check(header is not None and a(header, "layout_width") == "match_parent"
           and a(header, "layout_alignParentTop") == "true"
-          and a(header, "gravity") == "center_horizontal",
-          "interface cover: le départ doit être centré sur toute la largeur")
-    menu = next((n for n in root.iter() if a(n, "id") == "@+id/widget_action_menu"), None)
-    check(menu is not None and a(menu, "layout_alignParentStart") == "true"
-          and a(menu, "layout_alignParentBottom") == "true" and a(menu, "gravity") == "bottom"
-          and a(menu, "background") == "@drawable/widget_menu_bg",
-          "interface cover: le menu doit être collé en bas à gauche")
+          and a(header, "orientation") == "vertical",
+          "interface cover: l'en-tête doit occuper toute la largeur en haut")
+    topbar = next((n for n in root.iter() if a(n, "id") == "@+id/widget_topbar"), None)
+    check(topbar is not None and topbar in list(header)
+          and a(topbar, "orientation") == "horizontal"
+          and a(topbar, "gravity") == "center_vertical"
+          and a(topbar, "layout_height") == "56dp",
+          "interface cover: la ligne du haut doit aligner compteur et actions")
+    topbar_ids = [a(n, "id") for n in list(topbar)]
+    for btn_id in ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh"):
+        check(btn_id in topbar_ids,
+              "interface cover: %s doit être en haut à droite" % btn_id)
+    order = [topbar_ids.index(i) for i in ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh") if i in topbar_ids]
+    check(order == sorted(order) and len(order) == 3
+          and order[0] > topbar_ids.index("@+id/widget_glance_value"),
+          "interface cover: les actions doivent être regroupées à droite du compteur")
+    title_box = next((n for n in root.iter() if a(n, "id") == "@+id/widget_title_box"), None)
+    check(title_box is not None and title_box in list(header)
+          and list(header).index(title_box) > list(header).index(topbar)
+          and a(title_box, "layout_width") == "match_parent",
+          "interface cover: l'arrêt et la destination doivent être étalés sous le compteur")
+    check(not any(a(n, "id") == "@+id/widget_action_menu" for n in root.iter()),
+          "interface cover: l'ancien menu latéral ne doit plus exister")
     quay = next((n for n in root.iter() if a(n, "id") == "@+id/widget_btn_quay"), None)
     check(quay is not None and quay.tag == "ImageView"
           and a(quay, "src") == "@drawable/ic_oneui_direction"
@@ -814,24 +830,61 @@ def test_cover_new_departure_layout():
               "interface cover: %s ne doit plus afficher l'heure à gauche" % hour_id)
         if cd_id != "hero_cd":
             cd = next((n for n in layout.iter() if a(n, "id") == "@+id/" + cd_id), None)
-            check(cd is not None and a(cd, "layout_width") == "58dp",
-                  "interface cover: %s doit pouvoir afficher HH:MM" % cd_id)
+            check(cd is not None and a(cd, "layout_width") == "58dp"
+                  and a(cd, "gravity") == "end",
+                  "interface cover: %s doit afficher HH:MM aligné à droite" % cd_id)
+
+    # Régression 2e arrivée : les minutes doivent être à droite, après la destination.
+    secondary = parse(RES / "layout/widget_secondary_transparent_cover.xml")
+    secondary_ids = [a(n, "id") for n in secondary.iter() if a(n, "id")]
+    check("@+id/sec_cd" in secondary_ids and "@+id/sec_dest" in secondary_ids
+          and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
+          "interface cover: la 2e arrivée doit afficher ses minutes à droite")
+
+    # La barre de scroll ne doit pas chevaucher les heures : la liste réserve
+    # une marge à droite et place la barre dans cette zone.
+    passage_list = next((n for n in root.iter()
+                         if a(n, "id") == "@+id/widget_passages_list"), None)
+    check(passage_list is not None and a(passage_list, "paddingEnd") == "10dp"
+          and a(passage_list, "scrollbarStyle") == "outsideInset",
+          "interface cover: la barre de scroll doit rester hors du texte des arrêts")
 
     fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
     for expected in ("fun coverCountdown", 'value >= 31 -> hm(isoTime)',
                      '-> "$value\'"', 'value >= 60 ->'):
         check(expected in fmt, "interface cover: règle de seuil absente (%s)" % expected)
     provider = kt()
-    for expected in ("ACTION_CYCLE_QUAY", "cycleNextQuayForWidget", "52f", "38f"):
+    for expected in ("ACTION_CYCLE_QUAY", "cycleNextQuayForWidget", "48f", "36f"):
         check(expected in provider, "interface cover: liaison provider absente (%s)" % expected)
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     check("displayCountdown(a.t)" in service and "WidgetFormat.coverCountdown" in service,
           "interface cover: les lignes doivent utiliser le format apostrophe/HH:MM")
     config = (BASE / "app/src/main/java/fr/mesarrets/app/ConfigStore.kt").read_text(encoding="utf-8")
-    check("fun cycleNextQuayForWidget" in config,
-          "interface cover: le cycle de quai doit être implémenté")
+    for expected in ("fun cycleNextQuayForWidget", "discoverQuayChoices",
+                     "getWidgetOverrideStop", "setWidgetOverrideStop",
+                     "OpenDataClient.search(base)", "StopsService.refDirections",
+                     "KEY_WIDGET_OVERRIDE_PREFIX"):
+        check(expected in config,
+              "interface cover: le cycle de quai autonome doit être implémenté (%s)" % expected)
     check('widget_cycle_quay' in (RES / "values/strings.xml").read_text(encoding="utf-8"),
           "interface cover: le libellé du bouton de sens doit exister")
+
+
+def test_widget_layouts_only_use_remoteviews_safe_views():
+    """Régression v1.7.10 : un <View> espaceur a fait planter l'inflation
+    RemoteViews sur le Cover Screen (« Class not allowed to be inflated »)."""
+    allowed = {
+        "LinearLayout", "RelativeLayout", "FrameLayout", "GridLayout",
+        "TextView", "ImageView", "Button", "ImageButton", "ListView",
+        "GridView", "ProgressBar", "Chronometer", "TextClock",
+    }
+    for layout_path in sorted((RES / "layout").glob("widget_*.xml")):
+        root = parse(layout_path)
+        for node in root.iter():
+            if not isinstance(node.tag, str):
+                continue
+            check(node.tag in allowed,
+                  "RemoteViews: %s utilise une vue interdite (%s)" % (layout_path.name, node.tag))
 
 
 def _luminance(hex_color):

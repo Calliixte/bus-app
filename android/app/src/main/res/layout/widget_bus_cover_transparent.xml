@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Cover transparent « F1 » : départ prochain centré sur toute la largeur,
-  menu d'actions vertical collé en bas à gauche. Aucun fond global, ombre XML
+  Cover transparent : départ prochain étalé horizontalement sur toute la
+  largeur, actions regroupées en haut à droite. Aucun fond global, ombre XML
   statique, cibles tactiles de 48 dp et 18 dp réservés en bas pour l'horloge.
 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -11,21 +11,22 @@
     android:background="@drawable/widget_screen_bg_transparent"
     android:theme="@style/WidgetTransparentTheme">
 
-    <!-- En-tête : pleine largeur, contenu centré (zone de lecture One UI). -->
     <LinearLayout
         android:id="@+id/widget_header"
         android:layout_width="match_parent"
-        android:layout_height="112dp"
+        android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        android:gravity="center_horizontal"
-        android:orientation="vertical"
-        android:paddingTop="8dp">
+        android:orientation="vertical">
 
+        <!-- Ligne du haut : badge + grand compte à rebours à gauche, actions à droite. -->
         <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:id="@+id/widget_topbar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
             <TextView
                 android:id="@+id/widget_glance_badge"
@@ -46,13 +47,13 @@
                 android:id="@+id/widget_glance_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:fontFamily="sans-serif"
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="3"
                 android:textColor="#FFFFFF"
-                android:textSize="52sp"
+                android:textSize="48sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -66,23 +67,56 @@
                 android:maxLines="1"
                 android:text="'"
                 android:textColor="#FFFFFF"
-                android:textSize="24sp"
+                android:textSize="22sp"
                 android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1"
+                android:orientation="horizontal" />
+
+            <ImageView
+                android:id="@+id/widget_btn_switch"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_icon_btn_transparent"
+                android:contentDescription="@string/widget_switch_stop"
+                android:scaleType="center"
+                android:src="@drawable/ic_oneui_swap" />
+
+            <ImageView
+                android:id="@+id/widget_btn_quay"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_icon_btn_transparent"
+                android:contentDescription="@string/widget_cycle_quay"
+                android:scaleType="center"
+                android:src="@drawable/ic_oneui_direction" />
+
+            <ImageView
+                android:id="@+id/widget_btn_refresh"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/widget_icon_btn_transparent"
+                android:contentDescription="@string/widget_refresh"
+                android:scaleType="center"
+                android:src="@drawable/ic_oneui_refresh" />
         </LinearLayout>
 
+        <!-- Arrêt et destination : étalés sur toute la largeur sous le compte à rebours. -->
         <LinearLayout
             android:id="@+id/widget_title_box"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingStart="12dp"
-            android:paddingEnd="12dp">
+            android:paddingEnd="12dp"
+            android:paddingBottom="2dp">
 
             <TextView
                 android:id="@+id/widget_stop_name"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif"
@@ -97,7 +131,7 @@
 
             <LinearLayout
                 android:id="@+id/widget_subline"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:gravity="center_vertical"
@@ -115,9 +149,10 @@
 
                 <TextView
                     android:id="@+id/widget_subtitle"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="5dp"
+                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif"
                     android:includeFontPadding="false"
@@ -130,57 +165,14 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Menu d'actions : bande discrète, boutons COLLÉS EN BAS. -->
-    <LinearLayout
-        android:id="@+id/widget_action_menu"
-        android:layout_width="64dp"
-        android:layout_height="wrap_content"
-        android:layout_alignParentStart="true"
-        android:layout_alignParentBottom="true"
-        android:layout_marginBottom="18dp"
-        android:background="@drawable/widget_menu_bg"
-        android:gravity="bottom"
-        android:orientation="vertical"
-        android:padding="8dp">
-
-        <ImageView
-            android:id="@+id/widget_btn_switch"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/widget_icon_btn_transparent"
-            android:contentDescription="@string/widget_switch_stop"
-            android:scaleType="center"
-            android:src="@drawable/ic_oneui_swap" />
-
-        <ImageView
-            android:id="@+id/widget_btn_quay"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/widget_icon_btn_transparent"
-            android:contentDescription="@string/widget_cycle_quay"
-            android:scaleType="center"
-            android:src="@drawable/ic_oneui_direction" />
-
-        <ImageView
-            android:id="@+id/widget_btn_refresh"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/widget_icon_btn_transparent"
-            android:contentDescription="@string/widget_refresh"
-            android:scaleType="center"
-            android:src="@drawable/ic_oneui_refresh" />
-    </LinearLayout>
-
-    <!-- Liste : à droite du menu, trois lignes visibles. -->
+    <!-- Liste pleine largeur sous l'en-tête. -->
     <FrameLayout
         android:id="@+id/widget_list_box"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_alignParentBottom="true"
         android:layout_below="@id/widget_header"
-        android:layout_marginStart="64dp"
+        android:layout_marginStart="8dp"
         android:layout_marginEnd="8dp">
 
         <ListView
@@ -193,8 +185,9 @@
             android:fadeScrollbars="false"
             android:listSelector="@android:color/transparent"
             android:paddingTop="2dp"
+            android:paddingEnd="10dp"
             android:paddingBottom="18dp"
-            android:scrollbarStyle="outsideOverlay"
+            android:scrollbarStyle="outsideInset"
             android:scrollbars="vertical" />
 
         <TextView

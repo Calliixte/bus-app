@@ -68,11 +68,37 @@ open class BusWidgetProvider : AppWidgetProvider() {
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
 
+        if (action == Constants.ACTION_CYCLE_QUAY) {
+            // La découverte du quai opposé peut interroger le référentiel et
+            // PRIM : tout le cycle se fait hors du thread principal.
+            val allIds = getAllWidgetIds(context, mgr)
+            val ids = if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                intArrayOf(targetId)
+            } else {
+                allIds
+            }
+            val pendingResult = goAsync()
+            val appContext = context.applicationContext
+            executor.execute {
+                try {
+                    for (id in ids) {
+                        ConfigStore.cycleNextQuayForWidget(appContext, id)
+                    }
+                    for (id in ids) {
+                        renderWidgetImmediate(appContext, mgr, id, resetCollectionScroll = true)
+                        updateWidgetInternal(appContext, mgr, id)
+                    }
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+            return
+        }
+
         if (
             action == Constants.ACTION_REFRESH_WIDGET ||
             action == Constants.ACTION_NEXT_STOP ||
             action == Constants.ACTION_TOGGLE_STOP_PICKER ||
-            action == Constants.ACTION_CYCLE_QUAY ||
             action == Constants.ACTION_SELECT_TAB
         ) {
             val allIds = getAllWidgetIds(context, mgr)
@@ -96,11 +122,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     // Ancien PendingIntent éventuellement encore présent sur un host.
                     for (id in ids) {
                         ConfigStore.cycleNextStopForWidget(context, id)
-                    }
-                }
-                Constants.ACTION_CYCLE_QUAY -> {
-                    for (id in ids) {
-                        ConfigStore.cycleNextQuayForWidget(context, id)
                     }
                 }
                 Constants.ACTION_SELECT_TAB -> {
@@ -568,12 +589,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
                         views.setTextViewTextSize(
                             R.id.widget_glance_value,
                             TypedValue.COMPLEX_UNIT_SP,
-                            if (value == "À quai") 22f else if (unit == "'") 52f else 38f
+                            if (value == "À quai") 22f else if (unit == "'") 48f else 36f
                         )
                         views.setTextViewTextSize(
                             R.id.widget_glance_unit,
                             TypedValue.COMPLEX_UNIT_SP,
-                            24f
+                            22f
                         )
                     } else {
                         views.setTextViewTextSize(

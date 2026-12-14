@@ -8,6 +8,7 @@
     <string name="widget_refresh">Rafraîchir les horaires</string>
     <string name="widget_switch_stop">Choisir un arrêt</string>
     <string name="widget_close_stop_picker">Fermer le sélecteur d’arrêts</string>
+    <string name="widget_cycle_quay">Changer de sens ou de quai</string>
     <string name="widget_picker_title">Choisir un arrêt</string>
     <string name="widget_picker_subtitle">%1$d choix · actuel : %2$s</string>
     <string name="widget_stop_option_active">arrêt affiché</string>

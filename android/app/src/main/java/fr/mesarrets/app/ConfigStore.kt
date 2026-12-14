@@ -669,4 +669,28 @@ object ConfigStore {
         setWidgetAllLines(context, appWidgetId, nextAll)
         return resolveStopForWidget(context, appWidgetId)
     }
+
+    /**
+     * Passe au quai/sens suivant du même arrêt (bouton ⇅ du cover), sans
+     * ouvrir le sélecteur et sans toucher aux autres arrêts du cycle.
+     */
+    fun cycleNextQuayForWidget(context: Context, appWidgetId: Int): StopConfig? {
+        val stops = getStops(context)
+        val currentUid = getWidgetStopUid(context, appWidgetId)
+        val current = stops.find { it.uid == currentUid }
+        val base = when {
+            current != null -> baseStopName(current.name)
+            currentUid?.startsWith(PREFIX_ALL_STOP) == true ->
+                currentUid.removePrefix(PREFIX_ALL_STOP)
+            else -> return null
+        }
+        val candidates = stops.filter { baseStopName(it.name).equals(base, ignoreCase = true) }
+        if (candidates.size < 2) return null
+        val index = candidates.indexOfFirst { it.uid == currentUid }
+        val next = candidates[(index + 1) % candidates.size]
+        setWidgetStopUid(context, appWidgetId, next.uid)
+        setWidgetStopPickerOpen(context, appWidgetId, false)
+        setWidgetAllLines(context, appWidgetId, false)
+        return resolveStopForWidget(context, appWidgetId)
+    }
 }

@@ -42,13 +42,29 @@ object WidgetFormat {
         -1L
     }
 
-    /** Valeur et unité séparées pour l’en-tête F1 : 3 + « min », 1 h 05 sans unité. */
+    /**
+     * Valeur et unité séparées pour l'en-tête du cover. Le changement
+     * d'interface remplace « min » par une apostrophe blanche, bascule sur
+     * l'heure exacte à partir de 31 min, mais garde « 1 h 05 » au-delà d'une
+     * heure. Les autres formats gardent l'ancien `countdown()`.
+     */
     fun glanceParts(isoTime: String): Pair<String, String> {
         val value = minutes(isoTime)
         return when {
             value <= 0 -> "À quai" to ""
             value >= 60 -> "${value / 60} h ${(value % 60).toString().padStart(2, '0')}" to ""
-            else -> value.toString() to " min"
+            value >= 31 -> hm(isoTime) to ""
+            else -> value.toString() to "'"
+        }
+    }
+
+    /** Format cover des lignes : apostrophe jusqu'à 30 min, heure exacte ensuite. */
+    fun coverCountdown(isoTime: String): String {
+        val value = minutes(isoTime)
+        return when {
+            value <= 0 -> "À quai"
+            value >= 31 -> hm(isoTime)
+            else -> "$value'"
         }
     }
 

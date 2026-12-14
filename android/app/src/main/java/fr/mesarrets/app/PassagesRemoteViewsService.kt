@@ -82,6 +82,13 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         private var selectedStopUid: String? = null
         private var glassMode = WidgetAppearance.TRANSPARENT
 
+        private val oneuiCover: Boolean
+            get() = cover && WidgetAppearance.isTransparent(glassMode)
+
+        private fun displayCountdown(isoTime: String): String =
+            if (oneuiCover) WidgetFormat.coverCountdown(isoTime)
+            else WidgetFormat.countdown(isoTime).first
+
         private fun loadData() {
             pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
             glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)
@@ -139,7 +146,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val minutes = WidgetFormat.minutes(a.t)
             val due = minutes <= 0
             val soon = minutes in 0..3
-            val (cd, _) = WidgetFormat.countdown(a.t)
+            val cd = displayCountdown(a.t)
             val badge = a.lineName.ifEmpty { "?" }
             val dest = a.dest.ifEmpty { "—" }
             val label = if (due) {
@@ -201,7 +208,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout(glassMode, cover))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
-            val (cd, _) = WidgetFormat.countdown(a.t)
+            val cd = displayCountdown(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
             rv.setInt(
@@ -243,7 +250,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover))
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
-            val (cd, _) = WidgetFormat.countdown(a.t)
+            val cd = displayCountdown(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
             rv.setInt(

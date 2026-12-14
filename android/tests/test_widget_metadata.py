@@ -661,7 +661,8 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     check("skipHero" in service and "items.size - 1" in service,
           "F1: la collection cover doit masquer le héros déjà affiché dans l’en-tête")
     fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
-    for expected in ("fun glanceParts", '"À quai" to ""', 'to " min"'):
+    for expected in ("fun glanceParts", '"À quai" to ""', 'to "\'"',
+                     'value >= 31', 'fun coverCountdown', '"$value\'"'):
         check(expected in fmt, "F1: formatage du compte à rebours absent (%s)" % expected)
 
     root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
@@ -771,11 +772,66 @@ def test_cover_uses_oneui_tokens_and_icons():
 
     provider = kt()
     for expected in ("ic_oneui_swap", "ic_oneui_close", "ic_oneui_refresh",
-                     "R.color.oneui_active", "setImageViewResource", "oneuiCover"):
+                     "ic_oneui_direction", "setImageViewResource", "oneuiCover"):
         check(expected in provider, "One UI: liaison provider absente (%s)" % expected)
     for shared in ("widget_bus_transparent.xml", "widget_bus.xml", "widget_bus_cover.xml"):
         check("⇄" in (RES / "layout" / shared).read_text(encoding="utf-8"),
               "One UI: les autres formats conservent leurs actions texte (%s)" % shared)
+
+
+def test_cover_new_departure_layout():
+    """Départ centré pleine largeur, menu d'actions en bas à gauche, seuil à 31 min."""
+    root = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    check(root.tag == "RelativeLayout",
+          "interface cover: la racine doit permettre le menu superposé en bas")
+    header = next((n for n in root.iter() if a(n, "id") == "@+id/widget_header"), None)
+    check(header is not None and a(header, "layout_width") == "match_parent"
+          and a(header, "layout_alignParentTop") == "true"
+          and a(header, "gravity") == "center_horizontal",
+          "interface cover: le départ doit être centré sur toute la largeur")
+    menu = next((n for n in root.iter() if a(n, "id") == "@+id/widget_action_menu"), None)
+    check(menu is not None and a(menu, "layout_alignParentStart") == "true"
+          and a(menu, "layout_alignParentBottom") == "true" and a(menu, "gravity") == "bottom"
+          and a(menu, "background") == "@drawable/widget_menu_bg",
+          "interface cover: le menu doit être collé en bas à gauche")
+    quay = next((n for n in root.iter() if a(n, "id") == "@+id/widget_btn_quay"), None)
+    check(quay is not None and quay.tag == "ImageView"
+          and a(quay, "src") == "@drawable/ic_oneui_direction"
+          and a(quay, "layout_width") == "48dp" and a(quay, "layout_height") == "48dp",
+          "interface cover: le bouton de sens/quai doit rester une cible de 48 dp")
+    unit = next((n for n in root.iter() if a(n, "id") == "@+id/widget_glance_unit"), None)
+    check(unit is not None and a(unit, "text") == "'" and a(unit, "textColor") == "#FFFFFF",
+          "interface cover: l'unité doit être une apostrophe blanche")
+
+    for filename, hour_id, cd_id in (
+        ("widget_hero_transparent_cover.xml", "hero_hm", "hero_cd"),
+        ("widget_secondary_transparent_cover.xml", "sec_hm", "sec_cd"),
+        ("widget_passage_row_transparent_cover.xml", "row_hm", "row_cd"),
+    ):
+        layout = parse(RES / "layout" / filename)
+        hour = next((n for n in layout.iter() if a(n, "id") == "@+id/" + hour_id), None)
+        check(hour is not None and a(hour, "visibility") == "gone",
+              "interface cover: %s ne doit plus afficher l'heure à gauche" % hour_id)
+        if cd_id != "hero_cd":
+            cd = next((n for n in layout.iter() if a(n, "id") == "@+id/" + cd_id), None)
+            check(cd is not None and a(cd, "layout_width") == "58dp",
+                  "interface cover: %s doit pouvoir afficher HH:MM" % cd_id)
+
+    fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
+    for expected in ("fun coverCountdown", 'value >= 31 -> hm(isoTime)',
+                     '-> "$value\'"', 'value >= 60 ->'):
+        check(expected in fmt, "interface cover: règle de seuil absente (%s)" % expected)
+    provider = kt()
+    for expected in ("ACTION_CYCLE_QUAY", "cycleNextQuayForWidget", "52f", "38f"):
+        check(expected in provider, "interface cover: liaison provider absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("displayCountdown(a.t)" in service and "WidgetFormat.coverCountdown" in service,
+          "interface cover: les lignes doivent utiliser le format apostrophe/HH:MM")
+    config = (BASE / "app/src/main/java/fr/mesarrets/app/ConfigStore.kt").read_text(encoding="utf-8")
+    check("fun cycleNextQuayForWidget" in config,
+          "interface cover: le cycle de quai doit être implémenté")
+    check('widget_cycle_quay' in (RES / "values/strings.xml").read_text(encoding="utf-8"),
+          "interface cover: le libellé du bouton de sens doit exister")
 
 
 def _luminance(hex_color):

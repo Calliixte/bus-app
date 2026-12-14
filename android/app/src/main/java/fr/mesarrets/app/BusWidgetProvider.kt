@@ -72,6 +72,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             action == Constants.ACTION_REFRESH_WIDGET ||
             action == Constants.ACTION_NEXT_STOP ||
             action == Constants.ACTION_TOGGLE_STOP_PICKER ||
+            action == Constants.ACTION_CYCLE_QUAY ||
             action == Constants.ACTION_SELECT_TAB
         ) {
             val allIds = getAllWidgetIds(context, mgr)
@@ -95,6 +96,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     // Ancien PendingIntent éventuellement encore présent sur un host.
                     for (id in ids) {
                         ConfigStore.cycleNextStopForWidget(context, id)
+                    }
+                }
+                Constants.ACTION_CYCLE_QUAY -> {
+                    for (id in ids) {
+                        ConfigStore.cycleNextQuayForWidget(context, id)
                     }
                 }
                 Constants.ACTION_SELECT_TAB -> {
@@ -431,6 +437,15 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     Constants.ACTION_TOGGLE_STOP_PICKER
                 )
             )
+            views.setOnClickPendingIntent(
+                R.id.widget_btn_quay,
+                buildBroadcastPendingIntent(
+                    context,
+                    providerClass,
+                    appWidgetId,
+                    Constants.ACTION_CYCLE_QUAY
+                )
+            )
 
             val configWidgetIntent = Intent(context, WidgetConfigActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -476,6 +491,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     R.id.widget_btn_switch,
                     if (pickerOpen) R.drawable.ic_oneui_close else R.drawable.ic_oneui_swap
                 )
+                views.setImageViewResource(R.id.widget_btn_quay, R.drawable.ic_oneui_direction)
                 views.setImageViewResource(R.id.widget_btn_refresh, R.drawable.ic_oneui_refresh)
             } else {
                 views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
@@ -495,6 +511,15 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 R.id.widget_btn_refresh,
                 "setBackgroundResource",
                 WidgetAppearance.iconButtonBackground(appearance)
+            )
+            views.setInt(
+                R.id.widget_btn_quay,
+                "setBackgroundResource",
+                WidgetAppearance.iconButtonBackground(appearance)
+            )
+            views.setContentDescription(
+                R.id.widget_btn_quay,
+                context.getString(R.string.widget_cycle_quay)
             )
             views.setContentDescription(
                 R.id.widget_btn_switch,
@@ -523,8 +548,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
                 views.setTextColor(
                     R.id.widget_glance_unit,
-                    if (oneuiCover) context.resources.getColor(R.color.oneui_active, null)
-                    else WidgetAppearance.primaryText(appearance)
+                    WidgetAppearance.primaryText(appearance)
                 )
                 if (nextArrival == null) {
                     views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
@@ -540,11 +564,24 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
                     views.setTextViewText(R.id.widget_glance_value, value)
                     views.setTextViewText(R.id.widget_glance_unit, unit)
-                    views.setTextViewTextSize(
-                        R.id.widget_glance_value,
-                        TypedValue.COMPLEX_UNIT_SP,
-                        if (unit.isEmpty()) 22f else 34f
-                    )
+                    if (oneuiCover) {
+                        views.setTextViewTextSize(
+                            R.id.widget_glance_value,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            if (value == "À quai") 22f else if (unit == "'") 52f else 38f
+                        )
+                        views.setTextViewTextSize(
+                            R.id.widget_glance_unit,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            24f
+                        )
+                    } else {
+                        views.setTextViewTextSize(
+                            R.id.widget_glance_value,
+                            TypedValue.COMPLEX_UNIT_SP,
+                            if (unit.isEmpty()) 22f else 34f
+                        )
+                    }
                     val lineLabel = nextArrival.lineName.ifEmpty {
                         nextArrival.line.ifEmpty { "?" }
                     }

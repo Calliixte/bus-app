@@ -185,10 +185,8 @@
             android:fadeScrollbars="false"
             android:listSelector="@android:color/transparent"
             android:paddingTop="2dp"
-            android:paddingEnd="10dp"
             android:paddingBottom="18dp"
-            android:scrollbarStyle="outsideInset"
-            android:scrollbars="vertical" />
+            android:scrollbars="none" />
 
         <TextView
             android:id="@+id/widget_empty"

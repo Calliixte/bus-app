@@ -841,13 +841,13 @@ def test_cover_new_departure_layout():
           and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
           "interface cover: la 2e arrivée doit afficher ses minutes à droite")
 
-    # La barre de scroll ne doit pas chevaucher les heures : la liste réserve
-    # une marge à droite et place la barre dans cette zone.
+    # Plus de barre de scroll visible : la liste garde le défilement tactile
+    # mais rend toute la largeur horizontale disponible.
     passage_list = next((n for n in root.iter()
                          if a(n, "id") == "@+id/widget_passages_list"), None)
-    check(passage_list is not None and a(passage_list, "paddingEnd") == "10dp"
-          and a(passage_list, "scrollbarStyle") == "outsideInset",
-          "interface cover: la barre de scroll doit rester hors du texte des arrêts")
+    check(passage_list is not None and a(passage_list, "scrollbars") == "none"
+          and a(passage_list, "paddingEnd") is None,
+          "interface cover: la barre de scroll latérale ne doit plus être affichée")
 
     fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
     for expected in ("fun coverCountdown", 'value >= 31 -> hm(isoTime)',

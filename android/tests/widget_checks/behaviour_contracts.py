@@ -1,0 +1,121 @@
+"""Contrats de comportement : sélecteur natif, formatage et cycle de quai."""
+
+import re
+from .common import (
+    check, a, parse, kt, manifest_receivers, receiver_meta, string_value, resource_file,
+    find_by_id, assert_action_button, res_text, BASE, RES, ANDROID_NS, MANIFEST, COVER_INFO,
+    HOME_INFO, SAMSUNG_INFO, WIDGET_LAYOUT, COVER_WIDGET_LAYOUT, STOP_PAIR_LAYOUT,
+    COVER_PREVIEW, PROVIDER_KT, COVER_PROVIDER_KT, CONFIG_STORE_KT, PASSAGES_SERVICE_KT,
+    APPEARANCE_KT, BUILD_GRADLE, DOCKERFILE, KEYSTORE, _luminance, _composite, _contrast_ratio
+)
+
+
+def test_stop_picker_is_native_and_does_not_open_an_activity():
+    provider = kt()
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check("ACTION_TOGGLE_STOP_PICKER" in provider,
+          "sélecteur: ⇄ doit ouvrir/fermer le sélecteur, pas cycler aveuglément")
+    check("buildStopPickerPendingIntent" in provider
+          and "PendingIntent.FLAG_MUTABLE" in provider,
+          "sélecteur: le template broadcast des carrés doit être mutable")
+    check("setPendingIntentTemplate" in provider and "ACTION_SELECT_TAB" in provider,
+          "sélecteur: les carrés doivent sélectionner via un broadcast du widget")
+    check("WidgetAppearance.stopPairLayout(glassMode, cover)" in service
+          and "(stopOptions.size + 1) / 2" in service,
+          "sélecteur: la RemoteViewsFactory doit grouper les arrêts deux par deux")
+    check("setOnClickFillInIntent" in service and "EXTRA_TAB_UID" in service,
+          "sélecteur: chaque carré doit fournir l'UID de son arrêt au template")
+    check("VIEW_TYPE_COUNT = 4" in service,
+          "sélecteur: la factory doit déclarer les 3 types de passages + la paire d'arrêts")
+    check("getStopOptionsForWidget" in config and "setWidgetStopPickerOpen" in config,
+          "sélecteur: l'état ouvert/fermé et les options doivent survivre au process")
+    for receiver in manifest_receivers().values():
+        actions = [act.get("{%s}name" % ANDROID_NS)
+                   for f in receiver.findall("intent-filter")
+                   for act in f.findall("action")]
+        check("fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER" in actions,
+              "sélecteur: le receiver doit accepter ACTION_TOGGLE_STOP_PICKER")
+
+
+def test_stop_picker_c1_direction_and_rer_badges():
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check("val direction: String" in config and "val meta: String" in config,
+          "sélecteur C1: WidgetStopOption doit séparer direction et meta")
+    check("setTextViewText(\n                ids.direction," in service,
+          "sélecteur C1: la factory doit alimenter la direction héros")
+    check('"🚆" else "🚌"} ${badge.label}' in service
+          or 'if (rail) "🚆" else "🚌"} ${badge.label}' in service,
+          "sélecteur C1: le badge RER doit être « 🚆 D », sans le texte RER")
+    check('"RER " +' not in service and '"RER $' not in service,
+          "sélecteur C1: ne jamais ajouter l'écriture RER dans le badge")
+    check("option.badges.take(2)" in service and '"+${option.badges.size - 2}"' in service,
+          "sélecteur C1: deux logos visibles puis +N pour le surplus")
+
+
+def test_stop_picker_preserves_remoteviews_and_timeline():
+    provider = kt()
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    check('"setDividerHeight"' not in provider,
+          "sélecteur: ListView.setDividerHeight n'est pas @RemotableViewMethod ; "
+          "l'espacement doit rester en XML")
+    check("if (!pickerOpen)" in provider
+          and provider.count("WidgetPassagesStore.get(context, appWidgetId)") >= 2
+          and "result.error != null && result.arrivals.isEmpty()" in provider,
+          "sélecteur: les rendus immédiat et asynchrone doivent tous deux conserver "
+          "la timeline persistée quand le cache est vide ou le réseau en erreur")
+    setter = re.search(r"fun setWidgetStopUid\((.*?)\n    \}", config, flags=re.S)
+    check(setter is not None and "KEY_WIDGET_PICKER_PREFIX" not in setter.group(0),
+          "sélecteur: résoudre un arrêt par défaut ne doit pas fermer le sélecteur")
+    selection = re.search(r"fun selectTabForWidget\((.*?)\n    \}", config, flags=re.S)
+    check(selection is not None
+          and re.search(r"setWidgetStopPickerOpen\(context, appWidgetId, false\)",
+                        selection.group(0)) is not None,
+          "sélecteur: le choix explicite d'un carré doit fermer le sélecteur")
+
+
+def test_cover_header_binding_contracts():
+    provider = kt()
+    for expected in ("WidgetFormat.glanceParts", "R.id.widget_glance_value",
+                     "R.id.widget_glance_badge", "Constants.EXTRA_SKIP_HERO"):
+        check(expected in provider, "F1: liaison du provider absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("skipHero" in service and "items.size - 1" in service,
+          "F1: la collection cover doit masquer le héros déjà affiché dans l’en-tête")
+
+
+def test_cover_formatting_rules():
+    fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
+    for expected in ("fun glanceParts", '"À quai" to ""', 'to "\'"',
+                     'value >= 31', 'fun coverCountdown', '"$value\'"',
+                     'value >= 60 ->'):
+        check(expected in fmt, "interface cover: règle de formatage absente (%s)" % expected)
+
+
+def test_cover_quay_cycle_is_autonomous():
+    provider = kt()
+    for expected in ("ACTION_CYCLE_QUAY", "cycleNextQuayForWidget", "48f", "36f"):
+        check(expected in provider, "interface cover: liaison provider absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("displayCountdown(a.t)" in service and "WidgetFormat.coverCountdown" in service,
+          "interface cover: les lignes doivent utiliser le format apostrophe/HH:MM")
+    config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    for expected in ("fun cycleNextQuayForWidget", "discoverQuayChoices",
+                     "getWidgetOverrideStop", "setWidgetOverrideStop",
+                     "OpenDataClient.search(base)", "StopsService.refDirections",
+                     "KEY_WIDGET_OVERRIDE_PREFIX"):
+        check(expected in config,
+              "interface cover: le cycle de quai autonome doit être implémenté (%s)" % expected)
+    check('widget_cycle_quay' in (RES / "values/strings.xml").read_text(encoding="utf-8"),
+          "interface cover: le libellé du bouton de sens doit exister")
+
+
+TESTS = [
+    test_stop_picker_is_native_and_does_not_open_an_activity,
+    test_stop_picker_c1_direction_and_rer_badges,
+    test_stop_picker_preserves_remoteviews_and_timeline,
+    test_cover_header_binding_contracts,
+    test_cover_formatting_rules,
+    test_cover_quay_cycle_is_autonomous,
+]

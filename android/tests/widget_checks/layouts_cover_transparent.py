@@ -1,0 +1,265 @@
+"""Layouts du cover transparent : thème, polices, icônes, actions et vues RemoteViews."""
+
+from .common import (
+    check, a, parse, kt, find_by_id, assert_action_button, res_text, RES, ANDROID_NS,
+    PASSAGES_SERVICE_KT, APPEARANCE_KT, BASE
+)
+
+
+def test_transparent_appearance_is_white_shadowed_and_really_transparent():
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for expected in (
+        "GLASS, GLASS_LIGHT, TRANSPARENT -> mode",
+        "R.layout.widget_bus_cover_transparent", "R.layout.widget_bus_transparent",
+        "R.layout.widget_hero_transparent", "R.layout.widget_secondary_transparent",
+        "R.layout.widget_passage_row_transparent",
+        "R.drawable.widget_screen_bg_transparent", "R.drawable.widget_row_bg_transparent",
+        "R.drawable.widget_icon_btn_transparent", "fun usesWhiteText",
+    ):
+        check(expected in appearance, "apparence transparente: référence absente (%s)" % expected)
+
+    # Les ombres sont figées dans un thème XML dédié : setShadowLayer prend quatre
+    # arguments et ne peut pas être commuté par les setters RemoteViews à un argument.
+    themes = (RES / "values/themes.xml").read_text(encoding="utf-8")
+    for expected in ('name="WidgetTransparentTheme"', 'name="WidgetTransparentText"',
+                     'name="android:textColor">#FFFFFFFF', 'name="android:textStyle">bold',
+                     'name="android:shadowColor">#99000000',
+                     'name="android:shadowRadius">2'):
+        check(expected in themes, "lisibilité renforcée: style de texte absent (%s)" % expected)
+
+    layouts = {
+        "widget_bus_transparent.xml": None,
+        "widget_bus_cover_transparent.xml": None,
+        "widget_hero_transparent.xml": "82dp",
+        "widget_secondary_transparent.xml": "50dp",
+        "widget_passage_row_transparent.xml": "50dp",
+    }
+    for filename, expected_height in layouts.items():
+        root = parse(RES / "layout" / filename)
+        check(a(root, "theme") == "@style/WidgetTransparentTheme",
+              "lisibilité renforcée: %s doit appliquer le thème de texte" % filename)
+        if expected_height:
+            check(a(root, "layout_height") == expected_height,
+                  "lisibilité renforcée: %s doit mesurer %s" % (filename, expected_height))
+        else:
+            check(a(root, "id") == "@android:id/background",
+                  "lisibilité renforcée: %s doit conserver l'identifiant de fond" % filename)
+            list_view = find_by_id(root, "@+id/widget_passages_list")
+            check(list_view is not None and a(list_view, "clipToPadding") == "true"
+                  and a(list_view, "paddingBottom") == "18dp",
+                  "lisibilité renforcée: la liste doit réserver 18 dp pour l'horloge sans dessiner dedans")
+            # Les actions du cover sont vérifiées par test_cover_uses_oneui_radius_and_icons.
+            if filename == "widget_bus_transparent.xml":
+                for btn_id in ("widget_btn_switch", "widget_btn_refresh"):
+                    btn = find_by_id(root, "@+id/" + btn_id)
+                    check(btn is not None and a(btn, "layout_width") == "48dp"
+                          and a(btn, "layout_height") == "48dp"
+                          and a(btn, "background") == "@drawable/widget_icon_btn_transparent",
+                          "lisibilité renforcée: %s doit rester une cible de 48 dp sans contour" % btn_id)
+
+    icon_bg = (RES / "drawable/widget_icon_btn_transparent.xml").read_text(encoding="utf-8")
+    check("<stroke" not in icon_bg and "#00000000" in icon_bg,
+          "lisibilité renforcée: les boutons doivent être transparents sans liseré")
+
+    root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
+    check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,
+          "apparence transparente: aucun voile global, dégradé ou liseré ne doit assombrir le wallpaper")
+    row_bg = parse(RES / "drawable/widget_row_bg_transparent.xml")
+    check(row_bg.tag == "layer-list" and len(list(row_bg)) == 1
+          and "#40FFFFFF" in (RES / "drawable/widget_row_bg_transparent.xml").read_text(encoding="utf-8"),
+          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc local")
+
+
+def test_cover_transparent_uses_system_sans_family():
+    """Régression v1.7.6 : une police embarquée @font/ est ignorée par le host
+    du Cover Screen. Seule la famille système « sans-serif » est fiable dans
+    les RemoteViews ; sur One UI 6+ elle suit la police par défaut du cover."""
+    font_dir = RES / "font"
+    check(not font_dir.exists() or not any(font_dir.glob("*.ttf")),
+          "police cover: aucune police propriétaire ne doit être embarquée")
+
+    expected_ids = {
+        "widget_bus_cover_transparent.xml": (
+            "widget_glance_badge", "widget_glance_value", "widget_glance_unit",
+            "widget_stop_name", "widget_subtitle", "widget_empty",
+        ),
+        "widget_hero_transparent_cover.xml": (
+            "hero_meta", "hero_hm", "hero_cd", "hero_badge", "hero_dest",
+        ),
+        "widget_secondary_transparent_cover.xml": (
+            "sec_cd", "sec_badge", "sec_dest", "sec_hm",
+        ),
+        "widget_passage_row_transparent_cover.xml": (
+            "row_hm", "row_badge", "row_dest", "row_cd",
+        ),
+        "widget_stop_pair_cover.xml": (
+            "stop_left_name", "stop_left_meta", "stop_left_direction",
+            "stop_right_name", "stop_right_meta", "stop_right_direction",
+        ),
+    }
+    for filename, ids in expected_ids.items():
+        layout = parse(RES / "layout" / filename)
+        for view_id in ids:
+            node = find_by_id(layout, "@+id/" + view_id)
+            check(node is not None and a(node, "fontFamily") == "sans-serif",
+                  "police cover: %s.%s doit utiliser la famille système" % (filename, view_id))
+        check("@font/" not in (RES / "layout" / filename).read_text(encoding="utf-8"),
+              "police cover: %s ne doit plus référencer de police embarquée" % filename)
+
+    # Le périmètre reste le cover : les layouts partagés avec l'accueil sont intacts.
+    for shared in ("widget_passage_row_transparent.xml", "widget_hero_transparent.xml",
+                   "widget_secondary_transparent.xml", "widget_bus_transparent.xml",
+                   "widget_stop_pair.xml"):
+        text = (RES / "layout" / shared).read_text(encoding="utf-8")
+        check("android:fontFamily=\"sans-serif-condensed\"" in text,
+              "police cover: %s doit garder ses polices d'origine (périmètre cover)" % shared)
+
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",
+                     "widget_passage_row_transparent_cover", "widget_stop_pair_cover",
+                     "fun rowLayout(mode: Int, cover: Boolean"):
+        check(expected in appearance, "police cover: sélection cover absente (%s)" % expected)
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("Constants.EXTRA_COVER" in kt() and "Constants.EXTRA_COVER" in service,
+          "police cover: le drapeau cover doit transiter vers la collection")
+
+
+def test_cover_uses_oneui_radius_and_icons():
+    """Identité visuelle One UI : rayon officiel des boutons et icônes vectorielles."""
+    dimens = res_text("values/dimens_oneui.xml")
+    check("oneui_button_radius" in dimens and "18dp" in dimens,
+          "One UI: le rayon des boutons 18 dp doit être défini")
+    button_bg = res_text("drawable/widget_icon_btn_transparent.xml")
+    check("@dimen/oneui_button_radius" in button_bg,
+          "One UI: le bouton doit utiliser le rayon 18 dp")
+
+    for name in ("ic_oneui_swap.xml", "ic_oneui_refresh.xml", "ic_oneui_close.xml",
+                 "ic_oneui_direction.xml"):
+        root = parse(RES / "drawable" / name)
+        check(root.tag == "vector" and a(root, "width") == "24dp" and a(root, "height") == "24dp"
+              and a(root, "viewportWidth") == "24" and a(root, "viewportHeight") == "24",
+              "One UI: %s doit être une icône vectorielle 24 dp" % name)
+        check(any(c.get("{%s}fillColor" % ANDROID_NS) == "#FFFFFFFF" for c in root),
+              "One UI: %s doit être blanche pour le cover transparent" % name)
+
+    cover = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    assert_action_button(cover, "widget_btn_switch", "ic_oneui_swap")
+    assert_action_button(cover, "widget_btn_quay", "ic_oneui_direction")
+    assert_action_button(cover, "widget_btn_refresh", "ic_oneui_refresh")
+    unit = find_by_id(cover, "@+id/widget_glance_unit")
+    check(unit is not None and a(unit, "letterSpacing") == "0.04",
+          "One UI: l'unité doit utiliser un espacement de label")
+    stop = find_by_id(cover, "@+id/widget_stop_name")
+    check(stop is not None and a(stop, "letterSpacing") == "0.07",
+          "One UI: le surtitre doit utiliser un espacement de surtitre")
+
+    provider = kt()
+    for expected in ("ic_oneui_swap", "ic_oneui_close", "ic_oneui_refresh",
+                     "ic_oneui_direction", "setImageViewResource", "oneuiCover"):
+        check(expected in provider, "One UI: liaison provider absente (%s)" % expected)
+    for shared in ("widget_bus_transparent.xml", "widget_bus.xml", "widget_bus_cover.xml"):
+        check("⇄" in (RES / "layout" / shared).read_text(encoding="utf-8"),
+              "One UI: les autres formats conservent leurs actions texte (%s)" % shared)
+
+
+def test_cover_transparent_layout_and_actions():
+    """Départ étalé horizontalement, actions en haut à droite, seuil à 31 min."""
+    root = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    check(root.tag == "RelativeLayout",
+          "interface cover: la racine doit porter le fond et la liste")
+    header = find_by_id(root, "@+id/widget_header")
+    check(header is not None and a(header, "layout_width") == "match_parent"
+          and a(header, "layout_alignParentTop") == "true"
+          and a(header, "orientation") == "vertical",
+          "interface cover: l'en-tête doit occuper toute la largeur en haut")
+    topbar = find_by_id(root, "@+id/widget_topbar")
+    check(topbar is not None and header is not None and topbar in list(header)
+          and a(topbar, "orientation") == "horizontal"
+          and a(topbar, "gravity") == "center_vertical"
+          and a(topbar, "layout_height") == "56dp",
+          "interface cover: la ligne du haut doit aligner compteur et actions")
+    topbar_ids = [a(n, "id") for n in list(topbar)] if topbar is not None else []
+    for btn_id in ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh"):
+        check(btn_id in topbar_ids,
+              "interface cover: %s doit être en haut à droite" % btn_id)
+    if "@+id/widget_glance_value" in topbar_ids:
+        order = [topbar_ids.index(i) for i in
+                 ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh")
+                 if i in topbar_ids]
+        check(order == sorted(order) and len(order) == 3
+              and order[0] > topbar_ids.index("@+id/widget_glance_value"),
+              "interface cover: les actions doivent être regroupées à droite du compteur")
+    title_box = find_by_id(root, "@+id/widget_title_box")
+    check(title_box is not None and header is not None and title_box in list(header)
+          and list(header).index(title_box) > list(header).index(topbar)
+          and a(title_box, "layout_width") == "match_parent",
+          "interface cover: l'arrêt et la destination doivent être étalés sous le compteur")
+    badge = find_by_id(root, "@+id/widget_glance_badge")
+    check(badge is not None and a(badge, "layout_width") == "40dp"
+          and a(badge, "layout_height") == "40dp",
+          "F1: le panneau de ligne doit rester 40 × 40 dp")
+    unit = find_by_id(root, "@+id/widget_glance_unit")
+    check(unit is not None and a(unit, "text") == "'" and a(unit, "textColor") == "#FFFFFF",
+          "interface cover: l'unité doit être une apostrophe blanche")
+
+    for filename, hour_id, cd_id in (
+        ("widget_hero_transparent_cover.xml", "hero_hm", "hero_cd"),
+        ("widget_secondary_transparent_cover.xml", "sec_hm", "sec_cd"),
+        ("widget_passage_row_transparent_cover.xml", "row_hm", "row_cd"),
+    ):
+        layout = parse(RES / "layout" / filename)
+        hour = find_by_id(layout, "@+id/" + hour_id)
+        check(hour is not None and a(hour, "visibility") == "gone",
+              "interface cover: %s ne doit plus afficher l'heure à gauche" % hour_id)
+        if cd_id != "hero_cd":
+            cd = find_by_id(layout, "@+id/" + cd_id)
+            check(cd is not None and a(cd, "layout_width") == "58dp"
+                  and a(cd, "gravity") == "end",
+                  "interface cover: %s doit afficher HH:MM aligné à droite" % cd_id)
+
+    # Régression 2e arrivée : les minutes doivent être à droite, après la destination.
+    secondary = parse(RES / "layout/widget_secondary_transparent_cover.xml")
+    secondary_ids = [a(n, "id") for n in secondary.iter() if a(n, "id")]
+    check("@+id/sec_cd" in secondary_ids and "@+id/sec_dest" in secondary_ids
+          and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
+          "interface cover: la 2e arrivée doit afficher ses minutes à droite")
+    # Toutes les lignes partagent le même retrait de départ : plus de marge
+    # héritée de l'ancienne heure à gauche devant le badge.
+    row_cover = parse(RES / "layout/widget_passage_row_transparent_cover.xml")
+    row_badge = find_by_id(row_cover, "@+id/row_badge")
+    check(row_badge is not None and a(row_badge, "layout_marginStart") is None
+          and a(row_cover, "paddingStart") == a(secondary, "paddingStart") == "12dp",
+          "interface cover: toutes les lignes doivent être alignées au même retrait")
+
+    # Plus de barre de scroll visible : la liste garde le défilement tactile
+    # mais rend toute la largeur horizontale disponible.
+    passage_list = find_by_id(root, "@+id/widget_passages_list")
+    check(passage_list is not None and a(passage_list, "scrollbars") == "none"
+          and a(passage_list, "paddingEnd") is None,
+          "interface cover: la barre de scroll latérale ne doit plus être affichée")
+
+
+def test_widget_layouts_only_use_remoteviews_safe_views():
+    """Régression v1.7.10 : un <View> espaceur a fait planter l'inflation
+    RemoteViews sur le Cover Screen (« Class not allowed to be inflated »)."""
+    allowed = {
+        "LinearLayout", "RelativeLayout", "FrameLayout", "GridLayout",
+        "TextView", "ImageView", "Button", "ImageButton", "ListView",
+        "GridView", "ProgressBar", "Chronometer", "TextClock",
+    }
+    for layout_path in sorted((RES / "layout").glob("widget_*.xml")):
+        root = parse(layout_path)
+        for node in root.iter():
+            if not isinstance(node.tag, str):
+                continue
+            check(node.tag in allowed,
+                  "RemoteViews: %s utilise une vue interdite (%s)" % (layout_path.name, node.tag))
+
+
+TESTS = [
+    test_transparent_appearance_is_white_shadowed_and_really_transparent,
+    test_cover_transparent_uses_system_sans_family,
+    test_cover_uses_oneui_radius_and_icons,
+    test_cover_transparent_layout_and_actions,
+    test_widget_layouts_only_use_remoteviews_safe_views,
+]

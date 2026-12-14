@@ -840,6 +840,13 @@ def test_cover_new_departure_layout():
     check("@+id/sec_cd" in secondary_ids and "@+id/sec_dest" in secondary_ids
           and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
           "interface cover: la 2e arrivée doit afficher ses minutes à droite")
+    # Toutes les lignes partagent le même retrait de départ : plus de marge
+    # héritée de l'ancienne heure à gauche devant le badge.
+    row_cover = parse(RES / "layout/widget_passage_row_transparent_cover.xml")
+    row_badge = next((n for n in row_cover.iter() if a(n, "id") == "@+id/row_badge"), None)
+    check(row_badge is not None and a(row_badge, "layout_marginStart") is None
+          and a(row_cover, "paddingStart") == a(secondary, "paddingStart") == "12dp",
+          "interface cover: toutes les lignes doivent être alignées au même retrait")
 
     # Plus de barre de scroll visible : la liste garde le défilement tactile
     # mais rend toute la largeur horizontale disponible.

@@ -22,6 +22,10 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
+/** Cible unique si l'intent désigne un widget, sinon tous les widgets du provider. */
+internal fun resolveTargetWidgetIds(targetId: Int, allIds: IntArray): IntArray =
+    if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) intArrayOf(targetId) else allIds
+
 /**
  * Widget Android « Mes arrêts » v3 : miroir de l'interface interne (B1/B2)
  * recomposé pour le FlexWindow du Galaxy Z Flip 7.
@@ -72,11 +76,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             // La découverte du quai opposé peut interroger le référentiel et
             // PRIM : tout le cycle se fait hors du thread principal.
             val allIds = getAllWidgetIds(context, mgr)
-            val ids = if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                intArrayOf(targetId)
-            } else {
-                allIds
-            }
+            val ids = resolveTargetWidgetIds(targetId, allIds)
             val pendingResult = goAsync()
             val appContext = context.applicationContext
             executor.execute {
@@ -102,11 +102,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             action == Constants.ACTION_SELECT_TAB
         ) {
             val allIds = getAllWidgetIds(context, mgr)
-            val ids = if (targetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                intArrayOf(targetId)
-            } else {
-                allIds
-            }
+            val ids = resolveTargetWidgetIds(targetId, allIds)
 
             when (action) {
                 Constants.ACTION_TOGGLE_STOP_PICKER -> {

@@ -54,7 +54,8 @@ android {
 }
 
 dependencies {
-    // L'application reste basée sur le SDK Android standard. JUnit sert uniquement
-    // aux tests JVM de la géométrie du FlexWindow.
+    // L'application reste basée sur le SDK Android standard. Les tests JVM
+    // couvrent la logique pure (versions, formats, cache, parsing, directions).
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

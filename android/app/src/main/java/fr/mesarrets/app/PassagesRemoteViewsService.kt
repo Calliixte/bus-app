@@ -50,6 +50,10 @@ object WidgetPassagesStore {
     }
 }
 
+/** Nombre de badges réellement dessinés avant le badge de dépassement « +N ». */
+internal fun badgeSlotsShown(badges: List<WidgetStopBadge>, maxSlots: Int): List<WidgetStopBadge> =
+    if (badges.size > maxSlots) badges.take(maxSlots - 1) else badges
+
 /**
  * Collection widget Android : une ListView scrollable verticalement dans le
  * widget FlexWindow. En mode passages, trois types de vues composent la même
@@ -397,7 +401,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             // de 8, le dernier emplacement affiche le surplus « +N ».
             val maxSlots = ids.badges.size
             val shown = if (option.badges.size > maxSlots) {
-                option.badges.take(maxSlots - 1)
+                badgeSlotsShown(option.badges, maxSlots)
             } else {
                 option.badges
             }

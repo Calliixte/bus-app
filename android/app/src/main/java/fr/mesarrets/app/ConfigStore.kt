@@ -60,9 +60,7 @@ object ConfigStore {
         prefs.edit().putString(KEY_API_KEY, apiKey.trim()).commit()
     }
 
-    fun getStops(context: Context): List<StopConfig> {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_STOPS, null) ?: Constants.DEFAULT_STOPS_JSON
+    internal fun parseStops(raw: String): List<StopConfig> {
         return try {
             val arr = JSONArray(raw)
             val list = mutableListOf<StopConfig>()
@@ -76,6 +74,12 @@ object ConfigStore {
         } catch (_: Exception) {
             emptyList()
         }
+    }
+
+    fun getStops(context: Context): List<StopConfig> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_STOPS, null) ?: Constants.DEFAULT_STOPS_JSON
+        return parseStops(raw)
     }
 
     fun saveStops(context: Context, stops: List<StopConfig>) {
@@ -130,20 +134,19 @@ object ConfigStore {
         if (body.has("flexMode")) setFlexMode(context, body.optBoolean("flexMode", false))
     }
 
+    internal fun normalizeAppTheme(value: String?): String = when (value) {
+        APP_THEME_LIGHT, APP_THEME_DARK -> value
+        else -> APP_THEME_SYSTEM
+    }
+
     fun getAppTheme(context: Context): String {
         val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_APP_THEME, APP_THEME_SYSTEM)
-        return when (value) {
-            APP_THEME_LIGHT, APP_THEME_DARK -> value
-            else -> APP_THEME_SYSTEM
-        }
+        return normalizeAppTheme(value)
     }
 
     fun setAppTheme(context: Context, theme: String) {
-        val normalized = when (theme) {
-            APP_THEME_LIGHT, APP_THEME_DARK -> theme
-            else -> APP_THEME_SYSTEM
-        }
+        val normalized = normalizeAppTheme(theme)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_APP_THEME, normalized)
@@ -161,20 +164,19 @@ object ConfigStore {
             .apply()
     }
 
+    internal fun normalizeCompactMode(value: String?): String = when (value) {
+        COMPACT_MODE_ON, COMPACT_MODE_OFF -> value
+        else -> COMPACT_MODE_AUTO
+    }
+
     fun getCompactMode(context: Context): String {
         val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_COMPACT_MODE, COMPACT_MODE_AUTO)
-        return when (value) {
-            COMPACT_MODE_ON, COMPACT_MODE_OFF -> value
-            else -> COMPACT_MODE_AUTO
-        }
+        return normalizeCompactMode(value)
     }
 
     fun setCompactMode(context: Context, mode: String) {
-        val normalized = when (mode) {
-            COMPACT_MODE_ON, COMPACT_MODE_OFF -> mode
-            else -> COMPACT_MODE_AUTO
-        }
+        val normalized = normalizeCompactMode(mode)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_COMPACT_MODE, normalized)
@@ -196,17 +198,15 @@ object ConfigStore {
     const val COMPACT_MODE_ON = "on"
     const val COMPACT_MODE_OFF = "off"
 
-    fun getRecentSearches(context: Context): JSONArray {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_RECENT_SEARCHES, "[]") ?: "[]"
+    internal fun parseRecentSearches(raw: String?): JSONArray {
         return try {
-            JSONArray(raw)
+            JSONArray(raw ?: "[]")
         } catch (_: Exception) {
             JSONArray()
         }
     }
 
-    private fun setRecentSearches(context: Context, searches: JSONArray) {
+    internal fun normalizeRecentSearches(searches: JSONArray): JSONArray {
         val clean = JSONArray()
         val seen = mutableSetOf<String>()
         for (index in 0 until searches.length()) {
@@ -215,6 +215,17 @@ object ConfigStore {
             if (value.length >= 3 && seen.add(normalized)) clean.put(value)
             if (clean.length() == 5) break
         }
+        return clean
+    }
+
+    fun getRecentSearches(context: Context): JSONArray {
+        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_RECENT_SEARCHES, "[]")
+        return parseRecentSearches(raw)
+    }
+
+    private fun setRecentSearches(context: Context, searches: JSONArray) {
+        val clean = normalizeRecentSearches(searches)
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_RECENT_SEARCHES, clean.toString())
@@ -382,7 +393,7 @@ object ConfigStore {
      * StopArea (RER/train) : un seul identifiant couvre les 2 sens, `dir` est le seul
      * discriminant → on le conserve (« toutes les lignes — direction X »).
      */
-    private fun applyAllLinesOption(stop: StopConfig, forceAllLines: Boolean): StopConfig {
+    internal fun applyAllLinesOption(stop: StopConfig, forceAllLines: Boolean): StopConfig {
         if (!forceAllLines && !stop.allLines && stop.line.isNotEmpty()) return stop
         val mergedRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
         val isArea = mergedRefs.any { it.contains("StopArea", ignoreCase = true) }
@@ -401,8 +412,7 @@ object ConfigStore {
      * - Regroupement "🚏 <Nom>" (si plusieurs quais portent le même nom)
      * - Chaque arrêt / quai individuel avec un libellé court distinctif.
      */
-    fun getAllTabsForWidget(context: Context): List<Pair<String, String>> {
-        val stops = getStops(context)
+    internal fun buildAllTabs(stops: List<StopConfig>): List<Pair<String, String>> {
         if (stops.isEmpty()) return emptyList()
 
         val tabs = mutableListOf<Pair<String, String>>()
@@ -448,6 +458,9 @@ object ConfigStore {
         return tabs.distinctBy { it.first }
     }
 
+    fun getAllTabsForWidget(context: Context): List<Pair<String, String>> =
+        buildAllTabs(getStops(context))
+
     /**
      * Liste ordonnée des entrées du cycle (identique aux onglets).
      */
@@ -479,7 +492,7 @@ object ConfigStore {
             it.contains("metro", ignoreCase = true)
     } == true
 
-    private fun stopOptionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
+    internal fun stopOptionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
         return stops
             .filter { !it.lineName.isNullOrEmpty() && it.lineName != "Toutes" }
             .distinctBy { it.lineName!!.uppercase() }
@@ -497,7 +510,7 @@ object ConfigStore {
      * (`stoplines|ref`, préchargé par le provider), avec repli sur les seules
      * lignes configurées pour que le premier rendu ne soit jamais vide.
      */
-    private fun optionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
+    internal fun optionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
         val refs = stops.flatMap { listOf(it.ref) + it.refs }
             .filter { it.isNotEmpty() }
             .distinct()
@@ -535,7 +548,7 @@ object ConfigStore {
      * quai/ville est la méta, et la direction n'est conservée en sous-ligne
      * que pour un StopArea (RER/train) où deux sens partagent le même nom.
      */
-    private fun stopOptionTexts(stop: StopConfig): Pair<String, String> {
+    internal fun stopOptionTexts(stop: StopConfig): Pair<String, String> {
         val hint = if (stop.name.contains(" (")) {
             stop.name.substringAfter(" (").removeSuffix(")").trim()
         } else {
@@ -652,11 +665,10 @@ object ConfigStore {
      * la position actuelle sous forme "(indexActif + 1)/total".
      * Permet de faire défiler tous les arrêts en touchant l'onglet de droite/gauche ou le bouton ⇄.
      */
-    fun getVisibleTabsWindow(
-        context: Context,
+    internal fun visibleTabsWindow(
+        allTabs: List<Pair<String, String>>,
         currentStopUid: String?
     ): Pair<List<Pair<String, String>>, String> {
-        val allTabs = getAllTabsForWidget(context)
         if (allTabs.isEmpty()) return emptyList<Pair<String, String>>() to ""
 
         val activeIdx = allTabs.indexOfFirst { it.first == currentStopUid }.let { if (it < 0) 0 else it }
@@ -672,6 +684,12 @@ object ConfigStore {
         val window = listOf(allTabs[prevIdx], allTabs[activeIdx], allTabs[nextIdx])
         return window to counterText
     }
+
+    fun getVisibleTabsWindow(
+        context: Context,
+        currentStopUid: String?
+    ): Pair<List<Pair<String, String>>, String> =
+        visibleTabsWindow(getAllTabsForWidget(context), currentStopUid)
 
     /**
      * Résout l'arrêt associé à un widget :

@@ -192,3 +192,13 @@ data class RawSearchStop(
     val mode: String,
     val town: String
 )
+
+/** Autre quai d'un même arrêt dans le référentiel IDFM (même zone d'arrêts). */
+data class RefZoneStop(
+    val id: String,
+    val name: String,
+    val town: String,
+    val mode: String,
+    val lon: Double,
+    val lat: Double
+)

@@ -103,10 +103,16 @@ def test_cover_quay_cycle_is_autonomous():
     config = CONFIG_STORE_KT.read_text(encoding="utf-8")
     for expected in ("fun cycleNextQuayForWidget", "discoverQuayChoices",
                      "getWidgetOverrideStop", "setWidgetOverrideStop",
-                     "OpenDataClient.search(base)", "StopsService.refDirections",
+                     "OpenDataClient.findOtherQuays", "StopsService.refDirections",
                      "KEY_WIDGET_OVERRIDE_PREFIX"):
         check(expected in config,
               "interface cover: le cycle de quai autonome doit être implémenté (%s)" % expected)
+    check("OpenDataClient.search(base)" not in config,
+          "interface cover: le changement de sens ne doit pas reposer sur une recherche nominale")
+    open_data = (BASE / "app/src/main/java/fr/mesarrets/app/OpenDataClient.kt").read_text(encoding="utf-8")
+    for expected in ("fun findOtherQuays", '"arrets"', '"arrets-lignes"', "zdaid"):
+        check(expected in open_data,
+              "interface cover: découverte des quais par zone d'arrêts attendue (%s)" % expected)
     check('widget_cycle_quay' in (RES / "values/strings.xml").read_text(encoding="utf-8"),
           "interface cover: le libellé du bouton de sens doit exister")
 

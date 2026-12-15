@@ -706,10 +706,13 @@ object ConfigStore {
      * Passe au quai/sens suivant du même arrêt (bouton ⇅ du cover), sans
      * ouvrir le sélecteur et sans toucher aux autres arrêts du cycle.
      *
-     * Si les deux sens figurent dans les arrêts de l'appli, on cycle entre eux.
-     * Sinon, le quai opposé (ou l'autre DirectionRef d'un StopArea) est découvert
-     * à la volée dans le référentiel IDFM puis stocké comme override du widget,
-     * sans modifier la configuration de l'application.
+     * - StopArea (RER/train) : même ref, autre DirectionRef via PRIM.
+     * - StopPoint (bus/tram/métro) : autre quai de la même zone d'arrêts dans
+     *   le référentiel IDFM, desservi par la même ligne (ou partageant une ligne
+     *   en mode « Toutes les lignes »).
+     *
+     * Le résultat est mémorisé comme override du widget si le quai n'est pas
+     * déjà dans les arrêts configurés de l'application.
      */
     fun cycleNextQuayForWidget(context: Context, appWidgetId: Int): StopConfig? {
         val stops = getStops(context)
@@ -718,36 +721,51 @@ object ConfigStore {
         val base = baseStopName(current.name)
         if (base.isEmpty()) return null
 
-        val local = stops.filter {
-            !it.uid.startsWith(PREFIX_ALL_STOP) &&
-                baseStopName(it.name).equals(base, ignoreCase = true)
-        }.distinctBy { it.uid }
-
-        if (local.size >= 2) {
-            val index = local.indexOfFirst { sameQuay(it, current) }
-            val next = if (index >= 0) local[(index + 1) % local.size] else local.first()
-            setWidgetStopUid(context, appWidgetId, next.uid)
-            setWidgetStopPickerOpen(context, appWidgetId, false)
-            setWidgetAllLines(context, appWidgetId, next.allLines || next.line.isEmpty())
-            return resolveStopForWidget(context, appWidgetId)
-        }
-
+        val refs = (current.refs + current.ref).filter { it.isNotEmpty() }.distinct()
+        val isArea = refs.any { it.contains("StopArea", ignoreCase = true) }
+        val allLines = current.allLines || current.line.isEmpty()
         val key = getApiKey(context)
-        val configured = local.firstOrNull()
-        val discovered = discoverQuayChoices(current, base, key)
-        val isArea = (current.refs + current.ref).any {
-            it.contains("StopArea", ignoreCase = true)
-        }
+        val localStops = stops.filter { !it.uid.startsWith(PREFIX_ALL_STOP) }.distinctBy { it.uid }
         val choices = mutableListOf<StopConfig>()
-        // Un StopArea configuré sans direction (« tous sens ») bascule directement
-        // entre ses directions ; un arrêt configuré avec direction ou un quai de
-        // bus revient sur sa configuration d'origine après avoir fait le tour.
-        val keepConfigured = configured != null &&
-            !(isArea && configured.dir == null && discovered.isNotEmpty())
-        if (keepConfigured) choices.add(configured!!)
-        for (candidate in discovered) {
-            if (choices.none { sameQuay(it, candidate) }) choices.add(candidate)
+
+        if (isArea) {
+            // Un StopArea configuré sans direction (« tous sens ») bascule directement
+            // entre ses directions ; un arrêt configuré avec direction revient sur sa
+            // configuration d'origine après avoir fait le tour.
+            val local = localStops.filter { s ->
+                val sRefs = (s.refs + s.ref).filter { it.isNotEmpty() }
+                sRefs.any { refs.contains(it) }
+            }
+            val discovered = discoverQuayChoices(current, base, allLines, key)
+            for (s in local) {
+                if (s.dir == null && discovered.isNotEmpty()) continue
+                if (choices.none { sameQuay(it, s) }) choices.add(s)
+            }
+            for (candidate in discovered) {
+                if (choices.none { sameQuay(it, candidate) }) choices.add(candidate)
+            }
+        } else {
+            // Bus/tram/métro : les autres quais sont ceux de la même zone d'arrêts,
+            // jamais des homonymes trouvés par leur nom dans une autre commune.
+            val discovered = try {
+                discoverQuayChoices(current, base, allLines, key)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val stationRefs = (discovered.map { it.ref } + current.ref)
+                .filter { it.isNotEmpty() }
+                .toSet()
+            val local = localStops.filter { s ->
+                val sRefs = (s.refs + s.ref).filter { it.isNotEmpty() }
+                sRefs.any { stationRefs.contains(it) }
+            }
+            for (candidate in discovered) {
+                val configured = local.firstOrNull { sameTarget(it, candidate) }
+                val choice = configured ?: candidate
+                if (choices.none { sameQuay(it, choice) }) choices.add(choice)
+            }
         }
+
         if (choices.none { sameQuay(it, current) }) choices.add(current)
         if (choices.size < 2) return current
 
@@ -756,8 +774,8 @@ object ConfigStore {
         val next = choices[nextIndex]
         setWidgetStopPickerOpen(context, appWidgetId, false)
         setWidgetAllLines(context, appWidgetId, next.allLines || next.line.isEmpty())
-        if (configured != null && sameQuay(next, configured)) {
-            setWidgetStopUid(context, appWidgetId, configured.uid)
+        if (localStops.any { it.uid == next.uid }) {
+            setWidgetStopUid(context, appWidgetId, next.uid)
         } else {
             setWidgetOverrideStop(context, appWidgetId, next)
         }
@@ -768,19 +786,31 @@ object ConfigStore {
         a.ref == b.ref && (a.dir ?: "") == (b.dir ?: "")
 
     /**
+     * Même quai et même mode (ligne unique ou toutes lignes) : évite de basculer
+     * vers la carte d'une autre ligne configurée sur le même quai.
+     */
+    private fun sameTarget(configured: StopConfig, target: StopConfig): Boolean {
+        if (!sameQuay(configured, target)) return false
+        val configuredAll = configured.allLines || configured.line.isEmpty()
+        val targetAll = target.allLines || target.line.isEmpty()
+        return configuredAll == targetAll && (targetAll || configured.line == target.line)
+    }
+
+    /**
      * Découvre les autres quais / sens du même arrêt :
      * - StopArea (RER/train) : même ref, autres DirectionRef via PRIM ;
-     * - StopPoint (bus/tram/métro) : autres stop_id du même nom via le
-     *   référentiel open data, enrichis des destinations si une clé existe.
+     * - StopPoint (bus/tram/métro) : autres quais de la même zone d'arrêts
+     *   du référentiel IDFM (`arrets` / `arrets-lignes`), enrichis des
+     *   destinations PRIM si une clé existe.
      */
     private fun discoverQuayChoices(
         current: StopConfig,
         base: String,
+        allLines: Boolean,
         key: String
     ): List<StopConfig> {
         val refs = (current.refs + current.ref).filter { it.isNotEmpty() }.distinct()
         val isArea = refs.any { it.contains("StopArea", ignoreCase = true) }
-        val allLines = current.allLines || current.line.isEmpty()
 
         if (isArea) {
             val rd = if (key.isEmpty()) RefDirs() else try {
@@ -809,23 +839,15 @@ object ConfigStore {
                 }
         }
 
-        val raw = try {
-            OpenDataClient.search(base)
+        val candidates = try {
+            OpenDataClient.findOtherQuays(current.ref, if (allLines) null else current.line)
         } catch (_: Exception) {
             emptyList()
         }
-        val candidates = raw
-            .filter { it.ref.isNotEmpty() && it.ref != current.ref }
-            .filter {
-                it.name.equals(base, ignoreCase = true) ||
-                    baseStopName(it.name).equals(base, ignoreCase = true)
-            }
-            .filter { allLines || current.line.isEmpty() || it.line == current.line }
-            .distinctBy { it.ref }
-            .sortedBy { it.stopCode }
         return candidates.map { r ->
+            val ref = "STIF:StopPoint:Q:${r.id}:"
             val rd = if (key.isEmpty()) RefDirs() else try {
-                StopsService.refDirections(r.ref, key)
+                StopsService.refDirections(ref, key)
             } catch (_: Exception) {
                 RefDirs()
             }
@@ -834,19 +856,19 @@ object ConfigStore {
             val label = if (dests.isNotEmpty()) {
                 "→ " + dests.joinToString(" · ")
             } else {
-                "Quai ${r.stopCode}"
+                "Quai ${r.id}"
             }
             StopConfig(
-                uid = "QUAY:${r.ref}:${current.line}",
-                ref = r.ref,
-                refs = listOf(r.ref),
+                uid = "QUAY:$ref:${current.line}",
+                ref = ref,
+                refs = listOf(ref),
                 line = if (allLines) "" else current.line,
                 allLines = allLines,
                 dir = null,
                 name = "$base ($label)",
                 lineName = if (allLines) "Toutes" else current.lineName,
-                mode = r.mode.ifEmpty { current.mode ?: "" },
-                town = r.town.ifEmpty { current.town ?: "" }
+                mode = current.mode?.ifEmpty { r.mode } ?: r.mode,
+                town = current.town?.ifEmpty { r.town } ?: r.town
             )
         }
     }

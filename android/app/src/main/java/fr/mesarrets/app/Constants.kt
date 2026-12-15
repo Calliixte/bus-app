@@ -10,6 +10,7 @@ object Constants {
 
     const val PRIM_CACHE_TTL_MS = 30_000L
     const val LINE_CACHE_TTL_MS = 86_400_000L
+    const val ZONE_CACHE_TTL_MS = 86_400_000L
     const val DIRS_CACHE_TTL_MS = 60_000L
 
     const val ACTION_REFRESH_WIDGET = "fr.mesarrets.app.ACTION_REFRESH_WIDGET"

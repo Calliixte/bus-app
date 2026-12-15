@@ -567,14 +567,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     11f
                 )
                 views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
-                views.setTextColor(
-                    R.id.widget_glance_unit,
-                    WidgetAppearance.primaryText(appearance)
-                )
                 if (nextArrival == null) {
                     views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
                     views.setTextViewText(R.id.widget_glance_value, "—")
-                    views.setTextViewText(R.id.widget_glance_unit, "")
+                    views.setViewVisibility(R.id.widget_glance_unit, View.GONE)
                     views.setTextViewTextSize(
                         R.id.widget_glance_value,
                         TypedValue.COMPLEX_UNIT_SP,
@@ -584,17 +580,21 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     val (value, unit) = WidgetFormat.glanceParts(nextArrival.t)
                     views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
                     views.setTextViewText(R.id.widget_glance_value, value)
-                    views.setTextViewText(R.id.widget_glance_unit, unit)
+                    // L'apostrophe est remplacée par la Virgule tracée écho animée.
+                    if (unit == "'") {
+                        views.setViewVisibility(R.id.widget_glance_unit, View.VISIBLE)
+                        views.setImageViewResource(
+                            R.id.widget_glance_unit,
+                            R.drawable.widget_countdown_motif_anim
+                        )
+                    } else {
+                        views.setViewVisibility(R.id.widget_glance_unit, View.GONE)
+                    }
                     if (oneuiCover) {
                         views.setTextViewTextSize(
                             R.id.widget_glance_value,
                             TypedValue.COMPLEX_UNIT_SP,
                             if (value == "À quai") 22f else if (unit == "'") 48f else 36f
-                        )
-                        views.setTextViewTextSize(
-                            R.id.widget_glance_unit,
-                            TypedValue.COMPLEX_UNIT_SP,
-                            22f
                         )
                     } else {
                         views.setTextViewTextSize(

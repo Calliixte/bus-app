@@ -80,7 +80,7 @@ def test_cover_transparent_uses_system_sans_family():
 
     expected_ids = {
         "widget_bus_cover_transparent.xml": (
-            "widget_glance_badge", "widget_glance_value", "widget_glance_unit",
+            "widget_glance_badge", "widget_glance_value",
             "widget_stop_name", "widget_subtitle", "widget_empty",
         ),
         "widget_hero_transparent_cover.xml": (
@@ -166,9 +166,6 @@ def test_cover_uses_oneui_radius_and_icons():
     assert_action_button(cover, "widget_btn_switch", "ic_oneui_swap")
     assert_action_button(cover, "widget_btn_quay", "ic_oneui_direction")
     assert_action_button(cover, "widget_btn_refresh", "ic_oneui_refresh")
-    unit = find_by_id(cover, "@+id/widget_glance_unit")
-    check(unit is not None and a(unit, "letterSpacing") == "0.04",
-          "One UI: l'unité doit utiliser un espacement de label")
     stop = find_by_id(cover, "@+id/widget_stop_name")
     check(stop is not None and a(stop, "letterSpacing") == "0.07",
           "One UI: le surtitre doit utiliser un espacement de surtitre")
@@ -219,8 +216,13 @@ def test_cover_transparent_layout_and_actions():
           and a(badge, "layout_height") == "40dp",
           "F1: le panneau de ligne doit rester 40 × 40 dp")
     unit = find_by_id(root, "@+id/widget_glance_unit")
-    check(unit is not None and a(unit, "text") == "'" and a(unit, "textColor") == "#FFFFFF",
-          "interface cover: l'unité doit être une apostrophe blanche")
+    check(unit is not None and unit.tag == "ImageView"
+          and a(unit, "layout_width") == "20dp" and a(unit, "layout_height") == "20dp"
+          and a(unit, "src") == "@drawable/widget_countdown_motif_anim"
+          and a(unit, "layout_gravity") == "top"
+          and a(unit, "layout_marginTop") == "1dp",
+          "interface cover: l'unité doit porter la Virgule tracée écho animée "
+          "(taille 20 dp, hauteur validée)")
 
     for filename, hour_id, cd_id in (
         ("widget_hero_transparent_cover.xml", "hero_hm", "hero_cd"),
@@ -232,15 +234,29 @@ def test_cover_transparent_layout_and_actions():
         check(hour is not None and a(hour, "visibility") == "gone",
               "interface cover: %s ne doit plus afficher l'heure à gauche" % hour_id)
         if cd_id != "hero_cd":
+            side = "sec" if cd_id == "sec_cd" else "row"
+            box = find_by_id(layout, "@+id/%s_cd_box" % side)
+            check(box is not None and a(box, "layout_width") == "58dp"
+                  and a(box, "gravity") == "end|top",
+                  "interface cover: %s doit aligner nombre + motif à droite" % cd_id)
             cd = find_by_id(layout, "@+id/" + cd_id)
-            check(cd is not None and a(cd, "layout_width") == "58dp"
-                  and a(cd, "gravity") == "end",
-                  "interface cover: %s doit afficher HH:MM aligné à droite" % cd_id)
+            check(cd is not None and cd.tag == "TextView"
+                  and a(cd, "textSize") in ("14sp", "16sp"),
+                  "interface cover: %s doit rester le nombre du décompte" % cd_id)
+            motif = find_by_id(layout, "@+id/%s_cd_motif" % side)
+            check(motif is not None and motif.tag == "ImageView"
+                  and a(motif, "layout_width") == "11dp"
+                  and a(motif, "layout_height") == "11dp"
+                  and a(motif, "src") == "@drawable/widget_countdown_motif_anim",
+                  "interface cover: %s_motif doit afficher la Virgule tracée écho "
+                  "en 11 dp à la place de l'apostrophe" % side)
+            check(a(motif, "layout_marginTop") == "2.5dp",
+                  "interface cover: hauteur validée du motif de ligne (décalage 4,5 dp)")
 
     # Régression 2e arrivée : les minutes doivent être à droite, après la destination.
     secondary = parse(RES / "layout/widget_secondary_transparent_cover.xml")
     secondary_ids = [a(n, "id") for n in secondary.iter() if a(n, "id")]
-    check("@+id/sec_cd" in secondary_ids and "@+id/sec_dest" in secondary_ids
+    check("@+id/sec_cd_box" in secondary_ids and "@+id/sec_dest" in secondary_ids
           and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
           "interface cover: la 2e arrivée doit afficher ses minutes à droite")
     # Toutes les lignes partagent le même retrait de départ : plus de marge
@@ -276,10 +292,46 @@ def test_widget_layouts_only_use_remoteviews_safe_views():
                   "RemoteViews: %s utilise une vue interdite (%s)" % (layout_path.name, node.tag))
 
 
+def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
+    """Le motif validé (taille en-tête 20 dp / lignes 11 dp, hauteurs réglées)
+    remplace toutes les apostrophes du cover : en-tête + lignes + secondaire."""
+    anim = parse(RES / "drawable/widget_countdown_motif_anim.xml")
+    items = [n for n in list(anim) if isinstance(n.tag, str)]
+    check(anim.tag == "animation-list" and a(anim, "oneshot") == "false"
+          and len(items) == 16
+          and all(a(it, "duration") == "150" for it in items),
+          "motif: la Virgule tracée écho doit être une boucle de 16 images / 2,4 s")
+    first_frame = parse(RES / "drawable/widget_countdown_motif_f01.xml")
+    check(first_frame.tag == "vector"
+          and a(first_frame, "viewportWidth") == "24"
+          and a(first_frame, "viewportHeight") == "24"
+          and len(first_frame.findall("path")) == 3,
+          "motif: l'image de repli doit contenir les trois tracés (principale, écho, onde)")
+
+    provider = kt()
+    for expected in ("R.drawable.widget_countdown_motif_anim",
+                     "unit == \"'\"", "R.id.widget_glance_unit",
+                     "setViewVisibility(R.id.widget_glance_unit, View.GONE)"):
+        check(expected in provider,
+              "motif: le provider doit remplacer l'apostrophe de l'en-tête (%s)" % expected)
+
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    for expected in ("WidgetFormat.coverCountdownParts",
+                     "R.id.sec_cd_motif", "R.id.row_cd_motif",
+                     "R.drawable.widget_countdown_motif_anim"):
+        check(expected in service,
+              "motif: les lignes du cover doivent remplacer l'apostrophe (%s)" % expected)
+    fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
+    check("fun coverCountdownParts" in fmt and "\"À quai\" to false" in fmt
+          and "value >= 31 -> hm(isoTime) to false" in fmt,
+          "motif: le format cover doit exposer nombre + drapeau du motif")
+
+
 TESTS = [
     test_transparent_appearance_is_white_shadowed_and_really_transparent,
     test_cover_transparent_uses_system_sans_family,
     test_cover_uses_oneui_radius_and_icons,
     test_cover_transparent_layout_and_actions,
+    test_cover_virgule_tracee_echo_replaces_all_apostrophes,
     test_widget_layouts_only_use_remoteviews_safe_views,
 ]

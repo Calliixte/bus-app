@@ -217,7 +217,21 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 "setBackgroundResource",
                 WidgetAppearance.secondaryBackground(glassMode)
             )
-            rv.setTextViewText(R.id.sec_cd, cd)
+            if (oneuiCover) {
+                val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
+                rv.setTextViewText(R.id.sec_cd, cdText)
+                if (showMotif) {
+                    rv.setViewVisibility(R.id.sec_cd_motif, View.VISIBLE)
+                    rv.setImageViewResource(
+                        R.id.sec_cd_motif,
+                        R.drawable.widget_countdown_motif_anim
+                    )
+                } else {
+                    rv.setViewVisibility(R.id.sec_cd_motif, View.GONE)
+                }
+            } else {
+                rv.setTextViewText(R.id.sec_cd, cd)
+            }
             rv.setTextColor(
                 R.id.sec_cd,
                 if (soon) WidgetAppearance.urgentText(glassMode)
@@ -263,7 +277,21 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setTextColor(R.id.row_hm, WidgetAppearance.secondaryText(glassMode))
             rv.setTextViewText(R.id.row_dest, "→ " + a.dest.ifEmpty { "—" })
             rv.setTextColor(R.id.row_dest, WidgetAppearance.primaryText(glassMode))
-            rv.setTextViewText(R.id.row_cd, cd)
+            if (oneuiCover) {
+                val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
+                rv.setTextViewText(R.id.row_cd, cdText)
+                if (showMotif) {
+                    rv.setViewVisibility(R.id.row_cd_motif, View.VISIBLE)
+                    rv.setImageViewResource(
+                        R.id.row_cd_motif,
+                        R.drawable.widget_countdown_motif_anim
+                    )
+                } else {
+                    rv.setViewVisibility(R.id.row_cd_motif, View.GONE)
+                }
+            } else {
+                rv.setTextViewText(R.id.row_cd, cd)
+            }
             rv.setTextColor(
                 R.id.row_cd,
                 when {
@@ -472,6 +500,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
                 setTextColor(R.id.row_dest, WidgetAppearance.secondaryText(glassMode))
                 setTextViewText(R.id.row_cd, "")
+                if (oneuiCover) setViewVisibility(R.id.row_cd_motif, View.GONE)
             }
         }
 

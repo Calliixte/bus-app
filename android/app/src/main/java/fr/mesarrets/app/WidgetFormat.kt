@@ -68,6 +68,20 @@ object WidgetFormat {
         }
     }
 
+    /**
+     * Variante pour le cover transparent : le nombre et le drapeau « motif »
+     * remplacent l'apostrophe (Virgule tracée écho). Le motif n'est affiché
+     * que de 1 à 30 min ; l'heure exacte et « À quai » restent du texte seul.
+     */
+    fun coverCountdownParts(isoTime: String): Pair<String, Boolean> {
+        val value = minutes(isoTime)
+        return when {
+            value <= 0 -> "À quai" to false
+            value >= 31 -> hm(isoTime) to false
+            else -> value.toString() to true
+        }
+    }
+
     /** Urgence visuelle : même seuil que la timeline historique (≤ 3 min). */
     fun isSoon(isoTime: String): Boolean = minutes(isoTime) in 0..3
 

@@ -56,19 +56,18 @@
                 android:textSize="48sp"
                 android:textStyle="bold" />
 
-            <TextView
+            <!-- Virgule tracée écho — réglage validé : taille 20 dp, remontée à 1 dp
+                 du haut du topbar (décalage −2 dp par rapport à la référence 3 dp). -->
+            <ImageView
                 android:id="@+id/widget_glance_unit"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top"
                 android:layout_marginStart="2dp"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.04"
-                android:maxLines="1"
-                android:text="'"
-                android:textColor="#FFFFFF"
-                android:textSize="22sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="1dp"
+                android:contentDescription="@null"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_countdown_motif_anim" />
 
             <LinearLayout
                 android:layout_width="0dp"

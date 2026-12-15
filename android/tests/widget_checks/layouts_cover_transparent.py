@@ -6,15 +6,18 @@ from .common import (
 )
 
 
-def test_transparent_appearance_is_white_shadowed_and_really_transparent():
+def test_transparent_appearance_is_white_shadowed_and_home_frosted():
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     for expected in (
         "GLASS, GLASS_LIGHT, TRANSPARENT -> mode",
         "R.layout.widget_bus_cover_transparent", "R.layout.widget_bus_transparent",
         "R.layout.widget_hero_transparent", "R.layout.widget_secondary_transparent",
         "R.layout.widget_passage_row_transparent",
-        "R.drawable.widget_screen_bg_transparent", "R.drawable.widget_row_bg_transparent",
+        "R.drawable.widget_screen_bg_transparent",
+        "R.drawable.widget_row_bg_transparent",
         "R.drawable.widget_icon_btn_transparent", "fun usesWhiteText",
+        "const val TRANSPARENT_HOME_TINT = 0x4D101820",
+        "fun transparentHomeTint(): Int = TRANSPARENT_HOME_TINT",
     ):
         check(expected in appearance, "apparence transparente: référence absente (%s)" % expected)
 
@@ -61,9 +64,68 @@ def test_transparent_appearance_is_white_shadowed_and_really_transparent():
     check("<stroke" not in icon_bg and "#00000000" in icon_bg,
           "lisibilité renforcée: les boutons doivent être transparents sans liseré")
 
+    home_root = parse(RES / "layout/widget_bus_transparent.xml")
+    cover_root = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    check(home_root.tag == "FrameLayout" and a(home_root, "background") == "#4D101820",
+          "apparence transparente: l'accueil doit porter une couleur semi-transparente "
+          "(alpha 77) lisible par One UI pour le flou natif")
+    overlay = find_by_id(home_root, "@+id/widget_frost_overlay")
+    check(overlay is not None and overlay.tag == "FrameLayout"
+          and a(overlay, "background") == "@drawable/widget_screen_bg_transparent_frost",
+          "apparence transparente: l'accueil doit superposer l'overlay dépoli (FrameLayout RemoteViews)")
+    content = find_by_id(home_root, "@+id/widget_content")
+    check(content is not None and content.tag == "LinearLayout",
+          "apparence transparente: le contenu de l'accueil doit être dans widget_content "
+          "(padding déporté pour que le voile couvre toute la surface)")
+    check(a(cover_root, "background") == "@drawable/widget_screen_bg_transparent",
+          "apparence transparente: le cover doit rester réellement transparent")
+
     root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
     check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,
-          "apparence transparente: aucun voile global, dégradé ou liseré ne doit assombrir le wallpaper")
+          "apparence transparente: le fond du cover ne doit ni voile, ni dégradé, ni liseré")
+
+    frost_bg = (RES / "drawable/widget_screen_bg_transparent_frost.xml").read_text(
+        encoding="utf-8")
+    for expected in ("gradient", "stroke", "#2EFFFFFF", "#38FFFFFF",
+                     "@drawable/widget_frost_grain", "tileMode=\"repeat\"",
+                     "android:radius=\"24dp\""):
+        check(expected in frost_bg,
+              "apparence transparente: voile dépoli incomplet (%s)" % expected)
+    for forbidden in ("#57162028", "#4D10181F", "#470A1015"):
+        check(forbidden not in frost_bg,
+              "apparence transparente: l'overlay ne doit pas porter le voile sombre "
+              "(la teinte de la racine active le flou One UI) : %s" % forbidden)
+    check((RES / "drawable-nodpi/widget_frost_grain.png").is_file(),
+          "apparence transparente: la texture de grain doit être fournie")
+    check("TRANSPARENT -> R.drawable.widget_screen_bg_transparent" in appearance,
+          "apparence transparente: rootBackground reste transparent (teinte posée par le provider)")
+
+    provider_xml = (RES / "xml/bus_widget_info.xml").read_text(encoding="utf-8")
+    for expected in ('xmlns:app="http://schemas.android.com/apk/res-auto"',
+                     'app:widgetStyle="colorful"',
+                     'app:widgetSize="small|wideSmall|medium|large|extraLarge|extraLargeLong"'):
+        check(expected in provider_xml,
+              "flou One UI: déclaration provider absente (%s)" % expected)
+    attrs = (RES / "values/attrs.xml").read_text(encoding="utf-8")
+    for expected in ('<attr name="widgetStyle" format="integer">',
+                     '<flag name="colorful" value="0x1" />',
+                     '<attr name="widgetSize" format="integer">',
+                     '<flag name="small" value="0x2" />',
+                     '<flag name="extraLargeLong" value="0x40" />'):
+        check(expected in attrs,
+              "flou One UI: attribut Samsung absent (%s)" % expected)
+    provider = kt()
+    for expected in ("WidgetAppearance.isTransparent(appearance)", "transparentHome =",
+                     'setBackgroundColor', "WidgetAppearance.transparentHomeTint()",
+                     "R.id.widget_content", "setViewOutlinePreferredRadius",
+                     "WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP",
+                     "Build.VERSION_CODES.S"):
+        check(expected in provider,
+              "flou One UI: le provider doit poser la teinte, l'arrondi et le padding (%s)"
+              % expected)
+    check("const val TRANSPARENT_HOME_RADIUS_DP = 24f" in appearance,
+          "flou One UI: le rayon du voile dépoli doit être de 24 dp")
+
     row_bg = parse(RES / "drawable/widget_row_bg_transparent.xml")
     check(row_bg.tag == "layer-list" and len(list(row_bg)) == 1
           and "#40FFFFFF" in (RES / "drawable/widget_row_bg_transparent.xml").read_text(encoding="utf-8"),
@@ -397,7 +459,7 @@ def test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures():
 
 
 TESTS = [
-    test_transparent_appearance_is_white_shadowed_and_really_transparent,
+    test_transparent_appearance_is_white_shadowed_and_home_frosted,
     test_cover_transparent_uses_system_sans_family,
     test_cover_uses_oneui_radius_and_icons,
     test_cover_transparent_layout_and_actions,

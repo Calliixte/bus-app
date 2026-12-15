@@ -99,7 +99,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="6dp"
-                android:text="Transparent affiche un texte blanc avec une légère ombre, sans fond global. Les départs sont retirés de 8 dp. Le verre est teinté ; aucun flou d’arrière-plan n’est disponible pour les widgets Android."
+                android:text="Transparent affiche un texte blanc avec une légère ombre. Sur l'écran d'accueil, le lanceur One UI 7+ floute le wallpaper derrière un voile dépoli translucide (teinte, brume, grain) ; les autres lanceurs gardent le voile sans flou. Le cover reste sans fond."
                 android:textColor="@color/mute"
                 android:textSize="13sp" />
 

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overlay dépoli de l'accueil transparent. Il se superpose au flou natif du
+  lanceur One UI (ou, sur un autre lanceur, à la teinte semi-transparente de
+  widget_bus_transparent.xml). Pas de voile sombre ici : la couleur de la
+  racine s'en charge et doit rester lisible par One UI Home (alpha 1..254).
+  Brume lumineuse, grain fin et liseré donnent la texture du verre dépoli.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Brume lumineuse en haut : imite la diffusion de la lumière dans le verre. -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.5"
+                android:centerY="0.0"
+                android:gradientRadius="260dp"
+                android:startColor="#2EFFFFFF"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <!-- Reflet bas-droit, très discret. -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.96"
+                android:centerY="1.0"
+                android:gradientRadius="180dp"
+                android:startColor="#12FFFFFF"
+                android:endColor="#00FFFFFF" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <!-- Grain de verre dépoli : texture fine, répétée, sans teinte. -->
+    <item>
+        <bitmap
+            android:filter="false"
+            android:src="@drawable/widget_frost_grain"
+            android:tileMode="repeat" />
+    </item>
+    <!-- Liseré périphérique. -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#00000000" />
+            <stroke
+                android:width="1dp"
+                android:color="#38FFFFFF" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+</layer-list>

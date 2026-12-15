@@ -3,15 +3,30 @@ package fr.mesarrets.app
 import android.graphics.Color
 
 /**
- * Per-widget surface choice. Translucent RemoteViews cannot blur the wallpaper.
- * TRANSPARENT removes the global surface and uses white text with a static XML
- * shadow; glass modes keep a dark tint, a thin rim and high-contrast foregrounds.
+ * Per-widget surface choice. Translucent RemoteViews cannot blur the wallpaper
+ * themselves. On One UI 7+, the Samsung launcher blurs the wallpaper behind a
+ * widget when the root view carries @android:id/background, its background is a
+ * semi-transparent ColorDrawable (alpha 1..254), and the provider declares
+ * widgetStyle="colorful" + widgetSize. TRANSPARENT uses that native blur on the
+ * home screen, with a local frosted overlay (haze, grain, rim) and a dark tint;
+ * the cover stays really clear. Other launchers fall back to the same tint and
+ * overlay without blur. Glass modes keep a darker tint and high-contrast text.
  */
 object WidgetAppearance {
     const val CLASSIC = 0
     const val GLASS = 1
     const val GLASS_LIGHT = 2
     const val TRANSPARENT = 3
+
+    /**
+     * Teinte de l'accueil transparent : alpha 77 (30 %), dans la plage 1..254
+     * exigée par One UI Home pour activer le flou natif. Le fond est assez
+     * sombre pour garder le texte blanc lisible sur un wallpaper clair.
+     */
+    const val TRANSPARENT_HOME_TINT = 0x4D101820
+
+    /** Rayon des coins du voile dépoli, aligné sur le liseré du drawable. */
+    const val TRANSPARENT_HOME_RADIUS_DP = 24f
 
     fun normalize(mode: Int): Int = when (mode) {
         GLASS, GLASS_LIGHT, TRANSPARENT -> mode
@@ -64,6 +79,8 @@ object WidgetAppearance {
         if (isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair
 
     fun rootBackground(cover: Boolean, mode: Int): Int = when (normalize(mode)) {
+        // L'accueil transparent ne passe pas par cette ressource : applyRootChrome
+        // pose une couleur semi-transparente pour activer le flou natif One UI.
         TRANSPARENT -> R.drawable.widget_screen_bg_transparent
         GLASS -> if (cover) R.drawable.widget_screen_bg_cover_glass
         else R.drawable.widget_screen_bg_glass
@@ -71,6 +88,9 @@ object WidgetAppearance {
         else R.drawable.widget_screen_bg_glass_light
         else -> if (cover) R.drawable.widget_screen_bg_cover else R.drawable.widget_screen_bg
     }
+
+    /** Teinte semi-transparente de l'accueil transparent, lue par One UI Home. */
+    fun transparentHomeTint(): Int = TRANSPARENT_HOME_TINT
 
     fun rowBackground(mode: Int): Int = when (normalize(mode)) {
         TRANSPARENT -> R.drawable.widget_row_bg_transparent

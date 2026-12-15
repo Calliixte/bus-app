@@ -40,20 +40,36 @@ object StopsService {
         key: String,
         maxRows: Int = 6,
         horizonMinutes: Int = 0
+    ): StopDepartureResult = departuresWith(
+        stop = stop,
+        maxRows = maxRows,
+        horizonMinutes = horizonMinutes,
+        nowMs = System.currentTimeMillis(),
+        fetchVisits = { ref -> PrimClient.visitsOf(ref, key) },
+        fetchLineInfo = { id -> OpenDataClient.lineInfo(id) }
+    )
+
+    /** Cœur testable de [departures] : dépendances réseau et horloge injectées. */
+    internal fun departuresWith(
+        stop: StopConfig,
+        maxRows: Int = 6,
+        horizonMinutes: Int = 0,
+        nowMs: Long = System.currentTimeMillis(),
+        fetchVisits: (String) -> List<MonitoredVisit>,
+        fetchLineInfo: (String) -> LineInfo
     ): StopDepartureResult {
         val isAllLines = stop.allLines || stop.line.isEmpty()
         val wide = horizonMinutes > 0
-        val nowMs = System.currentTimeMillis()
         val endMs = nowMs + horizonMinutes * 60_000L
         val targetRefs = (stop.refs + stop.ref).filter { it.isNotEmpty() }.distinct()
 
         val allVisits = mutableListOf<MonitoredVisit>()
         for (ref in targetRefs) {
-            var vs = PrimClient.visitsOf(ref, key)
+            var vs = fetchVisits(ref)
             if (vs.isEmpty()) {
                 val alt = PrimClient.altRef(ref)
                 if (alt != null) {
-                    vs = PrimClient.visitsOf(alt, key)
+                    vs = fetchVisits(alt)
                 }
             }
             allVisits.addAll(vs)
@@ -70,7 +86,7 @@ object StopsService {
         }
 
         val dirs = mine.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
-        val cutoff = System.currentTimeMillis() - 60_000L
+        val cutoff = nowMs - 60_000L
 
         // Le filtre « sens » s'applique aussi en mode « Toutes les lignes » sur un
         // StopArea RER/train (un seul identifiant pour les 2 sens). Sur un StopPoint
@@ -133,7 +149,7 @@ object StopsService {
         val lineInfoMap = mutableMapOf<String, LineInfo>()
         for (lid in selectedCandidates.map { it.lineId }.filter { WORD_REGEX.matches(it) }.distinct()) {
             try {
-                lineInfoMap[lid] = OpenDataClient.lineInfo(lid)
+                lineInfoMap[lid] = fetchLineInfo(lid)
             } catch (_: Exception) {
                 // repli sur l'identifiant brut
             }
@@ -197,28 +213,33 @@ object StopsService {
                     val alt = PrimClient.altRef(ref)
                     if (alt != null) vs = PrimClient.visitsOf(alt, key)
                 }
-                fun destsOf(list: List<MonitoredVisit>) =
-                    list.map { PrimClient.destOf(it) }.filter { it.isNotEmpty() }.distinct().take(2)
-                fun dirsOf(list: List<MonitoredVisit>) =
-                    list.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
-
-                val dirs = dirsOf(vs)
-                val byDir = dirs.map { d -> DirInfo(d, destsOf(vs.filter { PrimClient.dirKey(it) == d })) }
-                val perLine = vs.map { it.lineId }.filter { WORD_REGEX.matches(it) }.distinct()
-                    .associateWith { lid ->
-                        val lv = vs.filter { it.lineId == lid }
-                        val ldirs = dirsOf(lv)
-                        LineDirs(
-                            dirs = ldirs,
-                            dests = destsOf(lv),
-                            byDir = ldirs.map { d -> DirInfo(d, destsOf(lv.filter { PrimClient.dirKey(it) == d })) }
-                        )
-                    }
-                RefDirs(dirs = dirs, dests = destsOf(vs), byDir = byDir, perLine = perLine)
+                buildRefDirs(vs)
             } catch (_: Exception) {
                 RefDirs()
             }
         }
+    }
+
+    /** Agrège les sens/destinations d'un ensemble de passages, sans réseau. */
+    internal fun buildRefDirs(visits: List<MonitoredVisit>): RefDirs {
+        fun destsOf(list: List<MonitoredVisit>) =
+            list.map { PrimClient.destOf(it) }.filter { it.isNotEmpty() }.distinct().take(2)
+        fun dirsOf(list: List<MonitoredVisit>) =
+            list.map { PrimClient.dirKey(it) }.filter { it.isNotEmpty() }.distinct().sorted()
+
+        val dirs = dirsOf(visits)
+        val byDir = dirs.map { d -> DirInfo(d, destsOf(visits.filter { PrimClient.dirKey(it) == d })) }
+        val perLine = visits.map { it.lineId }.filter { WORD_REGEX.matches(it) }.distinct()
+            .associateWith { lid ->
+                val lv = visits.filter { it.lineId == lid }
+                val ldirs = dirsOf(lv)
+                LineDirs(
+                    dirs = ldirs,
+                    dests = destsOf(lv),
+                    byDir = ldirs.map { d -> DirInfo(d, destsOf(lv.filter { PrimClient.dirKey(it) == d })) }
+                )
+            }
+        return RefDirs(dirs = dirs, dests = destsOf(visits), byDir = byDir, perLine = perLine)
     }
 
     /**

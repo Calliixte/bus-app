@@ -36,8 +36,23 @@ class UpdateVersionTest {
     }
 
     @Test
+    fun `un ecart uniquement sur le numero de patch est detecte`() {
+        assertTrue(UpdateVersion.isNewer("v1.2.3", "1.2.0"))
+        assertFalse(UpdateVersion.isNewer("v1.2.0", "1.2.3"))
+        assertFalse(UpdateVersion.isNewer("v1.2.3", "v1.2.3"))
+    }
+
+    @Test
+    fun `une version courante invalide est refusee`() {
+        assertFalse(UpdateVersion.isNewer("v1.2.3", "not-a-version"))
+        assertFalse(UpdateVersion.isNewer("v1.2.3", ""))
+        assertFalse(UpdateVersion.isNewer("v1.2.3", "v1.2"))
+    }
+
+    @Test
     fun `le nom de asset reste celui de la release standard`() {
         assertEquals("mes-arrets-standard-v1.6.0.apk", UpdateVersion.assetName("v1.6.0"))
         assertNull(UpdateVersion.assetName("main"))
+        assertNull(UpdateVersion.assetName("v1.2"))
     }
 }

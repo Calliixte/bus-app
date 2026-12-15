@@ -97,7 +97,7 @@ object OpenDataClient {
         }
     }
 
-    private fun parseLineInfo(id: String, r: JSONObject): LineInfo {
+    internal fun parseLineInfo(id: String, r: JSONObject): LineInfo {
         val rawColor = r.optString("colourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#667785" }
         val rawText = r.optString("textcolourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#ffffff" }
         val pictoUrl = r.optJSONObject("picto")?.optString("url", "") ?: ""
@@ -287,6 +287,11 @@ object OpenDataClient {
         // pour lister TOUTES les lignes d'un quai dans les boutons « Toutes les lignes — par sens ».
         val urlStr = "${Constants.OPEN_DATA_BASE_URL}arrets-lignes/records?limit=100&where=$whereClause"
         val json = fetchJson(urlStr)
+        return parseRawSearchStops(json)
+    }
+
+    /** Extraction pure des résultats de recherche, testable sans réseau. */
+    internal fun parseRawSearchStops(json: JSONObject): List<RawSearchStop> {
         val results = json.optJSONArray("results") ?: return emptyList()
 
         val list = mutableListOf<RawSearchStop>()

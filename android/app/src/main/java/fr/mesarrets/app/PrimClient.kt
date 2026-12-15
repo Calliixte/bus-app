@@ -14,9 +14,13 @@ import java.net.URLEncoder
 object PrimClient {
     private val STOP_POINT_REGEX = Regex("^STIF:StopPoint:Q:(\\d+):$")
 
-    fun visitsOf(ref: String, key: String): List<MonitoredVisit> {
+    internal fun buildMonitoringUrl(ref: String): String {
         val encodedRef = URLEncoder.encode(ref, "UTF-8")
-        val urlStr = "${Constants.PRIM_BASE_URL}?MonitoringRef=$encodedRef"
+        return "${Constants.PRIM_BASE_URL}?MonitoringRef=$encodedRef"
+    }
+
+    fun visitsOf(ref: String, key: String): List<MonitoredVisit> {
+        val urlStr = buildMonitoringUrl(ref)
 
         val json = Cache.cached(urlStr, Constants.PRIM_CACHE_TTL_MS) {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
@@ -41,6 +45,11 @@ object PrimClient {
             }
         }
 
+        return parseVisits(json)
+    }
+
+    /** Extraction pure de la réponse stop-monitoring, testable sans réseau. */
+    internal fun parseVisits(json: JSONObject): List<MonitoredVisit> {
         val deliveries = json
             .optJSONObject("Siri")
             ?.optJSONObject("ServiceDelivery")

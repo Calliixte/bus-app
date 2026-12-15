@@ -409,13 +409,14 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     dp(sideDp),
                     dp(bottomDp)
                 )
-                if (!WidgetAppearance.isTransparent(appearance)) {
-                    views.setInt(
-                        android.R.id.background,
-                        "setBackgroundResource",
-                        WidgetAppearance.rootBackground(cover, appearance)
-                    )
-                }
+                // Toujours reposer le fond, y compris pour TRANSPARENT : depuis
+                // que tous les thèmes partagent le même layout, le host peut
+                // réutiliser la vue et conserver l'ancien fond opaque/verre.
+                views.setInt(
+                    android.R.id.background,
+                    "setBackgroundResource",
+                    WidgetAppearance.rootBackground(cover, appearance)
+                )
             } else {
                 // Padding porté par widget_content pour que l'overlay dépoli
                 // couvre toute la surface, y compris sous les marges de la carte.

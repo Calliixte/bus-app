@@ -103,6 +103,12 @@ def test_all_themes_share_transparent_design_only_root_background_differs():
     check("val transparentHome = !cover && WidgetAppearance.isTransparent(appearance)" in provider
           and provider.count("WidgetAppearance.rootBackground(cover, appearance)") == 2,
           "provider: seul le fond de racine varie par thème ; le flou One UI reste propre à TRANSPARENT")
+    cover_block = provider.split("if (cover) {", 1)[1].split("} else {", 1)[0]
+    check('"setBackgroundResource"' in cover_block
+          and "WidgetAppearance.rootBackground(cover, appearance)" in cover_block
+          and "if (!WidgetAppearance.isTransparent(appearance))" not in cover_block,
+          "provider: le cover doit reposer explicitement le fond de racine pour tous les "
+          "thèmes, y compris TRANSPARENT (sinon un ancien fond peut rester collé à la vue)")
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     check("get() = cover" in service
           and "widget_stop_tile_transparent_active_bg" in service

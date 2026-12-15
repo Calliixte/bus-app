@@ -67,15 +67,20 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <ImageView
+        <ProgressBar
             android:id="@+id/sec_cd_motif"
+            style="?android:attr/progressBarStyle"
             android:layout_width="11dp"
             android:layout_height="11dp"
             android:layout_marginStart="1dp"
             android:layout_marginTop="2.5dp"
             android:contentDescription="@null"
-            android:scaleType="fitCenter"
-            android:src="@drawable/widget_countdown_motif_anim" />
+            android:indeterminate="true"
+            android:indeterminateDrawable="@drawable/widget_countdown_motif_anim"
+            android:indeterminateTint="#FFFFFFFF"
+            android:indeterminateTintMode="src_in"
+            android:minWidth="0dp"
+            android:minHeight="0dp" />
     </LinearLayout>
 
     <TextView

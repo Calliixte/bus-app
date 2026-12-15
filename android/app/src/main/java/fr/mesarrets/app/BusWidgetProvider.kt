@@ -581,15 +581,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
                     views.setTextViewText(R.id.widget_glance_value, value)
                     // L'apostrophe est remplacée par la Virgule tracée écho animée.
-                    if (unit == "'") {
-                        views.setViewVisibility(R.id.widget_glance_unit, View.VISIBLE)
-                        views.setImageViewResource(
-                            R.id.widget_glance_unit,
-                            R.drawable.widget_countdown_motif_anim
-                        )
-                    } else {
-                        views.setViewVisibility(R.id.widget_glance_unit, View.GONE)
-                    }
+                    // Le ProgressBar porte déjà l'indeterminateDrawable dans le
+                    // layout : sa visibilité suffit à lancer / arrêter la boucle.
+                    views.setViewVisibility(
+                        R.id.widget_glance_unit,
+                        if (unit == "'") View.VISIBLE else View.GONE
+                    )
                     if (oneuiCover) {
                         views.setTextViewTextSize(
                             R.id.widget_glance_value,

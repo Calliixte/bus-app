@@ -220,15 +220,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             if (oneuiCover) {
                 val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
                 rv.setTextViewText(R.id.sec_cd, cdText)
-                if (showMotif) {
-                    rv.setViewVisibility(R.id.sec_cd_motif, View.VISIBLE)
-                    rv.setImageViewResource(
-                        R.id.sec_cd_motif,
-                        R.drawable.widget_countdown_motif_anim
-                    )
-                } else {
-                    rv.setViewVisibility(R.id.sec_cd_motif, View.GONE)
-                }
+                rv.setViewVisibility(
+                    R.id.sec_cd_motif,
+                    if (showMotif) View.VISIBLE else View.GONE
+                )
             } else {
                 rv.setTextViewText(R.id.sec_cd, cd)
             }
@@ -280,15 +275,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             if (oneuiCover) {
                 val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
                 rv.setTextViewText(R.id.row_cd, cdText)
-                if (showMotif) {
-                    rv.setViewVisibility(R.id.row_cd_motif, View.VISIBLE)
-                    rv.setImageViewResource(
-                        R.id.row_cd_motif,
-                        R.drawable.widget_countdown_motif_anim
-                    )
-                } else {
-                    rv.setViewVisibility(R.id.row_cd_motif, View.GONE)
-                }
+                rv.setViewVisibility(
+                    R.id.row_cd_motif,
+                    if (showMotif) View.VISIBLE else View.GONE
+                )
             } else {
                 rv.setTextViewText(R.id.row_cd, cd)
             }

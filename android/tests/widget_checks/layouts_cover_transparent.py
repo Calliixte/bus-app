@@ -216,13 +216,14 @@ def test_cover_transparent_layout_and_actions():
           and a(badge, "layout_height") == "40dp",
           "F1: le panneau de ligne doit rester 40 × 40 dp")
     unit = find_by_id(root, "@+id/widget_glance_unit")
-    check(unit is not None and unit.tag == "ImageView"
+    check(unit is not None and unit.tag == "ProgressBar"
           and a(unit, "layout_width") == "20dp" and a(unit, "layout_height") == "20dp"
-          and a(unit, "src") == "@drawable/widget_countdown_motif_anim"
+          and a(unit, "indeterminate") == "true"
+          and a(unit, "indeterminateDrawable") == "@drawable/widget_countdown_motif_anim"
           and a(unit, "layout_gravity") == "top"
           and a(unit, "layout_marginTop") == "1dp",
           "interface cover: l'unité doit porter la Virgule tracée écho animée "
-          "(taille 20 dp, hauteur validée)")
+          "via un ProgressBar (taille 20 dp, hauteur validée)")
 
     for filename, hour_id, cd_id in (
         ("widget_hero_transparent_cover.xml", "hero_hm", "hero_cd"),
@@ -244,12 +245,13 @@ def test_cover_transparent_layout_and_actions():
                   and a(cd, "textSize") in ("14sp", "16sp"),
                   "interface cover: %s doit rester le nombre du décompte" % cd_id)
             motif = find_by_id(layout, "@+id/%s_cd_motif" % side)
-            check(motif is not None and motif.tag == "ImageView"
+            check(motif is not None and motif.tag == "ProgressBar"
                   and a(motif, "layout_width") == "11dp"
                   and a(motif, "layout_height") == "11dp"
-                  and a(motif, "src") == "@drawable/widget_countdown_motif_anim",
+                  and a(motif, "indeterminate") == "true"
+                  and a(motif, "indeterminateDrawable") == "@drawable/widget_countdown_motif_anim",
                   "interface cover: %s_motif doit afficher la Virgule tracée écho "
-                  "en 11 dp à la place de l'apostrophe" % side)
+                  "en 11 dp via un ProgressBar à la place de l'apostrophe" % side)
             check(a(motif, "layout_marginTop") == "2.5dp",
                   "interface cover: hauteur validée du motif de ligne (décalage 4,5 dp)")
 
@@ -309,18 +311,21 @@ def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
           "motif: l'image de repli doit contenir les trois tracés (principale, écho, onde)")
 
     provider = kt()
-    for expected in ("R.drawable.widget_countdown_motif_anim",
-                     "unit == \"'\"", "R.id.widget_glance_unit",
-                     "setViewVisibility(R.id.widget_glance_unit, View.GONE)"):
+    for expected in ("unit == \"'\"", "R.id.widget_glance_unit",
+                     "setViewVisibility"):
         check(expected in provider,
               "motif: le provider doit remplacer l'apostrophe de l'en-tête (%s)" % expected)
+    check("setImageViewResource" not in provider.split("if (cover && appearance == WidgetAppearance.TRANSPARENT)")[1]
+          .split("private fun bindCollection")[0],
+          "motif: ne pas remettre l'animation dans un ImageView (elle ne démarre pas)")
 
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     for expected in ("WidgetFormat.coverCountdownParts",
-                     "R.id.sec_cd_motif", "R.id.row_cd_motif",
-                     "R.drawable.widget_countdown_motif_anim"):
+                     "R.id.sec_cd_motif", "R.id.row_cd_motif"):
         check(expected in service,
               "motif: les lignes du cover doivent remplacer l'apostrophe (%s)" % expected)
+    check("R.drawable.widget_countdown_motif_anim" not in service,
+          "motif: les lignes pilotent le ProgressBar par visibilité, pas par setImageViewResource")
     fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
     check("fun coverCountdownParts" in fmt and "\"À quai\" to false" in fmt
           and "value >= 31 -> hm(isoTime) to false" in fmt,

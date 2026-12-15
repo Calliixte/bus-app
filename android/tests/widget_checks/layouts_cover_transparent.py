@@ -80,17 +80,17 @@ def test_cover_transparent_uses_system_sans_family():
 
     expected_ids = {
         "widget_bus_cover_transparent.xml": (
-            "widget_glance_badge", "widget_glance_value",
+            "widget_glance_value",
             "widget_stop_name", "widget_subtitle", "widget_empty",
         ),
         "widget_hero_transparent_cover.xml": (
-            "hero_meta", "hero_hm", "hero_cd", "hero_badge", "hero_dest",
+            "hero_meta", "hero_hm", "hero_cd", "hero_dest",
         ),
         "widget_secondary_transparent_cover.xml": (
-            "sec_cd", "sec_badge", "sec_dest", "sec_hm",
+            "sec_cd", "sec_dest", "sec_hm",
         ),
         "widget_passage_row_transparent_cover.xml": (
-            "row_hm", "row_badge", "row_dest", "row_cd",
+            "row_hm", "row_dest", "row_cd",
         ),
         "widget_stop_pair_cover.xml": (
             "stop_left_name", "stop_left_meta", "stop_left_direction",
@@ -345,11 +345,63 @@ def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
           "motif: le format cover doit exposer nombre + drapeau du motif")
 
 
+def test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures():
+    """Choix validé : B arrondi pour le prochain départ, F capsule pour les
+    départs suivants et le sélecteur d'arrêts."""
+    renderer = (BASE / "app/src/main/java/fr/mesarrets/app/BadgeRenderer.kt").read_text(
+        encoding="utf-8")
+    for expected in ("radiusDp = 12f", "radiusDp = 6f", "heightDp = 20",
+                     "borderAlpha = 0.32f", "highlight = true",
+                     "BadgeRenderer", "setImageViewBitmap"):
+        if expected == "setImageViewBitmap":
+            continue
+        check(expected in renderer,
+              "badges: rendu Bitmap B/F incomplet (%s)" % expected)
+
+    header = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    head_badge = find_by_id(header, "@+id/widget_glance_badge")
+    check(head_badge is not None and head_badge.tag == "ImageView"
+          and a(head_badge, "layout_width") == "40dp"
+          and a(head_badge, "layout_height") == "40dp",
+          "badges: le prochain départ doit être un ImageView 40 dp (B arrondi)")
+
+    for filename, view_id, expected_height in (
+        ("widget_secondary_transparent_cover.xml", "sec_badge", "20dp"),
+        ("widget_passage_row_transparent_cover.xml", "row_badge", "20dp"),
+        ("widget_hero_transparent_cover.xml", "hero_badge", "18dp"),
+    ):
+        layout = parse(RES / "layout" / filename)
+        node = find_by_id(layout, "@+id/" + view_id)
+        check(node is not None and node.tag == "ImageView"
+              and a(node, "layout_height") == expected_height,
+              "badges: %s doit être un ImageView %s (%s)" % (view_id, expected_height, filename))
+
+    for filename in ("widget_stop_pair_cover.xml", "widget_stop_pair.xml"):
+        layout = parse(RES / "layout" / filename)
+        for side in ("left", "right"):
+            for i in range(1, 9):
+                node = find_by_id(layout, "@+id/stop_%s_badge_%d" % (side, i))
+                check(node is not None and node.tag == "ImageView"
+                      and a(node, "layout_height") == "20dp",
+                      "badges: %s badge %s_%d doit être une capsule ImageView 20 dp"
+                      % (filename, side, i))
+    provider = kt()
+    check("BadgeRenderer.headerBitmap" in provider
+          and "setImageViewBitmap" in provider,
+          "badges: l'en-tête doit utiliser BadgeRenderer.headerBitmap")
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    for expected in ("BadgeRenderer.pillBitmap", "BadgeRenderer.heroBitmap",
+                     "BadgeRenderer.selectorPillBitmap", "setImageViewBitmap"):
+        check(expected in service,
+              "badges: la factory doit utiliser les Bitmaps B/F (%s)" % expected)
+
+
 TESTS = [
     test_transparent_appearance_is_white_shadowed_and_really_transparent,
     test_cover_transparent_uses_system_sans_family,
     test_cover_uses_oneui_radius_and_icons,
     test_cover_transparent_layout_and_actions,
     test_cover_virgule_tracee_echo_replaces_all_apostrophes,
+    test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures,
     test_widget_layouts_only_use_remoteviews_safe_views,
 ]

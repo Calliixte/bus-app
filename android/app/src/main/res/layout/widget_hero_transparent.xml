@@ -78,22 +78,13 @@
             android:textSize="32sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/hero_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="18dp"
-            android:layout_marginStart="8dp"
-            android:background="#00A88F"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-condensed"
-            android:gravity="center"
-            android:maxLines="1"
-            android:minWidth="26dp"
-            android:paddingHorizontal="5dp"
-            android:text="4202"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp"
-            android:textStyle="bold" />
+        <ImageView
+    android:id="@+id/hero_badge"
+    android:layout_width="wrap_content"
+    android:layout_height="18dp"
+    android:layout_marginStart="8dp"
+    android:contentDescription="@null"
+    android:scaleType="fitCenter" />
     </LinearLayout>
 
     <TextView

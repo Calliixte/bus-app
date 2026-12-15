@@ -603,15 +603,19 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     val lineLabel = nextArrival.lineName.ifEmpty {
                         nextArrival.line.ifEmpty { "?" }
                     }
-                    views.setTextViewText(R.id.widget_glance_badge, lineLabel)
-                    views.setInt(
+                    // Prochain départ : badge « B · Arrondi » (carré 40 dp, rayon 12 dp).
+                    views.setImageViewBitmap(
                         R.id.widget_glance_badge,
-                        "setBackgroundColor",
-                        WidgetFormat.color(nextArrival.lineColor)
+                        BadgeRenderer.headerBitmap(
+                            context,
+                            lineLabel,
+                            nextArrival.lineColor,
+                            nextArrival.lineText
+                        )
                     )
-                    views.setTextColor(
+                    views.setContentDescription(
                         R.id.widget_glance_badge,
-                        WidgetFormat.color(nextArrival.lineText, "#FFFFFF")
+                        context.getString(R.string.widget_line_badge_a11y, lineLabel)
                     )
                     if (!pickerOpen && nextArrival.dest.isNotEmpty()) {
                         views.setTextViewText(R.id.widget_subtitle, "→ ${nextArrival.dest}")

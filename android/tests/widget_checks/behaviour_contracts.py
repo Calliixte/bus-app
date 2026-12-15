@@ -47,7 +47,7 @@ def test_stop_picker_variant_c_name_lines_and_transparent_badges():
     for expected in ("rv.setTextViewText(ids.name, option.name)",
                      "if (option.direction.isBlank())",
                      "rv.setViewVisibility(ids.direction, View.GONE)",
-                     "rv.setTextViewText(viewId, badge.label)",
+                     "BadgeRenderer.selectorPillBitmap",
                      "ids.badgeRows", "option.badges.size > maxSlots",
                      '"+$overflow"', "widget_stop_tile_transparent_active_bg",
                      "widget_stop_tile_transparent_bg", "transparentPicker"):

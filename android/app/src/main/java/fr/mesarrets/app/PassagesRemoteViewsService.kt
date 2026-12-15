@@ -167,7 +167,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     "→ $dest"
                 }
             )
-            bindBadge(rv, R.id.hero_badge, badge, a.lineColor, a.lineText)
+            bindBadge(rv, R.id.hero_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.HERO_ROUNDED)
             rv.setTextColor(R.id.hero_hm, WidgetAppearance.secondaryText(glassMode))
             rv.setTextColor(R.id.hero_dest, WidgetAppearance.secondaryText(glassMode))
 
@@ -236,7 +236,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setTextColor(R.id.sec_dest, WidgetAppearance.primaryText(glassMode))
             rv.setTextViewText(R.id.sec_hm, WidgetFormat.hm(a.t))
             rv.setTextColor(R.id.sec_hm, WidgetAppearance.secondaryText(glassMode))
-            bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText)
+            bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.PILL)
 
             rv.setOnClickFillInIntent(
                 R.id.sec_root,
@@ -290,7 +290,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     else -> WidgetAppearance.primaryText(glassMode)
                 }
             )
-            bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText)
+            bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.PILL)
 
             rv.setOnClickFillInIntent(
                 R.id.row_root,
@@ -443,7 +443,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setContentDescription(ids.root, spoken)
         }
 
-        /** Badge de ligne compact (numéro + couleur officielle) pour le sélecteur. */
+        /** Badge de ligne du sélecteur : capsule F compacte (Bitmap). */
         private fun bindStopBadge(rv: RemoteViews, viewId: Int, badge: WidgetStopBadge) {
             val info = if (badge.lineId.isEmpty()) {
                 null
@@ -451,26 +451,30 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 Cache.peek<LineInfo>("line${badge.lineId}")
             }
             rv.setViewVisibility(viewId, View.VISIBLE)
-            rv.setTextViewText(viewId, badge.label)
-            if (info == null) {
-                rv.setInt(viewId, "setBackgroundResource", R.drawable.widget_stop_badge_bg)
-                rv.setTextColor(viewId, WidgetFormat.color("#FFFFFF"))
+            val bitmap = if (info == null) {
+                BadgeRenderer.selectorPillBitmap(context, badge.label, "#2A3B45", "#FFFFFF")
             } else {
-                rv.setInt(viewId, "setBackgroundColor", WidgetFormat.color(info.color))
-                rv.setTextColor(viewId, WidgetFormat.color(info.text, "#FFFFFF"))
+                BadgeRenderer.selectorPillBitmap(context, badge.label, info.color, info.text)
             }
+            rv.setImageViewBitmap(viewId, bitmap)
         }
 
+        /** Badge de ligne Bitmap : B arrondi pour le hero, F capsule pour les départs suivants. */
         private fun bindBadge(
             rv: RemoteViews,
             viewId: Int,
             label: String,
             color: String,
-            textColor: String
+            textColor: String,
+            style: BadgeRenderer.Style = BadgeRenderer.Style.PILL
         ) {
-            rv.setTextViewText(viewId, label)
-            rv.setInt(viewId, "setBackgroundColor", WidgetFormat.color(color))
-            rv.setTextColor(viewId, WidgetFormat.color(textColor, "#FFFFFF"))
+            val bitmap = when (style) {
+                BadgeRenderer.Style.HERO_ROUNDED ->
+                    BadgeRenderer.heroBitmap(context, label, color, textColor)
+                else -> BadgeRenderer.pillBitmap(context, label, color, textColor)
+            }
+            rv.setImageViewBitmap(viewId, bitmap)
+            rv.setContentDescription(viewId, context.getString(R.string.widget_line_badge_a11y, label))
         }
 
         override fun getLoadingView(): RemoteViews {
@@ -484,9 +488,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     WidgetAppearance.rowBackground(glassMode)
                 )
                 setTextViewText(R.id.row_hm, "")
-                setTextViewText(R.id.row_badge, "…")
-                setInt(R.id.row_badge, "setBackgroundColor", WidgetFormat.MUTE)
-                setTextColor(R.id.row_badge, WidgetAppearance.primaryText(glassMode))
+                setImageViewBitmap(
+                    R.id.row_badge,
+                    BadgeRenderer.pillBitmap(context, "…", "#7E93A1", "#FFFFFF")
+                )
                 setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
                 setTextColor(R.id.row_dest, WidgetAppearance.secondaryText(glassMode))
                 setTextViewText(R.id.row_cd, "")

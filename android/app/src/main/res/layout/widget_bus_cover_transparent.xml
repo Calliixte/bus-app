@@ -28,20 +28,12 @@
             android:paddingStart="12dp"
             android:paddingEnd="12dp">
 
-            <TextView
-                android:id="@+id/widget_glance_badge"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="#8BC9DF"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="40dp"
-                android:text="4202"
-                android:textColor="#06121A"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+            <ImageView
+    android:id="@+id/widget_glance_badge"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:contentDescription="@null"
+    android:scaleType="fitCenter" />
 
             <TextView
                 android:id="@+id/widget_glance_value"

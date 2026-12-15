@@ -12,17 +12,24 @@ object DashboardCache {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun get(context: Context): JSONObject {
-        val store = prefs(context)
+    internal fun parseDashboardCache(raw: String?, savedAt: Long): JSONObject {
         val data = try {
-            JSONObject(store.getString(KEY_DATA, "{}") ?: "{}")
+            JSONObject(raw ?: "{}")
         } catch (_: Exception) {
             JSONObject()
         }
         return JSONObject().apply {
             put("data", data)
-            put("at", store.getLong(KEY_SAVED_AT, 0L))
+            put("at", savedAt)
         }
+    }
+
+    fun get(context: Context): JSONObject {
+        val store = prefs(context)
+        return parseDashboardCache(
+            store.getString(KEY_DATA, "{}"),
+            store.getLong(KEY_SAVED_AT, 0L)
+        )
     }
 
     fun set(context: Context, data: JSONObject, savedAt: Long) {

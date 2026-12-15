@@ -1,4 +1,8 @@
-"""Layouts de l'écran d'accueil, du cover classique et du sélecteur d'arrêts."""
+"""Layouts de l'écran d'accueil, du cover et du sélecteur d'arrêts.
+
+Tous les thèmes partagent les layouts de la famille transparente ; seul le
+fond de la racine est remplacé par le provider selon l'apparence choisie.
+"""
 
 import xml.etree.ElementTree as ET
 from .common import (
@@ -12,61 +16,93 @@ from .common import (
 
 def test_layout_fills_allocated_space():
     root = parse(WIDGET_LAYOUT)
-    check(root.tag == "LinearLayout" and a(root, "orientation") == "vertical",
-          "layout: la racine doit être un LinearLayout vertical")
+    check(root.tag == "FrameLayout",
+          "layout accueil: la racine doit être un FrameLayout pour porter l'overlay dépoli")
     check(a(root, "id") == "@android:id/background",
-          "layout: le host Android doit pouvoir reconnaître et découper le fond")
+          "layout accueil: le host Android doit reconnaître le fond du widget")
     check(a(root, "layout_width") == "match_parent" and a(root, "layout_height") == "match_parent",
-          "layout: la racine doit être match_parent sur les deux axes pour "
+          "layout accueil: la racine doit être match_parent sur les deux axes pour "
           "remplir la surface allouée par le host")
-    children = [c for c in root if isinstance(c.tag, str)]
+    check(a(root, "background") == "#4D101820"
+          and a(root, "theme") == "@style/WidgetTransparentTheme",
+          "layout accueil: la racine doit garder la teinte 30 % et le thème de texte blanc")
+    overlay = find_by_id(root, "@+id/widget_frost_overlay")
+    check(overlay is not None and overlay.tag == "FrameLayout"
+          and a(overlay, "background") == "@drawable/widget_screen_bg_transparent_frost",
+          "layout accueil: l'overlay dépoli doit couvrir toute la surface")
+    content = find_by_id(root, "@+id/widget_content")
+    check(content is not None and content.tag == "LinearLayout"
+          and a(content, "orientation") == "vertical"
+          and a(content, "layout_width") == "match_parent"
+          and a(content, "layout_height") == "match_parent",
+          "layout accueil: widget_content doit porter le contenu vertical")
+    if content is None:
+        return
+    for attr, expected in (("paddingStart", "12dp"), ("paddingTop", "8dp"),
+                           ("paddingEnd", "12dp"), ("paddingBottom", "8dp")):
+        check(a(content, attr) == expected,
+              "layout accueil: widget_content doit garder %s=%s" % (attr, expected))
+    children = [c for c in content if isinstance(c.tag, str)]
     check(len(children) == 2,
-          "layout: la racine doit contenir exactement en-tête + liste (pas de "
-          "dock sous la liste), %d enfants trouvés" % len(children))
-    header, list_box = children[0], children[-1]
+          "layout accueil: widget_content doit contenir exactement en-tête + liste "
+          "(pas de dock sous la liste), %d enfants trouvés" % len(children))
+    if len(children) != 2:
+        return
+    header, list_box = children
     check(a(header, "id") == "@+id/widget_header" and a(header, "layout_height") == "48dp",
-          "layout: le premier enfant doit être l'en-tête 48dp")
+          "layout accueil: le premier enfant doit être l'en-tête 48dp")
     check(a(list_box, "id") == "@+id/widget_list_box",
-          "layout: le dernier enfant doit être la liste (rien en dessous : "
-          "régression « la liste n'utilise pas toute la hauteur »)")
+          "layout accueil: le dernier enfant doit être la liste (rien en dessous)")
     check(a(list_box, "layout_height") == "0dp" and a(list_box, "layout_weight") == "1",
-          "layout: widget_list_box doit être en height=0dp + weight=1 pour "
+          "layout accueil: widget_list_box doit être en height=0dp + weight=1 pour "
           "prendre toute la hauteur restante, trouvé height=%r weight=%r"
           % (a(list_box, "layout_height"), a(list_box, "layout_weight")))
+    check(a(list_box, "layout_marginStart") == "8dp"
+          and a(list_box, "layout_marginEnd") == "8dp"
+          and a(list_box, "layout_marginTop") == "6dp",
+          "layout accueil: les départs doivent garder 8dp de retrait horizontal et 6dp sous l'en-tête")
     views = {a(v, "id"): v for v in list_box if isinstance(v.tag, str)}
     check("@+id/widget_passages_list" in views,
-          "layout: widget_passages_list est absent de la zone de liste")
+          "layout accueil: widget_passages_list est absent de la zone de liste")
     list_view = views.get("@+id/widget_passages_list")
     if list_view is not None:
         check(a(list_view, "layout_width") == "match_parent"
               and a(list_view, "layout_height") == "match_parent",
-              "layout: la ListView doit être match_parent/match_parent")
-        check(a(list_box, "layout_marginStart") == "8dp"
-              and a(list_box, "layout_marginEnd") == "8dp",
-              "layout: les départs doivent garder 8dp de retrait horizontal")
+              "layout accueil: la ListView doit être match_parent/match_parent")
         check(a(list_view, "paddingTop") == "2dp"
-              and a(list_view, "paddingBottom") == "6dp"
-              and a(list_view, "clipToPadding") == "false",
-              "layout: la liste doit garder 2dp/6dp de padding vertical")
+              and a(list_view, "paddingBottom") == "18dp"
+              and a(list_view, "clipToPadding") == "true"
+              and a(list_view, "fadeScrollbars") == "false"
+              and a(list_view, "dividerHeight") == "4dp",
+              "layout accueil: la liste doit garder ses réglages de défilement et 18dp pour l'horloge")
     check("@+id/widget_empty" in views,
-          "layout: la vue vide widget_empty doit être sœur de la ListView "
+          "layout accueil: la vue vide widget_empty doit être sœur de la ListView "
           "(setEmptyView l'exige)")
     for btn in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh"):
         node = next((v for v in root.iter() if isinstance(v.tag, str) and a(v, "id") == btn), None)
-        check(node is not None and a(node, "layout_height") == "48dp",
-              "layout: %s doit exister dans l'en-tête avec 48dp" % btn)
+        check(node is not None and node.tag == "TextView"
+              and a(node, "layout_height") == "48dp"
+              and a(node, "layout_width") == "48dp"
+              and a(node, "background") == "@drawable/widget_icon_btn_transparent",
+              "layout accueil: %s doit exister dans l'en-tête avec 48dp sans contour" % btn)
 
 
 def test_cover_layout_is_full_bleed_with_top_right_actions():
     root = parse(COVER_WIDGET_LAYOUT)
+    check(root.tag == "RelativeLayout",
+          "cover: la racine RelativeLayout doit porter le fond et la liste")
     check(a(root, "id") == "@android:id/background",
           "cover: le host Android doit reconnaître le fond du widget")
     check(a(root, "layout_width") == "match_parent" and
           a(root, "layout_height") == "match_parent",
           "cover: la racine doit occuper toute la surface allouée par le host")
+    check(a(root, "theme") == "@style/WidgetTransparentTheme",
+          "cover: le layout doit appliquer le thème de texte blanc à ombre")
     for attr in ("padding", "paddingStart", "paddingTop", "paddingEnd", "paddingBottom"):
         check(a(root, attr) is None,
               "cover: aucune marge interne XML ne doit subsister (%s)" % attr)
+    check(a(root, "background") == "@drawable/widget_screen_bg_transparent",
+          "cover: le fond par défaut du layout doit rester transparent")
 
     children = [c for c in root if isinstance(c.tag, str)]
     check([a(c, "id") for c in children] ==
@@ -75,45 +111,37 @@ def test_cover_layout_is_full_bleed_with_top_right_actions():
     if len(children) != 2:
         return
     header, list_box = children
-    check(a(header, "layout_height") == "64dp",
-          "cover: l'en-tête doit faire 64dp pour les commandes de 48dp")
-    check(a(header, "paddingStart") == "12dp" and a(header, "paddingEnd") == "12dp",
-          "cover: l'en-tête doit garder 12dp de marge à gauche et à droite")
-    check(a(header, "gravity") == "center_vertical",
-          "cover: le titre et les boutons doivent être centrés verticalement")
-    check(a(list_box, "layout_height") == "0dp" and a(list_box, "layout_weight") == "1",
-          "cover: la liste doit occuper toute la hauteur restante")
-    check(a(list_box, "layout_marginTop") == "6dp",
-          "cover: conserver 6dp d'espace après l'en-tête")
+    check(a(header, "layout_width") == "match_parent"
+          and a(header, "layout_alignParentTop") == "true"
+          and a(header, "orientation") == "vertical",
+          "cover: l'en-tête doit occuper toute la largeur en haut")
+    topbar = find_by_id(header, "@+id/widget_topbar")
+    check(topbar is not None and a(topbar, "layout_height") == "56dp",
+          "cover: la ligne du haut doit faire 56dp pour le compteur et les actions")
+    title_box = find_by_id(header, "@+id/widget_title_box")
+    check(title_box is not None and a(title_box, "layout_width") == "match_parent",
+          "cover: l'arrêt et la destination doivent être étalés sous le compteur")
+    check(a(list_box, "layout_height") == "match_parent"
+          and a(list_box, "layout_below") == "@id/widget_header"
+          and a(list_box, "layout_alignParentBottom") == "true",
+          "cover: la liste doit occuper tout l'espace sous l'en-tête")
     check(a(list_box, "layout_marginStart") == "8dp"
           and a(list_box, "layout_marginEnd") == "8dp",
           "cover: la liste doit garder 8dp de retrait à gauche et à droite")
-    passages = next((v for v in list_box
-                     if a(v, "id") == "@+id/widget_passages_list"), None)
-    check(passages is not None and a(passages, "paddingTop") == "2dp"
-          and a(passages, "paddingBottom") == "6dp"
-          and a(passages, "clipToPadding") == "false",
-          "cover: la liste doit avoir 2dp/6dp de padding vertical sans rogner le dernier départ")
-    title_box = next((v for v in header if a(v, "id") == "@+id/widget_title_box"), None)
-    check(title_box is not None and a(title_box, "layout_weight") == "1",
-          "cover: le titre doit garder l'espace flexible à gauche des actions")
-    if title_box is not None:
-        check(a(title_box, "paddingEnd") == "8dp",
-              "cover: garder 8dp entre le titre et les boutons")
-    for btn in ("@+id/widget_btn_switch", "@+id/widget_btn_refresh"):
-        check(any(a(v, "id") == btn for v in header),
-              "cover: %s doit être placé directement dans l'en-tête" % btn)
-    buttons = [v for v in header if a(v, "id") in
-               ("@+id/widget_btn_switch", "@+id/widget_btn_refresh")]
-    check([a(v, "id") for v in buttons] ==
-          ["@+id/widget_btn_switch", "@+id/widget_btn_refresh"],
-          "cover: l'en-tête doit contenir ⇄ puis ↻ en haut à droite")
-    for btn in buttons:
-        check(a(btn, "layout_width") == "48dp" and a(btn, "layout_height") == "48dp",
-              "cover: chaque action doit conserver une cible tactile de 48dp")
-    if len(buttons) == 2:
-        check(a(buttons[1], "layout_marginStart") == "6dp",
-              "cover: les boutons en haut à droite doivent être séparés de 6dp")
+    passages = find_by_id(list_box, "@+id/widget_passages_list")
+    check(passages is not None and a(passages, "layout_width") == "match_parent"
+          and a(passages, "layout_height") == "match_parent"
+          and a(passages, "paddingTop") == "2dp"
+          and a(passages, "paddingBottom") == "18dp"
+          and a(passages, "clipToPadding") == "true"
+          and a(passages, "scrollbars") == "none"
+          and a(passages, "dividerHeight") == "4dp",
+          "cover: la liste doit remplir l'espace, réserver 18dp pour l'horloge et masquer la barre de scroll")
+    check(find_by_id(list_box, "@+id/widget_empty") is not None,
+          "cover: la vue vide widget_empty doit être sœur de la ListView")
+    assert_action_button(root, "widget_btn_switch", "ic_oneui_swap")
+    assert_action_button(root, "widget_btn_quay", "ic_oneui_direction")
+    assert_action_button(root, "widget_btn_refresh", "ic_oneui_refresh")
     check(not any(a(v, "id") == "@+id/widget_cover_dock" for v in root.iter()),
           "cover: aucun dock ne doit rester en bas et chevaucher l'horloge")
 
@@ -122,6 +150,10 @@ def test_cover_layout_is_full_bleed_with_top_right_actions():
           "provider: le layout cover/home choisi doit être utilisé dans les deux chemins de rendu")
     check("val fullCover = cover &&" in src and "if (fullCover) 0 else PAD_SIDE_DP" in src,
           "provider: le cover doit supprimer les marges latérales internes")
+    check(src.count("WidgetAppearance.rootBackground(cover, appearance)") == 2,
+          "provider: le fond de racine par thème doit être posé pour l'accueil et le cover")
+    check("R.id.widget_content" in src and "setViewPadding" in src,
+          "provider: le padding d'accueil doit être déporté sur widget_content pour tous les thèmes")
 
     bg = ET.parse(RES / "drawable/widget_screen_bg_cover.xml").getroot()
     check(bg.find("corners") is None,
@@ -132,8 +164,10 @@ def test_stop_picker_comfort_layout():
     root = parse(STOP_PAIR_LAYOUT)
     check(root.tag == "LinearLayout" and a(root, "orientation") == "horizontal",
           "sélecteur: une ligne doit être un LinearLayout horizontal")
-    check(a(root, "layout_height") == "162dp" and a(root, "paddingBottom") == "4dp",
-          "sélecteur: la ligne doit faire 162dp (158dp de carrés + 4dp), trouvé "
+    check(a(root, "theme") == "@style/WidgetTransparentTheme",
+          "sélecteur: le layout doit appliquer le thème de texte blanc à ombre")
+    check(a(root, "layout_height") == "146dp" and a(root, "paddingBottom") == "4dp",
+          "sélecteur: la ligne doit faire 146dp (142dp de carrés + 4dp), trouvé "
           "height=%r padding=%r" % (a(root, "layout_height"), a(root, "paddingBottom")))
     cells = [c for c in root if isinstance(c.tag, str)]
     check([a(c, "id") for c in cells] == ["@+id/stop_left_root", "@+id/stop_right_root"],
@@ -141,8 +175,10 @@ def test_stop_picker_comfort_layout():
     for cell in cells:
         check(a(cell, "layout_width") == "0dp" and a(cell, "layout_weight") == "1"
               and a(cell, "layout_height") == "match_parent",
-              "sélecteur: %s doit partager la largeur en deux colonnes et remplir 158dp"
+              "sélecteur: %s doit partager la largeur en deux colonnes et remplir les carrés"
               % a(cell, "id"))
+        check(a(cell, "background") == "@drawable/widget_stop_tile_transparent_bg",
+              "sélecteur: %s doit garder le voile local translucide" % a(cell, "id"))
     if len(cells) == 2:
         check(a(cells[1], "layout_marginStart") == "8dp",
               "sélecteur: les deux carrés doivent être séparés par 8dp")

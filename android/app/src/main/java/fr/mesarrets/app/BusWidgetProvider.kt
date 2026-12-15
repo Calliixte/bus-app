@@ -398,27 +398,27 @@ open class BusWidgetProvider : AppWidgetProvider() {
             val topDp = if (fullCover) 0 else PAD_TOP_DP
             val bottomDp = if (fullCover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP
             val transparentHome = !cover && WidgetAppearance.isTransparent(appearance)
-            if (transparentHome) {
-                // One UI 7+ floute le wallpaper derrière le widget lorsque la
-                // racine @android:id/background porte une couleur semi-transparente
-                // (alpha 1..254) et que le provider déclare widgetStyle/widgetSize.
-                // Le padding va au contenu pour laisser l'overlay dépoli couvrir
-                // toute la surface du widget.
-                views.setInt(
+            if (cover) {
+                // Le cover n'a pas de conteneur widget_content : son layout
+                // porte les retraits de l'en-tête et de la liste. Le padding
+                // racine ne sert qu'au repli d'une hauteur réduite.
+                views.setViewPadding(
                     android.R.id.background,
-                    "setBackgroundColor",
-                    WidgetAppearance.transparentHomeTint()
+                    dp(sideDp),
+                    dp(topDp),
+                    dp(sideDp),
+                    dp(bottomDp)
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    // La teinte est une couleur plate pour le flou One UI : on
-                    // demande au lanceur Android 12+ d'arrondir la surface du
-                    // widget sur le rayon du liseré.
-                    views.setViewOutlinePreferredRadius(
+                if (!WidgetAppearance.isTransparent(appearance)) {
+                    views.setInt(
                         android.R.id.background,
-                        WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP,
-                        TypedValue.COMPLEX_UNIT_DIP
+                        "setBackgroundResource",
+                        WidgetAppearance.rootBackground(cover, appearance)
                     )
                 }
+            } else {
+                // Padding porté par widget_content pour que l'overlay dépoli
+                // couvre toute la surface, y compris sous les marges de la carte.
                 views.setViewPadding(
                     R.id.widget_content,
                     dp(sideDp),
@@ -426,19 +426,34 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     dp(sideDp),
                     dp(bottomDp)
                 )
-            } else {
-                views.setViewPadding(
-                    android.R.id.background,
-                    dp(sideDp),
-                    dp(topDp),
-                    dp(sideDp),
-                    dp(bottomDp)
-                )
-                views.setInt(
-                    android.R.id.background,
-                    "setBackgroundResource",
-                    WidgetAppearance.rootBackground(cover, appearance)
-                )
+                if (transparentHome) {
+                    // One UI 7+ floute le wallpaper derrière le widget lorsque la
+                    // racine @android:id/background porte une couleur semi-transparente
+                    // (alpha 1..254) et que le provider déclare widgetStyle/widgetSize.
+                    views.setInt(
+                        android.R.id.background,
+                        "setBackgroundColor",
+                        WidgetAppearance.transparentHomeTint()
+                    )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        // La teinte est une couleur plate pour le flou One UI : on
+                        // demande au lanceur Android 12+ d'arrondir la surface du
+                        // widget sur le rayon du liseré.
+                        views.setViewOutlinePreferredRadius(
+                            android.R.id.background,
+                            WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP,
+                            TypedValue.COMPLEX_UNIT_DIP
+                        )
+                    }
+                } else {
+                    // Classique, verre fumé et verre fin ne changent que le fond
+                    // de la racine : le design et l'overlay restent identiques.
+                    views.setInt(
+                        android.R.id.background,
+                        "setBackgroundResource",
+                        WidgetAppearance.rootBackground(cover, appearance)
+                    )
+                }
             }
             views.setTextColor(R.id.widget_empty, WidgetAppearance.secondaryText(appearance))
         }
@@ -531,7 +546,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 else WidgetAppearance.liveDot(appearance, liveDotColor)
             )
             views.setTextColor(R.id.widget_subtitle, WidgetAppearance.secondaryText(appearance))
-            val oneuiCover = cover && WidgetAppearance.isTransparent(appearance)
+            // Tous les thèmes partagent le design du cover transparent : les
+            // actions sont des ImageView vectorielles One UI (RemoteViews ne
+            // pose pas de compound drawable sur un TextView).
+            val oneuiCover = cover
             if (oneuiCover) {
                 // Le cover transparent utilise des icônes vectorielles One UI :
                 // RemoteViews ne peut pas poser de compound drawable sur un TextView.
@@ -580,8 +598,8 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_title_action) + " — " + currentTitle
             )
 
-            // Cover transparent F1 : le prochain passage devient l'en-tête.
-            if (cover && appearance == WidgetAppearance.TRANSPARENT) {
+            // Cover F1 (tous thèmes) : le prochain passage devient l'en-tête.
+            if (cover) {
                 views.setViewVisibility(R.id.widget_live_dot, View.GONE)
                 views.setTextViewTextSize(
                     R.id.widget_stop_name,
@@ -614,19 +632,11 @@ open class BusWidgetProvider : AppWidgetProvider() {
                         R.id.widget_glance_unit,
                         if (unit == "'") View.VISIBLE else View.GONE
                     )
-                    if (oneuiCover) {
-                        views.setTextViewTextSize(
-                            R.id.widget_glance_value,
-                            TypedValue.COMPLEX_UNIT_SP,
-                            if (value == "À quai") 22f else if (unit == "'") 48f else 36f
-                        )
-                    } else {
-                        views.setTextViewTextSize(
-                            R.id.widget_glance_value,
-                            TypedValue.COMPLEX_UNIT_SP,
-                            if (unit.isEmpty()) 22f else 34f
-                        )
-                    }
+                    views.setTextViewTextSize(
+                        R.id.widget_glance_value,
+                        TypedValue.COMPLEX_UNIT_SP,
+                        if (value == "À quai") 22f else if (unit == "'") 48f else 36f
+                    )
                     val lineLabel = nextArrival.lineName.ifEmpty {
                         nextArrival.line.ifEmpty { "?" }
                     }
@@ -684,9 +694,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
             val cover = isCoverWidget(appWidgetManager, appWidgetId)
-            val skipHero = !pickerOpen &&
-                ConfigStore.getWidgetGlassMode(context, appWidgetId) == WidgetAppearance.TRANSPARENT &&
-                cover
+            // Tous les thèmes du cover affichent le prochain passage dans
+            // l'en-tête F1 : le héros n'est plus répété dans la liste.
+            val skipHero = !pickerOpen && cover
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 putExtra(Constants.EXTRA_SKIP_HERO, skipHero)

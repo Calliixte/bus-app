@@ -99,7 +99,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:layout_marginBottom="6dp"
-                android:text="Transparent affiche un texte blanc avec une légère ombre. Sur l'écran d'accueil, le lanceur One UI 7+ floute le wallpaper derrière un voile dépoli translucide (teinte, brume, grain) ; les autres lanceurs gardent le voile sans flou. Le cover reste sans fond."
+                android:text="Toutes les apparences partagent le même design que Transparent : texte blanc avec une légère ombre, voile dépoli, lignes sans carte et actions One UI. Seul l'arrière-plan change : opaque (classique), verre fumé à 78 %, verre fin à 60 % ou transparent. Sur l'écran d'accueil, le lanceur One UI 7+ floute le wallpaper derrière le thème transparent ; les autres lanceurs gardent le voile sans flou. Le cover transparent reste sans fond."
                 android:textColor="@color/mute"
                 android:textSize="13sp" />
 

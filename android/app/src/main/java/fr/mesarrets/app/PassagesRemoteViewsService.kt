@@ -87,8 +87,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         private var selectedStopUid: String? = null
         private var glassMode = WidgetAppearance.TRANSPARENT
 
+        // Tous les thèmes du cover partagent le design transparent (F1, actions
+        // vectorielles One UI, compte à rebours compact).
         private val oneuiCover: Boolean
-            get() = cover && WidgetAppearance.isTransparent(glassMode)
+            get() = cover
 
         private fun displayCountdown(isoTime: String): String =
             if (oneuiCover) WidgetFormat.coverCountdown(isoTime)
@@ -375,17 +377,12 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             }
 
             val active = option.uid == selectedStopUid
-            val transparentPicker = WidgetAppearance.isTransparent(glassMode)
             rv.setViewVisibility(ids.root, View.VISIBLE)
             rv.setInt(
                 ids.root,
                 "setBackgroundResource",
-                if (transparentPicker) {
-                    if (active) R.drawable.widget_stop_tile_transparent_active_bg
-                    else R.drawable.widget_stop_tile_transparent_bg
-                } else {
-                    if (active) R.drawable.widget_stop_tile_active_bg else R.drawable.widget_stop_tile_bg
-                }
+                if (active) R.drawable.widget_stop_tile_transparent_active_bg
+                else R.drawable.widget_stop_tile_transparent_bg
             )
             rv.setViewVisibility(ids.check, if (active) View.VISIBLE else View.INVISIBLE)
             rv.setTextViewText(ids.name, option.name)

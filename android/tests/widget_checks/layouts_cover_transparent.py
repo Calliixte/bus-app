@@ -192,9 +192,8 @@ def test_cover_transparent_uses_system_sans_family():
               "sélecteur transparent: %s ne doit pas réutiliser le fond opaque classique" % drawable)
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     check("fun stopPairLayout(mode: Int, cover: Boolean = false): Int =\n"
-          "        if (isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair"
-          in appearance,
-          "sélecteur transparent: le thème transparent doit utiliser le layout C sur cover et accueil")
+          "        R.layout.widget_stop_pair_cover" in appearance,
+          "sélecteur C: tous les thèmes partagent le layout couvert sur cover et accueil")
 
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",
@@ -234,11 +233,14 @@ def test_cover_uses_oneui_radius_and_icons():
 
     provider = kt()
     for expected in ("ic_oneui_swap", "ic_oneui_close", "ic_oneui_refresh",
-                     "ic_oneui_direction", "setImageViewResource", "oneuiCover"):
+                     "ic_oneui_direction", "setImageViewResource", "oneuiCover",
+                     "val oneuiCover = cover"):
         check(expected in provider, "One UI: liaison provider absente (%s)" % expected)
-    for shared in ("widget_bus_transparent.xml", "widget_bus.xml", "widget_bus_cover.xml"):
-        check("⇄" in (RES / "layout" / shared).read_text(encoding="utf-8"),
-              "One UI: les autres formats conservent leurs actions texte (%s)" % shared)
+    check("= cover && WidgetAppearance.isTransparent" not in provider,
+          "One UI: le cover doit utiliser les actions vectorielles pour tous les thèmes")
+    home = (RES / "layout/widget_bus_transparent.xml").read_text(encoding="utf-8")
+    check("⇄" in home and "↻" in home,
+          "One UI: l'accueil conserve ses actions texte ⇄ / ↻ pour tous les thèmes")
 
 
 def test_cover_transparent_layout_and_actions():
@@ -390,8 +392,9 @@ def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
                      "setViewVisibility"):
         check(expected in provider,
               "motif: le provider doit remplacer l'apostrophe de l'en-tête (%s)" % expected)
-    check("setImageViewResource" not in provider.split("if (cover && appearance == WidgetAppearance.TRANSPARENT)")[1]
-          .split("private fun bindCollection")[0],
+    f1_block = provider.split("// Cover F1 (tous thèmes)", 1)[1].split(
+        "private fun bindCollection", 1)[0]
+    check("setImageViewResource" not in f1_block,
           "motif: ne pas remettre l'animation dans un ImageView (elle ne démarre pas)")
 
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
@@ -438,7 +441,7 @@ def test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures():
               and a(node, "layout_height") == expected_height,
               "badges: %s doit être un ImageView %s (%s)" % (view_id, expected_height, filename))
 
-    for filename in ("widget_stop_pair_cover.xml", "widget_stop_pair.xml"):
+    for filename in ("widget_stop_pair_cover.xml",):
         layout = parse(RES / "layout" / filename)
         for side in ("left", "right"):
             for i in range(1, 9):

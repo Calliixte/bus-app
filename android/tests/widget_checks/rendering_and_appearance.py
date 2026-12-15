@@ -75,6 +75,42 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
               "RemoteViews: l'apparence doit s'appliquer aux items (%s)" % expected)
 
 
+def test_all_themes_share_transparent_design_only_root_background_differs():
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    for forbidden in ("R.layout.widget_bus,", "R.layout.widget_bus_cover,",
+                      "R.layout.widget_hero,", "R.layout.widget_secondary,",
+                      "R.layout.widget_passage_row,", "R.layout.widget_stop_pair,",
+                      "R.drawable.widget_row_bg,", "R.drawable.widget_card_bg",
+                      "R.drawable.widget_hero_bg", "R.drawable.widget_icon_btn_bg",
+                      "R.drawable.widget_icon_btn_glass"):
+        check(forbidden not in appearance,
+              "apparence: les anciennes ressources par thème ne doivent plus être référencées (%s)"
+              % forbidden)
+    for removed in ("widget_bus.xml", "widget_bus_cover.xml", "widget_hero.xml",
+                    "widget_secondary.xml", "widget_passage_row.xml", "widget_stop_pair.xml"):
+        check(not (RES / "layout" / removed).exists(),
+              "apparence: l'ancien layout %s doit être supprimé" % removed)
+    for removed in ("widget_card_bg.xml", "widget_hero_bg.xml", "widget_row_bg.xml",
+                    "widget_icon_btn_bg.xml", "widget_stop_tile_bg.xml"):
+        check(not (RES / "drawable" / removed).exists(),
+              "apparence: l'ancien drawable %s doit être supprimé" % removed)
+
+    provider = kt()
+    check("val oneuiCover = cover" in provider
+          and "val skipHero = !pickerOpen && cover" in provider
+          and "if (cover) {" in provider,
+          "provider: cover, F1 et skipHero doivent s'appliquer à tous les thèmes")
+    check("val transparentHome = !cover && WidgetAppearance.isTransparent(appearance)" in provider
+          and provider.count("WidgetAppearance.rootBackground(cover, appearance)") == 2,
+          "provider: seul le fond de racine varie par thème ; le flou One UI reste propre à TRANSPARENT")
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("get() = cover" in service
+          and "widget_stop_tile_transparent_active_bg" in service
+          and "widget_stop_tile_transparent_bg" in service
+          and "transparentPicker" not in service,
+          "service: tous les thèmes utilisent les items transparents et les tuiles C translucides")
+
+
 def test_glass_text_contrast_and_surface_alpha():
     # Worst-case sample: pure white wallpaper behind a dark, translucent surface.
     for root_alpha, name in ((0.78, "verre fumé"), (0.60, "verre fin")):
@@ -167,6 +203,7 @@ def test_allocated_size_is_logged():
 TESTS = [
     test_provider_padding_constants,
     test_widget_appearance_is_per_widget_and_keeps_classic_fallback,
+    test_all_themes_share_transparent_design_only_root_background_differs,
     test_glass_text_contrast_and_surface_alpha,
     test_app_light_theme_small_text_has_wcag_aa_contrast,
     test_apply_root_chrome_uses_allocated_height,

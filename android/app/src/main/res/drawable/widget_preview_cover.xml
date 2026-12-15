@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Aperçu du widget cover : titre à 12 dp du bord, commandes en haut à droite
      et timeline libre jusqu'en bas. Le rendu réel utilise
-     @layout/widget_bus_cover, sans hauteur fixe ni marge interne. -->
+     @layout/widget_bus_cover_transparent, sans hauteur fixe ni marge interne. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="352dp"
     android:height="339dp"

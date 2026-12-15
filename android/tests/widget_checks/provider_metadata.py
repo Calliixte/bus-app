@@ -51,8 +51,8 @@ def test_cover_provider_metadata():
           "cover: widgetCategory doit inclure keyguard (host FlexWindow), "
           "trouvé %r" % a(info, "widgetCategory"))
     for field in ("initialLayout", "initialKeyguardLayout", "previewLayout"):
-        check(a(info, field) == "@layout/widget_bus_cover",
-              "cover: %s doit pointer vers widget_bus_cover (trouvé %r)"
+        check(a(info, field) == "@layout/widget_bus_cover_transparent",
+              "cover: %s doit pointer vers widget_bus_cover_transparent (trouvé %r)"
               % (field, a(info, field)))
         check(a(info, field) is not None and resource_file(a(info, field)) is not None,
               "cover: %s pointe sur une ressource inexistante : %r"
@@ -92,6 +92,13 @@ def test_home_provider_stays_4x2():
     check(a(info, "resizeMode") == "horizontal|vertical",
           "home: resizeMode doit rester horizontal|vertical, trouvé %r"
           % a(info, "resizeMode"))
+    for field in ("initialLayout", "previewLayout"):
+        check(a(info, field) == "@layout/widget_bus_transparent",
+              "home: %s doit pointer vers widget_bus_transparent (trouvé %r)"
+              % (field, a(info, field)))
+        check(a(info, field) is not None and resource_file(a(info, field)) is not None,
+              "home: %s pointe sur une ressource inexistante : %r"
+              % (field, a(info, field)))
 
 
 def test_samsung_subscreen_metadata():

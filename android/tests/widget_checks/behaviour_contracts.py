@@ -50,9 +50,12 @@ def test_stop_picker_variant_c_name_lines_and_transparent_badges():
                      "BadgeRenderer.selectorPillBitmap",
                      "ids.badgeRows", "option.badges.size > maxSlots",
                      '"+$overflow"', "widget_stop_tile_transparent_active_bg",
-                     "widget_stop_tile_transparent_bg", "transparentPicker"):
+                     "widget_stop_tile_transparent_bg"):
         check(expected in service, "sélecteur C: rendu nom + lignes / transparent absent (%s)"
               % expected)
+    check("transparentPicker" not in service
+          and "WidgetAppearance.isTransparent(glassMode)" not in service,
+          "sélecteur C: tous les thèmes doivent utiliser les tuiles transparentes sans branche par mode")
     for expected in ("prefetchStopOptionLines", "optionBadges", '"stoplines|$ref"',
                      "fun stopOptionBadges", "Toutes les lignes",
                      "direction = if (!isArea) \"\" else"):
@@ -90,11 +93,14 @@ def test_stop_picker_preserves_remoteviews_and_timeline():
 def test_cover_header_binding_contracts():
     provider = kt()
     for expected in ("WidgetFormat.glanceParts", "R.id.widget_glance_value",
-                     "R.id.widget_glance_badge", "Constants.EXTRA_SKIP_HERO"):
+                     "R.id.widget_glance_badge", "Constants.EXTRA_SKIP_HERO",
+                     "val oneuiCover = cover", "val skipHero = !pickerOpen && cover"):
         check(expected in provider, "F1: liaison du provider absente (%s)" % expected)
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     check("skipHero" in service and "items.size - 1" in service,
           "F1: la collection cover doit masquer le héros déjà affiché dans l’en-tête")
+    check("get() = cover" in service and "cover && WidgetAppearance.isTransparent" not in service,
+          "F1: tous les thèmes du cover doivent partager le rendu compact et l’en-tête F1")
 
 
 def test_cover_formatting_rules():

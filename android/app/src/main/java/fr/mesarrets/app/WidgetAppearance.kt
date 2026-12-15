@@ -3,14 +3,19 @@ package fr.mesarrets.app
 import android.graphics.Color
 
 /**
- * Per-widget surface choice. Translucent RemoteViews cannot blur the wallpaper
- * themselves. On One UI 7+, the Samsung launcher blurs the wallpaper behind a
- * widget when the root view carries @android:id/background, its background is a
- * semi-transparent ColorDrawable (alpha 1..254), and the provider declares
- * widgetStyle="colorful" + widgetSize. TRANSPARENT uses that native blur on the
- * home screen, with a local frosted overlay (haze, grain, rim) and a dark tint;
- * the cover stays really clear. Other launchers fall back to the same tint and
- * overlay without blur. Glass modes keep a darker tint and high-contrast text.
+ * Per-widget surface choice. Toutes les apparences partagent désormais le même
+ * design que « Transparent » : accueil dépoli (teinte/voile, brume, grain,
+ * liseré), texte blanc gras à ombre, actions 48 dp sans contour, lignes sans
+ * carte et, sur le cover, en-tête F1 + actions vectorielles One UI. Seul
+ * l'arrière-plan de la racine change :
+ * - CLASSIC : fond opaque sombre ;
+ * - GLASS : verre fumé à 78 % ;
+ * - GLASS_LIGHT : verre fin à 60 % ;
+ * - TRANSPARENT : cover réellement transparent ; accueil teinté (#4D101820)
+ *   pour activer le flou natif One UI 7+ (racine @android:id/background avec
+ *   ColorDrawable semi-transparent, widgetStyle="colorful" + widgetSize).
+ * Sur un autre lanceur, l'accueil transparent garde la teinte et l'overlay
+ * sans flou. Le flou natif reste réservé à TRANSPARENT.
  */
 object WidgetAppearance {
     const val CLASSIC = 0
@@ -33,51 +38,42 @@ object WidgetAppearance {
         else -> CLASSIC
     }
 
-    /** All non-classic appearances currently use opaque white foregrounds. */
-    fun usesWhiteText(mode: Int): Boolean = normalize(mode) != CLASSIC
+    /** Toutes les apparences partagent le texte blanc gras à ombre du design transparent. */
+    @Suppress("UNUSED_PARAMETER")
+    fun usesWhiteText(mode: Int): Boolean = true
 
+    /** Le flou natif One UI et la racine non teintée restent propres à TRANSPARENT. */
     fun isTransparent(mode: Int): Boolean = normalize(mode) == TRANSPARENT
 
-    /** Separate themed layouts are required because RemoteViews cannot change text shadows. */
-    fun rootLayout(cover: Boolean, mode: Int): Int = when {
-        isTransparent(mode) && cover -> R.layout.widget_bus_cover_transparent
-        isTransparent(mode) -> R.layout.widget_bus_transparent
-        cover -> R.layout.widget_bus_cover
-        else -> R.layout.widget_bus
-    }
+    /** Un seul layout d'accueil et un seul layout cover : seul le fond diffère. */
+    @Suppress("UNUSED_PARAMETER")
+    fun rootLayout(cover: Boolean, mode: Int): Int =
+        if (cover) R.layout.widget_bus_cover_transparent else R.layout.widget_bus_transparent
 
     /**
-     * Le cover transparent utilise la famille système « sans-serif » : sur One
-     * UI 6+ elle correspond à la police par défaut du Cover Screen. Les polices
-     * embarquées (@font/) ne sont pas fiables dans les RemoteViews et il n'y a
-     * pas de setTypeface, d'où des layouts XML dédiés au cover.
-     */
-    fun heroLayout(mode: Int, cover: Boolean = false): Int = when {
-        isTransparent(mode) && cover -> R.layout.widget_hero_transparent_cover
-        isTransparent(mode) -> R.layout.widget_hero_transparent
-        else -> R.layout.widget_hero
-    }
-
-    fun secondaryLayout(mode: Int, cover: Boolean = false): Int = when {
-        isTransparent(mode) && cover -> R.layout.widget_secondary_transparent_cover
-        isTransparent(mode) -> R.layout.widget_secondary_transparent
-        else -> R.layout.widget_secondary
-    }
-
-    fun rowLayout(mode: Int, cover: Boolean = false): Int = when {
-        isTransparent(mode) && cover -> R.layout.widget_passage_row_transparent_cover
-        isTransparent(mode) -> R.layout.widget_passage_row_transparent
-        else -> R.layout.widget_passage_row
-    }
-
-    /**
-     * Variante C « verre local » pour tous les widgets transparents (cover et
-     * accueil) : les carrés ne reprennent plus le fond opaque du thème classique.
+     * Le cover utilise la famille système « sans-serif » : sur One UI 6+ elle
+     * correspond à la police par défaut du Cover Screen. Les polices embarquées
+     * (@font/) ne sont pas fiables dans les RemoteViews et il n'y a pas de
+     * setTypeface, d'où les variantes XML dédiées au cover.
      */
     @Suppress("UNUSED_PARAMETER")
-    fun stopPairLayout(mode: Int, cover: Boolean = false): Int =
-        if (isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair
+    fun heroLayout(mode: Int, cover: Boolean = false): Int =
+        if (cover) R.layout.widget_hero_transparent_cover else R.layout.widget_hero_transparent
 
+    @Suppress("UNUSED_PARAMETER")
+    fun secondaryLayout(mode: Int, cover: Boolean = false): Int =
+        if (cover) R.layout.widget_secondary_transparent_cover else R.layout.widget_secondary_transparent
+
+    @Suppress("UNUSED_PARAMETER")
+    fun rowLayout(mode: Int, cover: Boolean = false): Int =
+        if (cover) R.layout.widget_passage_row_transparent_cover else R.layout.widget_passage_row_transparent
+
+    /** Variante C « verre local » partagée par tous les thèmes (cover et accueil). */
+    @Suppress("UNUSED_PARAMETER")
+    fun stopPairLayout(mode: Int, cover: Boolean = false): Int =
+        R.layout.widget_stop_pair_cover
+
+    /** Seule la ressource de fond de la racine diffère d'une apparence à l'autre. */
     fun rootBackground(cover: Boolean, mode: Int): Int = when (normalize(mode)) {
         // L'accueil transparent ne passe pas par cette ressource : applyRootChrome
         // pose une couleur semi-transparente pour activer le flou natif One UI.
@@ -92,36 +88,17 @@ object WidgetAppearance {
     /** Teinte semi-transparente de l'accueil transparent, lue par One UI Home. */
     fun transparentHomeTint(): Int = TRANSPARENT_HOME_TINT
 
-    fun rowBackground(mode: Int): Int = when (normalize(mode)) {
-        TRANSPARENT -> R.drawable.widget_row_bg_transparent
-        GLASS -> R.drawable.widget_row_bg_glass
-        GLASS_LIGHT -> R.drawable.widget_row_bg_glass_light
-        else -> R.drawable.widget_row_bg
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun rowBackground(mode: Int): Int = R.drawable.widget_row_bg_transparent
 
-    fun secondaryBackground(mode: Int): Int = when (normalize(mode)) {
-        TRANSPARENT -> R.drawable.widget_row_bg_transparent
-        GLASS -> R.drawable.widget_card_bg_glass
-        GLASS_LIGHT -> R.drawable.widget_card_bg_glass_light
-        else -> R.drawable.widget_card_bg
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun secondaryBackground(mode: Int): Int = R.drawable.widget_row_bg_transparent
 
-    fun heroBackground(mode: Int, urgent: Boolean): Int = when {
-        isTransparent(mode) -> R.drawable.widget_row_bg_transparent
-        normalize(mode) == CLASSIC && urgent -> R.drawable.widget_hero_bg_hot
-        normalize(mode) == CLASSIC -> R.drawable.widget_hero_bg
-        urgent && normalize(mode) == GLASS_LIGHT -> R.drawable.widget_hero_bg_hot_glass_light
-        urgent -> R.drawable.widget_hero_bg_hot_glass
-        normalize(mode) == GLASS_LIGHT -> R.drawable.widget_hero_bg_glass_light
-        else -> R.drawable.widget_hero_bg_glass
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun heroBackground(mode: Int, urgent: Boolean): Int = R.drawable.widget_row_bg_transparent
 
-    fun iconButtonBackground(mode: Int): Int = when (normalize(mode)) {
-        TRANSPARENT -> R.drawable.widget_icon_btn_transparent
-        GLASS_LIGHT -> R.drawable.widget_icon_btn_glass_light
-        GLASS -> R.drawable.widget_icon_btn_glass
-        else -> R.drawable.widget_icon_btn_bg
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun iconButtonBackground(mode: Int): Int = R.drawable.widget_icon_btn_transparent
 
     fun primaryText(mode: Int): Int =
         if (usesWhiteText(mode)) Color.WHITE else WidgetFormat.INK

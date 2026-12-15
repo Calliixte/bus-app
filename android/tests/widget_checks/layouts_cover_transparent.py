@@ -106,13 +106,33 @@ def test_cover_transparent_uses_system_sans_family():
         check("@font/" not in (RES / "layout" / filename).read_text(encoding="utf-8"),
               "police cover: %s ne doit plus référencer de police embarquée" % filename)
 
-    # Le périmètre reste le cover : les layouts partagés avec l'accueil sont intacts.
+    # Les passages partagés avec l'accueil gardent leurs polices d'origine ; le
+    # sélecteur d'arrêts a lui aussi adopté la nouvelle hiérarchie (nom + lignes).
     for shared in ("widget_passage_row_transparent.xml", "widget_hero_transparent.xml",
-                   "widget_secondary_transparent.xml", "widget_bus_transparent.xml",
-                   "widget_stop_pair.xml"):
+                   "widget_secondary_transparent.xml", "widget_bus_transparent.xml"):
         text = (RES / "layout" / shared).read_text(encoding="utf-8")
         check("android:fontFamily=\"sans-serif-condensed\"" in text,
               "police cover: %s doit garder ses polices d'origine (périmètre cover)" % shared)
+    picker = parse(RES / "layout/widget_stop_pair_cover.xml")
+    check(a(picker, "theme") == "@style/WidgetTransparentTheme",
+          "sélecteur transparent: le layout doit appliquer le thème de texte à ombre")
+    for side, view_id in (("left", "stop_left_name"), ("right", "stop_right_name")):
+        name = find_by_id(picker, "@+id/" + view_id)
+        check(name is not None and a(name, "textSize") == "16sp"
+              and a(name, "maxLines") == "2",
+              "sélecteur transparent: le nom %s doit être le titre en 16sp" % side)
+    for drawable in ("widget_stop_tile_transparent_bg.xml",
+                     "widget_stop_tile_transparent_active_bg.xml"):
+        text = (RES / "drawable" / drawable).read_text(encoding="utf-8")
+        check("#38" in text or "#5C" in text,
+              "sélecteur transparent: %s doit poser un voile local translucide" % drawable)
+        check("solid android:color=\"#19262E\"" not in text,
+              "sélecteur transparent: %s ne doit pas réutiliser le fond opaque classique" % drawable)
+    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
+    check("fun stopPairLayout(mode: Int, cover: Boolean = false): Int =\n"
+          "        if (isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair"
+          in appearance,
+          "sélecteur transparent: le thème transparent doit utiliser le layout C sur cover et accueil")
 
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",

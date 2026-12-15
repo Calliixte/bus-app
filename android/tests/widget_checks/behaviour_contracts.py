@@ -38,20 +38,32 @@ def test_stop_picker_is_native_and_does_not_open_an_activity():
               "sélecteur: le receiver doit accepter ACTION_TOGGLE_STOP_PICKER")
 
 
-def test_stop_picker_c1_direction_and_rer_badges():
+def test_stop_picker_variant_c_name_lines_and_transparent_badges():
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     config = CONFIG_STORE_KT.read_text(encoding="utf-8")
+    open_data = (BASE / "app/src/main/java/fr/mesarrets/app/OpenDataClient.kt").read_text(encoding="utf-8")
     check("val direction: String" in config and "val meta: String" in config,
-          "sélecteur C1: WidgetStopOption doit séparer direction et meta")
-    check("setTextViewText(\n                ids.direction," in service,
-          "sélecteur C1: la factory doit alimenter la direction héros")
-    check('"🚆" else "🚌"} ${badge.label}' in service
-          or 'if (rail) "🚆" else "🚌"} ${badge.label}' in service,
-          "sélecteur C1: le badge RER doit être « 🚆 D », sans le texte RER")
-    check('"RER " +' not in service and '"RER $' not in service,
-          "sélecteur C1: ne jamais ajouter l'écriture RER dans le badge")
-    check("option.badges.take(2)" in service and '"+${option.badges.size - 2}"' in service,
-          "sélecteur C1: deux logos visibles puis +N pour le surplus")
+          "sélecteur C: WidgetStopOption doit séparer direction et meta")
+    for expected in ("rv.setTextViewText(ids.name, option.name)",
+                     "if (option.direction.isBlank())",
+                     "rv.setViewVisibility(ids.direction, View.GONE)",
+                     "rv.setTextViewText(viewId, badge.label)",
+                     "ids.badgeRows", "option.badges.size > maxSlots",
+                     '"+$overflow"', "widget_stop_tile_transparent_active_bg",
+                     "widget_stop_tile_transparent_bg", "transparentPicker"):
+        check(expected in service, "sélecteur C: rendu nom + lignes / transparent absent (%s)"
+              % expected)
+    for expected in ("prefetchStopOptionLines", "optionBadges", '"stoplines|$ref"',
+                     "fun stopOptionBadges", "Toutes les lignes",
+                     "direction = if (!isArea) \"\" else"):
+        check(expected in config, "sélecteur C: données nom + toutes les lignes absentes (%s)"
+              % expected)
+    for expected in ("fun prefetchStopLines", "arrets-lignes", "prefetchLineInfos",
+                     "stop_id in ($idsClause)"):
+        check(expected in open_data,
+              "sélecteur C: préchargement Open Data des lignes absent (%s)" % expected)
+    check("ConfigStore.prefetchStopOptionLines(context)" in kt(),
+          "sélecteur C: le provider doit précharger les lignes hors thread principal")
 
 
 def test_stop_picker_preserves_remoteviews_and_timeline():
@@ -119,7 +131,7 @@ def test_cover_quay_cycle_is_autonomous():
 
 TESTS = [
     test_stop_picker_is_native_and_does_not_open_an_activity,
-    test_stop_picker_c1_direction_and_rer_badges,
+    test_stop_picker_variant_c_name_lines_and_transparent_badges,
     test_stop_picker_preserves_remoteviews_and_timeline,
     test_cover_header_binding_contracts,
     test_cover_formatting_rules,

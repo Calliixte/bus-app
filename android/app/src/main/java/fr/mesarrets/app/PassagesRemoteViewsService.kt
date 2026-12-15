@@ -55,7 +55,8 @@ object WidgetPassagesStore {
  * widget FlexWindow. En mode passages, trois types de vues composent la même
  * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1), puis
  * lignes compactes. En mode sélection, chaque item contient deux grands carrés
- * d'arrêts (C1 : logos en tête, direction héros) avec leurs propres fill-in intents.
+ * d'arrêts (variante C : nom d'arrêt en titre, toutes les lignes en badges,
+ * direction seulement en sous-ligne facultative) avec leurs propres fill-in intents.
  */
 class PassagesRemoteViewsService : RemoteViewsService() {
 
@@ -296,10 +297,11 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             val check: Int,
             val name: Int,
             val meta: Int,
-            val badges: List<Int>
+            val badges: List<Int>,
+            val badgeRows: List<Int>
         )
 
-        /** C1 : deux grands carrés de 158 dp par item de la ListView. */
+        /** Variante C : deux grands carrés par item de la ListView. */
         private fun buildStopPair(position: Int): RemoteViews {
             val rv = RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
             val left = stopOptions[position * 2]
@@ -312,7 +314,13 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     R.id.stop_left_check,
                     R.id.stop_left_name,
                     R.id.stop_left_meta,
-                    listOf(R.id.stop_left_badge_1, R.id.stop_left_badge_2, R.id.stop_left_badge_3)
+                    listOf(
+                        R.id.stop_left_badge_1, R.id.stop_left_badge_2,
+                        R.id.stop_left_badge_3, R.id.stop_left_badge_4,
+                        R.id.stop_left_badge_5, R.id.stop_left_badge_6,
+                        R.id.stop_left_badge_7, R.id.stop_left_badge_8
+                    ),
+                    listOf(R.id.stop_left_badges_row_1, R.id.stop_left_badges_row_2)
                 ),
                 left
             )
@@ -324,7 +332,13 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     R.id.stop_right_check,
                     R.id.stop_right_name,
                     R.id.stop_right_meta,
-                    listOf(R.id.stop_right_badge_1, R.id.stop_right_badge_2, R.id.stop_right_badge_3)
+                    listOf(
+                        R.id.stop_right_badge_1, R.id.stop_right_badge_2,
+                        R.id.stop_right_badge_3, R.id.stop_right_badge_4,
+                        R.id.stop_right_badge_5, R.id.stop_right_badge_6,
+                        R.id.stop_right_badge_7, R.id.stop_right_badge_8
+                    ),
+                    listOf(R.id.stop_right_badges_row_1, R.id.stop_right_badges_row_2)
                 ),
                 right
             )
@@ -339,43 +353,70 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             }
 
             val active = option.uid == selectedStopUid
+            val transparentPicker = WidgetAppearance.isTransparent(glassMode)
             rv.setViewVisibility(ids.root, View.VISIBLE)
             rv.setInt(
                 ids.root,
                 "setBackgroundResource",
-                if (active) R.drawable.widget_stop_tile_active_bg else R.drawable.widget_stop_tile_bg
+                if (transparentPicker) {
+                    if (active) R.drawable.widget_stop_tile_transparent_active_bg
+                    else R.drawable.widget_stop_tile_transparent_bg
+                } else {
+                    if (active) R.drawable.widget_stop_tile_active_bg else R.drawable.widget_stop_tile_bg
+                }
             )
             rv.setViewVisibility(ids.check, if (active) View.VISIBLE else View.INVISIBLE)
-            rv.setTextViewText(
-                ids.direction,
-                "→ " + option.direction.ifEmpty { "—" }
-            )
             rv.setTextViewText(ids.name, option.name)
             rv.setTextViewText(ids.meta, option.meta)
+            if (option.direction.isBlank()) {
+                rv.setViewVisibility(ids.direction, View.GONE)
+            } else {
+                rv.setViewVisibility(ids.direction, View.VISIBLE)
+                rv.setTextViewText(ids.direction, "→ ${option.direction}")
+            }
 
-            // C1 : deux logos maximum en tête, le troisième emplacement affiche
-            // le surplus « +N » pour ne pas écraser le check de sélection.
-            val visibleBadges = option.badges.take(2)
+            // Toutes les lignes tiennent sur deux rangées de 4 badges ; au-delà
+            // de 8, le dernier emplacement affiche le surplus « +N ».
+            val maxSlots = ids.badges.size
+            val shown = if (option.badges.size > maxSlots) {
+                option.badges.take(maxSlots - 1)
+            } else {
+                option.badges
+            }
+            val overflow = option.badges.size - shown.size
+            val rowHasBadge = BooleanArray(ids.badgeRows.size)
             ids.badges.forEachIndexed { index, badgeId ->
                 when {
-                    index < visibleBadges.size -> {
-                        bindStopBadge(rv, badgeId, visibleBadges[index])
+                    index < shown.size -> {
+                        bindStopBadge(rv, badgeId, shown[index])
+                        rowHasBadge[index / 4] = true
                     }
-                    index == 2 && option.badges.size > 2 -> {
+                    overflow > 0 && index == shown.size -> {
                         rv.setViewVisibility(badgeId, View.VISIBLE)
-                        rv.setTextViewText(badgeId, "+${option.badges.size - 2}")
+                        rv.setTextViewText(badgeId, "+$overflow")
                         rv.setInt(badgeId, "setBackgroundResource", R.drawable.widget_stop_badge_bg)
-                        rv.setTextColor(badgeId, WidgetFormat.INK)
+                        rv.setTextColor(badgeId, WidgetFormat.color("#FFFFFF"))
+                        rowHasBadge[index / 4] = true
                     }
                     else -> rv.setViewVisibility(badgeId, View.GONE)
                 }
+            }
+            ids.badgeRows.forEachIndexed { rowIndex, rowId ->
+                rv.setViewVisibility(rowId, if (rowHasBadge[rowIndex]) View.VISIBLE else View.GONE)
             }
 
             rv.setOnClickFillInIntent(
                 ids.root,
                 Intent().putExtra(Constants.EXTRA_TAB_UID, option.uid)
             )
-            val spoken = "${option.name}, ${option.meta}, direction ${option.direction}" +
+            val linesText = option.badges.joinToString(", ") { it.label }
+            val spokenParts = buildList {
+                add(option.name)
+                if (option.meta.isNotBlank()) add(option.meta)
+                if (option.direction.isNotBlank()) add("direction ${option.direction}")
+                if (linesText.isNotBlank()) add("lignes $linesText")
+            }
+            val spoken = spokenParts.joinToString(", ") +
                 if (active) {
                     ", " + context.getString(R.string.widget_stop_option_active)
                 } else {
@@ -384,19 +425,18 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setContentDescription(ids.root, spoken)
         }
 
-        /** Badge « emoji + numéro » : 🚆 D pour le RER, 🚌 4202 pour un bus. */
+        /** Badge de ligne compact (numéro + couleur officielle) pour le sélecteur. */
         private fun bindStopBadge(rv: RemoteViews, viewId: Int, badge: WidgetStopBadge) {
             val info = if (badge.lineId.isEmpty()) {
                 null
             } else {
                 Cache.peek<LineInfo>("line${badge.lineId}")
             }
-            val rail = badge.rail || ConfigStore.isRailMode(info?.mode)
             rv.setViewVisibility(viewId, View.VISIBLE)
-            rv.setTextViewText(viewId, "${if (rail) "🚆" else "🚌"} ${badge.label}")
+            rv.setTextViewText(viewId, badge.label)
             if (info == null) {
                 rv.setInt(viewId, "setBackgroundResource", R.drawable.widget_stop_badge_bg)
-                rv.setTextColor(viewId, WidgetFormat.INK)
+                rv.setTextColor(viewId, WidgetFormat.color("#FFFFFF"))
             } else {
                 rv.setInt(viewId, "setBackgroundColor", WidgetFormat.color(info.color))
                 rv.setTextColor(viewId, WidgetFormat.color(info.text, "#FFFFFF"))

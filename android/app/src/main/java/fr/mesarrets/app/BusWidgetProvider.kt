@@ -842,6 +842,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
         ) {
             val cover = isCoverWidget(appWidgetManager, appWidgetId)
             val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
+            // Précharge les lignes de tous les arrêts (cache 24 h, 2 requêtes
+            // Open Data au total) pour que le sélecteur affiche « nom + toutes
+            // les lignes » sans réseau dans la factory RemoteViews.
+            ConfigStore.prefetchStopOptionLines(context)
             val views = RemoteViews(
                 context.packageName,
                 WidgetAppearance.rootLayout(cover, appearance)

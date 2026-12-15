@@ -1,120 +1,229 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- C1 : deux carrés de 158 dp. Logos de lignes en tête (emoji + numéro),
-     direction héros en 15 sp, puis nom d'arrêt et quai en pied. Les 4 dp de
-     padding bas, additionnés au divider XML de 4 dp, donnent 8 dp entre les
-     lignes sans appel réflexif interdit à ListView.setDividerHeight. -->
+<!-- Variante C « verre local » : deux carrés de 142 dp sur le cover transparent.
+     Le nom de l'arrêt est le titre, toutes les lignes sont affichées en badges
+     officiels (2 rangées de 4), la direction n'est qu'une sous-ligne facultative
+     (utile surtout pour distinguer les deux sens d'un StopArea RER/train). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/stop_pair_root"
     android:layout_width="match_parent"
-    android:layout_height="162dp"
+    android:layout_height="146dp"
     android:clipChildren="false"
+    android:orientation="horizontal"
     android:paddingBottom="4dp"
-    android:orientation="horizontal">
+    android:theme="@style/WidgetTransparentTheme">
 
     <LinearLayout
         android:id="@+id/stop_left_root"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:background="@drawable/widget_stop_tile_bg"
+        android:background="@drawable/widget_stop_tile_transparent_bg"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="10dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="9dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="22dp"
-            android:gravity="center_vertical"
+            android:layout_height="wrap_content"
+            android:gravity="top"
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/stop_left_badge_1"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="🚌 4202"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/stop_left_badge_2"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="🚌 4204"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/stop_left_badge_3"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="+1"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
+                android:id="@+id/stop_left_name"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:importantForAccessibility="no"
-                android:text=""
-                android:fontFamily="sans-serif"/>
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:text="Nouveaux Champs"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/stop_left_check"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_check_bg"
+                android:background="@drawable/widget_stop_check_blue_bg"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="✓"
-                android:textColor="#04110E"
-                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
                 android:textStyle="bold"
-                android:visibility="invisible"
-                android:fontFamily="sans-serif"/>
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/stop_left_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Quai 3952 · Évry"
+            android:textColor="#D1FFFFFF"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/stop_left_badges_row_1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/stop_left_badge_1"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_2"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_3"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_4"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/stop_left_badges_row_2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/stop_left_badge_5"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_6"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_7"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_left_badge_8"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
-            android:layout_height="10dp"
-            android:layout_marginTop="8dp"
-            android:includeFontPadding="false"
-            android:letterSpacing="0.08"
-            android:text="@string/widget_stop_direction_label"
-            android:textAllCaps="true"
-            android:textColor="#00D4B4"
-            android:textSize="7.5sp"
-            android:textStyle="bold"
-            android:fontFamily="sans-serif"/>
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:text="" />
 
         <TextView
             android:id="@+id/stop_left_direction"
@@ -124,46 +233,12 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif"
             android:includeFontPadding="false"
-            android:maxLines="3"
+            android:maxLines="1"
             android:text="→ Juvisy · Paris Gare de Lyon"
-            android:textColor="#EEF4F7"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:importantForAccessibility="no"
-            android:text=""
-            android:fontFamily="sans-serif"/>
-
-        <TextView
-            android:id="@+id/stop_left_name"
-            android:layout_width="match_parent"
-            android:layout_height="16dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Ratisbonne"
-            android:textColor="#B9C8D1"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/stop_left_meta"
-            android:layout_width="match_parent"
-            android:layout_height="13dp"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center_vertical"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Quai 3952"
-            android:textColor="#7E93A1"
-            android:textSize="9sp" />
+            android:textColor="#C2FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 
     <LinearLayout
@@ -172,105 +247,213 @@
         android:layout_height="match_parent"
         android:layout_marginStart="8dp"
         android:layout_weight="1"
-        android:background="@drawable/widget_stop_tile_bg"
+        android:background="@drawable/widget_stop_tile_transparent_bg"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="10dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="9dp">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="22dp"
-            android:gravity="center_vertical"
+            android:layout_height="wrap_content"
+            android:gravity="top"
             android:orientation="horizontal">
 
             <TextView
-                android:id="@+id/stop_right_badge_1"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="🚌 4202"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/stop_right_badge_2"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="🚆 D"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/stop_right_badge_3"
-                android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_badge_bg"
-                android:fontFamily="sans-serif"
-                android:gravity="center"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:minWidth="26dp"
-                android:paddingHorizontal="5dp"
-                android:text="+1"
-                android:textColor="#EEF4F7"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
+                android:id="@+id/stop_right_name"
                 android:layout_width="0dp"
-                android:layout_height="1dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:importantForAccessibility="no"
-                android:text=""
-                android:fontFamily="sans-serif"/>
+                android:ellipsize="end"
+                android:fontFamily="sans-serif"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:text="Nouveaux Champs"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/stop_right_check"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
-                android:background="@drawable/widget_stop_check_bg"
+                android:background="@drawable/widget_stop_check_blue_bg"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text="✓"
-                android:textColor="#04110E"
-                android:textSize="12sp"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
                 android:textStyle="bold"
-                android:visibility="invisible"
-                android:fontFamily="sans-serif"/>
+                android:visibility="invisible" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/stop_right_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="Quai 3952 · Évry"
+            android:textColor="#D1FFFFFF"
+            android:textSize="9sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/stop_right_badges_row_1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/stop_right_badge_1"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_2"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_3"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_4"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/stop_right_badges_row_2"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <TextView
+                android:id="@+id/stop_right_badge_5"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_6"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_7"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+            <TextView
+                android:id="@+id/stop_right_badge_8"
+                android:layout_width="wrap_content"
+                android:layout_height="19dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/widget_stop_badge_bg"
+                android:fontFamily="sans-serif"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:minWidth="24dp"
+                android:paddingHorizontal="3dp"
+                android:text="4202"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
-            android:layout_height="10dp"
-            android:layout_marginTop="8dp"
-            android:includeFontPadding="false"
-            android:letterSpacing="0.08"
-            android:text="@string/widget_stop_direction_label"
-            android:textAllCaps="true"
-            android:textColor="#00D4B4"
-            android:textSize="7.5sp"
-            android:textStyle="bold"
-            android:fontFamily="sans-serif"/>
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:importantForAccessibility="no"
+            android:text="" />
 
         <TextView
             android:id="@+id/stop_right_direction"
@@ -280,45 +463,11 @@
             android:ellipsize="end"
             android:fontFamily="sans-serif"
             android:includeFontPadding="false"
-            android:maxLines="3"
+            android:maxLines="1"
             android:text="→ Juvisy · Paris Gare de Lyon"
-            android:textColor="#EEF4F7"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:importantForAccessibility="no"
-            android:text=""
-            android:fontFamily="sans-serif"/>
-
-        <TextView
-            android:id="@+id/stop_right_name"
-            android:layout_width="match_parent"
-            android:layout_height="16dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Grand Bourg"
-            android:textColor="#B9C8D1"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/stop_right_meta"
-            android:layout_width="match_parent"
-            android:layout_height="13dp"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif"
-            android:gravity="center_vertical"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="Ris-Orangis"
-            android:textColor="#7E93A1"
-            android:textSize="9sp" />
+            android:textColor="#C2FFFFFF"
+            android:textSize="9.5sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

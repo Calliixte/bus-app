@@ -31,6 +31,12 @@ object OpenDataClient {
         val lat: Double
     )
 
+    private data class StopLineRow(
+        val lineId: String,
+        val label: String,
+        val mode: String
+    )
+
     private fun hexOk(v: String?): Boolean = v != null && HEX_COLOR_REGEX.matches(v)
 
     private fun fetchRecords(dataset: String, where: String, limit: Int = 100): List<JSONObject> {
@@ -91,6 +97,20 @@ object OpenDataClient {
         }
     }
 
+    private fun parseLineInfo(id: String, r: JSONObject): LineInfo {
+        val rawColor = r.optString("colourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#667785" }
+        val rawText = r.optString("textcolourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#ffffff" }
+        val pictoUrl = r.optJSONObject("picto")?.optString("url", "") ?: ""
+
+        return LineInfo(
+            name = r.optString("shortname_line", "").ifEmpty { id },
+            color = if (hexOk(rawColor)) rawColor else "#667785",
+            text = if (hexOk(rawText)) rawText else "#ffffff",
+            mode = r.optString("transportmode", ""),
+            picto = pictoUrl
+        )
+    }
+
     /**
      * Nom, couleurs et logo d'une ligne (open data IDFM, sans clé, cache 24 h).
      */
@@ -100,18 +120,84 @@ object OpenDataClient {
         val urlStr = "${Constants.OPEN_DATA_BASE_URL}referentiel-des-lignes/records?limit=1&where=$whereClause"
         val json = fetchJson(urlStr)
         val r = json.optJSONArray("results")?.optJSONObject(0) ?: JSONObject()
+        parseLineInfo(id, r)
+    }
 
-        val rawColor = r.optString("colourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#667785" }
-        val rawText = r.optString("textcolourweb_hexa", "").let { if (it.isNotEmpty()) "#$it" else "#ffffff" }
-        val pictoUrl = r.optJSONObject("picto")?.optString("url", "") ?: ""
+    /** Précharge les infos de plusieurs lignes en une seule requête Open Data. */
+    private fun prefetchLineInfos(ids: Collection<String>) {
+        val clean = ids.mapNotNull { raw ->
+            raw.take(20).replace(SANITIZE_REGEX, "").trim().takeIf { it.isNotEmpty() }
+        }.distinct().filter { Cache.peek<LineInfo>("line$it") == null }
+        if (clean.isEmpty()) return
 
-        LineInfo(
-            name = r.optString("shortname_line", "").ifEmpty { id },
-            color = if (hexOk(rawColor)) rawColor else "#667785",
-            text = if (hexOk(rawText)) rawText else "#ffffff",
-            mode = r.optString("transportmode", ""),
-            picto = pictoUrl
-        )
+        val where = "id_line in (" + clean.joinToString(",") { "\"$it\"" } + ")"
+        val rows = fetchRecords("referentiel-des-lignes", where, 100)
+        val byId = rows.associateBy { it.optString("id_line", "") }
+        for (id in clean) {
+            val r = byId[id] ?: JSONObject()
+            Cache.cached("line$id", Constants.LINE_CACHE_TTL_MS) { parseLineInfo(id, r) }
+        }
+    }
+
+    private fun isRailModeValue(mode: String): Boolean =
+        Regex("train|rail|rapid|metro", RegexOption.IGNORE_CASE).containsMatchIn(mode)
+
+    private fun datasetStopId(ref: String): String? {
+        val code = stopRefCode(ref) ?: return null
+        return if (ref.contains("StopArea", ignoreCase = true)) {
+            "IDFM:monomodalStopPlace:$code"
+        } else {
+            "IDFM:$code"
+        }
+    }
+
+    /**
+     * Regroupe les lignes desservant chaque arrêt configuré, pour le sélecteur
+     * d'arrêts du widget : le nom de l'arrêt et TOUTES ses lignes remplacent la
+     * direction comme information principale. Deux requêtes Open Data au total
+     * (arrêts-lignes puis référentiel des lignes), résultats mis en cache 24 h.
+     */
+    fun prefetchStopLines(refs: Collection<String>) {
+        val uniqueRefs = refs.filter { it.isNotBlank() }.distinct()
+        val missingRefs = uniqueRefs.filter { Cache.peek<List<WidgetStopBadge>>("stoplines|$it") == null }
+        if (missingRefs.isEmpty()) return
+
+        val refsByStopId = mutableMapOf<String, MutableList<String>>()
+        for (ref in missingRefs) {
+            val stopId = datasetStopId(ref) ?: continue
+            refsByStopId.getOrPut(stopId) { mutableListOf() }.add(ref)
+        }
+        if (refsByStopId.isEmpty()) return
+
+        val idsClause = refsByStopId.keys.joinToString(",") { "\"$it\"" }
+        val rows = fetchRecords("arrets-lignes", "stop_id in ($idsClause)", 100)
+
+        val byStop = mutableMapOf<String, MutableList<StopLineRow>>()
+        for (row in rows) {
+            val stopId = row.optString("stop_id", "")
+            val shortId = row.optString("id", "").substringAfterLast(':')
+            val label = row.optString("shortname", "").ifEmpty { shortId }
+            if (stopId.isEmpty() || shortId.isEmpty()) continue
+            byStop.getOrPut(stopId) { mutableListOf() }
+                .add(StopLineRow(shortId, label, row.optString("mode", "")))
+        }
+        prefetchLineInfos(byStop.values.flatten().map { it.lineId })
+
+        for ((stopId, targetRefs) in refsByStopId) {
+            val badges = byStop[stopId].orEmpty()
+                .distinctBy { it.lineId.uppercase() }
+                .sortedBy { it.label.lowercase() }
+                .map {
+                    WidgetStopBadge(
+                        label = it.label,
+                        lineId = it.lineId,
+                        rail = isRailModeValue(it.mode)
+                    )
+                }
+            for (ref in targetRefs) {
+                Cache.cached("stoplines|$ref", Constants.ZONE_CACHE_TTL_MS) { badges }
+            }
+        }
     }
 
     /**

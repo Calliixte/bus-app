@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Variante C active : voile local légèrement bleuté + anneau One UI. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="315"
+        android:startColor="#5C2C68BC"
+        android:endColor="#7009131E" />
+    <stroke
+        android:width="1.5dp"
+        android:color="#3E91FF" />
+    <corners android:radius="18dp" />
+</shape>

@@ -55,8 +55,13 @@ object WidgetAppearance {
         else -> R.layout.widget_passage_row
     }
 
+    /**
+     * Variante C « verre local » pour tous les widgets transparents (cover et
+     * accueil) : les carrés ne reprennent plus le fond opaque du thème classique.
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun stopPairLayout(mode: Int, cover: Boolean = false): Int =
-        if (cover && isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair
+        if (isTransparent(mode)) R.layout.widget_stop_pair_cover else R.layout.widget_stop_pair
 
     fun rootBackground(cover: Boolean, mode: Int): Int = when (normalize(mode)) {
         TRANSPARENT -> R.drawable.widget_screen_bg_transparent

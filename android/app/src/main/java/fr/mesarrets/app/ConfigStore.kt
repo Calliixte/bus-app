@@ -483,7 +483,6 @@ object ConfigStore {
         return stops
             .filter { !it.lineName.isNullOrEmpty() && it.lineName != "Toutes" }
             .distinctBy { it.lineName!!.uppercase() }
-            .take(3)
             .map {
                 WidgetStopBadge(
                     label = it.lineName!!,
@@ -494,9 +493,47 @@ object ConfigStore {
     }
 
     /**
-     * C1 sépare la direction (titre du carré) du repère de quai/ville (pied).
-     * Les destinations déjà présentes dans le cache PRIM sont réutilisées sans
-     * déclencher de réseau ; à froid, le hint « Quai … » reste un repli utile.
+     * Toutes les lignes desservant l'arrêt : d'abord le cache Open Data
+     * (`stoplines|ref`, préchargé par le provider), avec repli sur les seules
+     * lignes configurées pour que le premier rendu ne soit jamais vide.
+     */
+    private fun optionBadges(stops: List<StopConfig>): List<WidgetStopBadge> {
+        val refs = stops.flatMap { listOf(it.ref) + it.refs }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val cached = mutableListOf<WidgetStopBadge>()
+        var hasCache = false
+        for (ref in refs) {
+            val lines = Cache.peek<List<WidgetStopBadge>>("stoplines|$ref")
+            if (lines != null) {
+                hasCache = true
+                cached.addAll(lines)
+            }
+        }
+        val merged = cached
+            .distinctBy { it.lineId.ifEmpty { it.label }.uppercase() }
+            .sortedBy { it.label.lowercase() }
+        return if (hasCache && merged.isNotEmpty()) merged else stopOptionBadges(stops)
+    }
+
+    /** Précharge (hors thread principal) les lignes de tous les arrêts configurés. */
+    fun prefetchStopOptionLines(context: Context) {
+        val stops = getStops(context)
+        val refs = stops.flatMap { listOf(it.ref) + it.refs }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        if (refs.isEmpty()) return
+        try {
+            OpenDataClient.prefetchStopLines(refs)
+        } catch (_: Exception) {
+            // Repli silencieux : les badges configurés restent affichés.
+        }
+    }
+
+    /**
+     * Prépare les textes du carré d'arrêt : le nom est le titre, le repère
+     * quai/ville est la méta, et la direction n'est conservée en sous-ligne
+     * que pour un StopArea (RER/train) où deux sens partagent le même nom.
      */
     private fun stopOptionTexts(stop: StopConfig): Pair<String, String> {
         val hint = if (stop.name.contains(" (")) {
@@ -504,6 +541,10 @@ object ConfigStore {
         } else {
             ""
         }
+        val refs = (stop.refs + stop.ref).filter { it.isNotEmpty() }
+        val isArea = refs.any { it.contains("StopArea", ignoreCase = true) }
+        val allLines = stop.allLines || stop.line.isEmpty() ||
+            hint.startsWith("Toutes", ignoreCase = true)
         val cached = Cache.peek<RefDirs>("refdirs|${stop.ref}")
         val dirDests = cached?.byDir?.firstOrNull { it.dir == stop.dir }?.dests.orEmpty()
         val allDests = cached?.dests.orEmpty()
@@ -516,28 +557,37 @@ object ConfigStore {
                 !stop.dir.equals("Retour", ignoreCase = true) -> stop.dir
             else -> ""
         }
-        val allLines = stop.allLines || stop.line.isEmpty() ||
-            hint.startsWith("Toutes", ignoreCase = true)
-        val direction = when {
-            fromData.isNotEmpty() -> fromData
-            allLines -> "Les deux sens"
-            hint.isNotEmpty() -> hint
-            else -> stop.town.orEmpty().ifEmpty { "Direction inconnue" }
+        val direction = if (!isArea) "" else fromData.ifEmpty { stop.dir.orEmpty() }
+        val town = stop.town?.trim().orEmpty()
+        val meta = if (isArea) {
+            val lineLabel = stop.lineName
+                ?.takeIf { it.isNotBlank() && it != "Toutes" }
+                ?.let { ln -> if (isRailMode(stop.mode) && ln.length == 1) "RER $ln" else ln }
+            listOfNotNull(lineLabel, town.takeIf { it.isNotEmpty() })
+                .joinToString(" · ")
+                .ifEmpty { hint }
+        } else if (allLines) {
+            listOf("Toutes les lignes", town)
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(" · ")
+        } else {
+            val quay = when {
+                hint.startsWith("Quai ", ignoreCase = true) ||
+                    hint.startsWith("Voie ", ignoreCase = true) -> hint
+                else -> OpenDataClient.stopRefCode(stop.ref)?.let { "Quai $it" } ?: ""
+            }
+            listOf(quay, town)
+                .filter { it.isNotEmpty() }
+                .joinToString(" · ")
         }
-        val rawMeta = when {
-            hint.startsWith("Quai ", ignoreCase = true) ||
-                hint.startsWith("Voie ", ignoreCase = true) -> hint
-            allLines -> "Toutes les lignes"
-            else -> stop.town.orEmpty()
-        }
-        val meta = if (rawMeta == direction) stop.town.orEmpty() else rawMeta
         return direction to meta
     }
 
     /**
      * Entrées complètes du sélecteur confort : deux carrés par ligne dans le widget.
-     * Les badges ne déclenchent aucun réseau ; leurs couleurs seront lues dans le
-     * cache Open Data par la factory, avec un repli neutre si nécessaire.
+     * Badges et couleurs viennent du cache Open Data préchargé par le provider ;
+     * aucun réseau n'est déclenché ici (la factory RemoteViews reste hors ligne).
      */
     fun getStopOptionsForWidget(context: Context): List<WidgetStopOption> {
         val stops = getStops(context)
@@ -546,9 +596,9 @@ object ConfigStore {
                 uid == UID_ALL_STOPS -> WidgetStopOption(
                     uid = uid,
                     name = "Tous les arrêts",
-                    direction = "Chronologie sur 2 h",
+                    direction = "",
                     meta = "Vue chronologique",
-                    badges = stopOptionBadges(stops),
+                    badges = optionBadges(stops),
                     mode = null
                 )
                 uid.startsWith(PREFIX_ALL_STOP) -> {
@@ -559,12 +609,16 @@ object ConfigStore {
                     if (matching.isEmpty()) {
                         null
                     } else {
+                        val town = matching.first().town?.trim().orEmpty()
                         WidgetStopOption(
                             uid = uid,
                             name = baseName,
-                            direction = "Les deux sens",
-                            meta = "Toutes les lignes",
-                            badges = stopOptionBadges(matching),
+                            direction = "",
+                            meta = listOf("Toutes les lignes", town)
+                                .filter { it.isNotEmpty() }
+                                .distinct()
+                                .joinToString(" · "),
+                            badges = optionBadges(matching),
                             mode = matching.first().mode
                         )
                     }
@@ -585,7 +639,7 @@ object ConfigStore {
                         name = baseStopName(stop.name),
                         direction = direction,
                         meta = meta,
-                        badges = stopOptionBadges(related),
+                        badges = optionBadges(related),
                         mode = stop.mode
                     )
                 }

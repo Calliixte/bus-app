@@ -147,26 +147,27 @@ def test_stop_picker_comfort_layout():
         check(a(cells[1], "layout_marginStart") == "8dp",
               "sélecteur: les deux carrés doivent être séparés par 8dp")
     for side in ("left", "right"):
+        name = next((v for v in root.iter() if a(v, "id") == "@+id/stop_%s_name" % side), None)
+        check(name is not None and a(name, "maxLines") == "2"
+              and a(name, "textSize") == "16sp",
+              "sélecteur C: le nom %s doit être le titre en 16sp sur 2 lignes" % side)
         direction = next((v for v in root.iter()
                           if a(v, "id") == "@+id/stop_%s_direction" % side), None)
-        check(direction is not None and a(direction, "maxLines") == "3"
-              and a(direction, "textSize") == "15sp",
-              "sélecteur C1: la direction %s doit être le héros en 15sp sur 3 lignes"
-              % side)
-        name = next((v for v in root.iter() if a(v, "id") == "@+id/stop_%s_name" % side), None)
-        check(name is not None and a(name, "maxLines") == "1"
-              and a(name, "textSize") == "11sp",
-              "sélecteur C1: le nom %s doit rester en pied en 11sp" % side)
+        check(direction is not None and a(direction, "maxLines") == "1"
+              and a(direction, "textSize") == "9.5sp",
+              "sélecteur C: la direction %s redevient une sous-ligne en 9.5sp" % side)
+        meta = next((v for v in root.iter() if a(v, "id") == "@+id/stop_%s_meta" % side), None)
+        check(meta is not None and a(meta, "maxLines") == "1",
+              "sélecteur C: la méta %s (quai/ville) doit tenir sur une ligne" % side)
         badges = [v for v in root.iter()
                   if (a(v, "id") or "").startswith("@+id/stop_%s_badge_" % side)]
-        check(len(badges) == 3,
-              "sélecteur: le carré %s doit pouvoir afficher 2 badges + le surplus"
-              % side)
-        first_row = next((v for v in root.iter() if v.tag == "LinearLayout"
-                          and any((a(c, "id") or "").startswith("@+id/stop_%s_badge_" % side)
-                                  for c in v)), None)
-        check(first_row is not None and a(first_row, "layout_height") == "22dp",
-              "sélecteur C1: les badges %s doivent être en tête du carré" % side)
+        check(len(badges) == 8,
+              "sélecteur C: le carré %s doit pouvoir afficher toutes les lignes "
+              "(2 rangées de 4 badges + surplus)" % side)
+        rows = [v for v in root.iter()
+                if (a(v, "id") or "").startswith("@+id/stop_%s_badges_row_" % side)]
+        check(len(rows) == 2,
+              "sélecteur C: les badges %s doivent être répartis sur deux rangées" % side)
 
 
 TESTS = [

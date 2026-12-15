@@ -297,18 +297,26 @@ def test_widget_layouts_only_use_remoteviews_safe_views():
 def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
     """Le motif validé (taille en-tête 20 dp / lignes 11 dp, hauteurs réglées)
     remplace toutes les apostrophes du cover : en-tête + lignes + secondaire."""
-    anim = parse(RES / "drawable/widget_countdown_motif_anim.xml")
-    items = [n for n in list(anim) if isinstance(n.tag, str)]
-    check(anim.tag == "animation-list" and a(anim, "oneshot") == "false"
-          and len(items) == 16
-          and all(a(it, "duration") == "150" for it in items),
-          "motif: la Virgule tracée écho doit être une boucle de 16 images / 2,4 s")
-    first_frame = parse(RES / "drawable/widget_countdown_motif_f01.xml")
-    check(first_frame.tag == "vector"
-          and a(first_frame, "viewportWidth") == "24"
-          and a(first_frame, "viewportHeight") == "24"
-          and len(first_frame.findall("path")) == 3,
-          "motif: l'image de repli doit contenir les trois tracés (principale, écho, onde)")
+    anim_path = RES / "drawable/widget_countdown_motif_anim.xml"
+    anim = parse(anim_path)
+    anim_text = anim_path.read_text(encoding="utf-8")
+    targets = [a(n, "name") for n in anim if n.tag == "target"]
+    animators = [n for n in anim.iter() if n.tag == "objectAnimator"]
+    check(anim.tag == "animated-vector"
+          and set(targets) == {"motif", "main", "echo", "wave"},
+          "motif: la Virgule tracée écho doit être un AnimatedVectorDrawable fluide "
+          "(cibles motif, main, echo, wave)")
+    check(len(animators) == 7
+          and all(a(n, "repeatCount") == "infinite"
+                  and a(n, "repeatMode") == "reverse"
+                  and a(n, "duration") == "1500" for n in animators),
+          "motif: la respiration doit tourner en boucle douce 1,5 s / 1,5 s "
+          "(scale + strokeAlpha + trimPathEnd), pas en images fixes")
+    for expected in ("trimPathEnd", "strokeAlpha", "scaleX", "scaleY",
+                     'android:name="motif"', 'android:name="main"',
+                     'android:name="echo"', 'android:name="wave"'):
+        check(expected in anim_text,
+              "motif: animation vectorielle incomplète (%s)" % expected)
 
     provider = kt()
     for expected in ("unit == \"'\"", "R.id.widget_glance_unit",

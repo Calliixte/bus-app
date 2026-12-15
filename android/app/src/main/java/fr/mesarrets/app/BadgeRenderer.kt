@@ -48,7 +48,10 @@ object BadgeRenderer {
         val maxTextWidthDp: Float? = null
     )
 
+    private const val MAX_CACHE_SIZE = 240
     private val cache = ConcurrentHashMap<String, Bitmap>()
+
+    internal fun shouldClearBadgeCache(size: Int): Boolean = size > MAX_CACHE_SIZE
 
     private fun specFor(style: Style): Spec = when (style) {
         Style.HEADER_ROUNDED -> Spec(
@@ -89,13 +92,6 @@ object BadgeRenderer {
         )
     }
 
-    private fun safeColor(hex: String?, fallback: String): Int = try {
-        if (!hex.isNullOrEmpty() && hex.startsWith("#")) Color.parseColor(hex)
-        else Color.parseColor(fallback)
-    } catch (_: Exception) {
-        Color.parseColor(fallback)
-    }
-
     private fun render(
         context: Context,
         label: String,
@@ -114,7 +110,7 @@ object BadgeRenderer {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             textSize = spec.textSizeSp * scaledDensity
             textAlign = Paint.Align.CENTER
-            this.color = safeColor(textColor, "#FFFFFF")
+            this.color = WidgetFormat.color(textColor, "#FFFFFF")
         }
         val maxTextWidthPx = spec.maxTextWidthDp?.let { it * density }
         var measured = textPaint.measureText(label)
@@ -135,7 +131,7 @@ object BadgeRenderer {
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.style = Paint.Style.FILL
-            this.color = safeColor(color, "#667785")
+            this.color = WidgetFormat.color(color, "#667785")
         }
         canvas.drawRoundRect(rect, radius, radius, fillPaint)
 
@@ -177,7 +173,7 @@ object BadgeRenderer {
         canvas.drawText(label, widthPx / 2f, baseline, textPaint)
 
         bitmap.setDensity(dm.densityDpi)
-        if (cache.size > 240) cache.clear()
+        if (shouldClearBadgeCache(cache.size)) cache.clear()
         cache[key] = bitmap
         return bitmap
     }

@@ -1,0 +1,68 @@
+{
+  "production_roots": {
+    "kotlin": [
+      "android/app/src/main/java/fr/mesarrets/app"
+    ]
+  },
+  "probe_roots": [
+    "android/app/src/main",
+    "src",
+    "index.html",
+    "server.js"
+  ],
+  "forbidden_paths": [
+    "android/app/src/test",
+    "android/tests",
+    "tools/blackbox",
+    ".github"
+  ],
+  "sandbox_ignore": [
+    ".git",
+    ".opencode",
+    "node_modules",
+    "__pycache__",
+    "android/.gradle",
+    "android/build",
+    "android/app/build",
+    "android/dist",
+    "tools/blackbox/reports"
+  ],
+  "suites": {
+    "android-jvm": {
+      "kind": "gradle-junit",
+      "cwd": "android",
+      "command": [
+        "./gradlew",
+        "testDebugUnitTest",
+        "--continue",
+        "--console=plain"
+      ],
+      "results_glob": "app/build/test-results/testDebugUnitTest/TEST-*.xml",
+      "timeout": 900
+    },
+    "widget-metadata": {
+      "kind": "python-script",
+      "cwd": ".",
+      "command": [
+        "python3",
+        "android/tests/test_widget_metadata.py"
+      ],
+      "timeout": 120
+    }
+  },
+  "mutation": {
+    "operators": [
+      "boundary",
+      "equality",
+      "logical",
+      "negate",
+      "arithmetic",
+      "number",
+      "string",
+      "boolean"
+    ],
+    "default_max_mutants": 50,
+    "workers": 1,
+    "timeout_scale": 1.0
+  }
+}

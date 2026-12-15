@@ -1,6 +1,5 @@
 package fr.mesarrets.app
 
-import android.graphics.Color
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -12,10 +11,12 @@ object WidgetFormat {
     private val PARIS_ZONE = ZoneId.of("Europe/Paris")
     private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
 
-    val SOON: Int = Color.parseColor("#FF6B4A")
-    val INK: Int = Color.parseColor("#EEF4F7")
-    val MUTE: Int = Color.parseColor("#7E93A1")
-    val BRAND: Int = Color.parseColor("#00D4B4")
+    // Constantes ARGB littérales : identiques à Color.parseColor mais utilisables
+    // telles quelles par les tests JVM sans framework Android.
+    val SOON: Int = 0xFFFF6B4A.toInt()
+    val INK: Int = 0xFFEEF4F7.toInt()
+    val MUTE: Int = 0xFF7E93A1.toInt()
+    val BRAND: Int = 0xFF00D4B4.toInt()
 
     fun hm(isoTime: String): String = try {
         TIME_FMT.format(Instant.parse(isoTime))
@@ -85,10 +86,28 @@ object WidgetFormat {
     /** Urgence visuelle : même seuil que la timeline historique (≤ 3 min). */
     fun isSoon(isoTime: String): Boolean = minutes(isoTime) in 0..3
 
+    private val HEX_COLOR = Regex("^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
+
+    private fun parseHexColor(value: String): Int {
+        require(HEX_COLOR.matches(value)) { "Couleur invalide: $value" }
+        val digits = value.substring(1)
+        val expanded = when (digits.length) {
+            3 -> digits.map { "$it$it" }.joinToString("")
+            4 -> {
+                val a = digits[0]
+                val rgb = digits.substring(1).map { "$it$it" }.joinToString("")
+                "$a$a$rgb"
+            }
+            else -> digits
+        }
+        val parsed = expanded.toLong(16)
+        return if (expanded.length == 6) (0xFF000000L or parsed).toInt() else parsed.toInt()
+    }
+
     fun color(hex: String?, fallback: String = "#00A88F"): Int = try {
-        if (!hex.isNullOrEmpty() && hex.startsWith("#")) Color.parseColor(hex)
-        else Color.parseColor(fallback)
+        if (!hex.isNullOrEmpty() && hex.startsWith("#")) parseHexColor(hex)
+        else parseHexColor(fallback)
     } catch (_: Exception) {
-        Color.parseColor(fallback)
+        parseHexColor(fallback)
     }
 }

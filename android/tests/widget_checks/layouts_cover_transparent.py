@@ -302,21 +302,26 @@ def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
     anim_text = anim_path.read_text(encoding="utf-8")
     targets = [a(n, "name") for n in anim if n.tag == "target"]
     animators = [n for n in anim.iter() if n.tag == "objectAnimator"]
+    holders = [n for n in anim.iter() if n.tag == "propertyValuesHolder"]
+    keyframes = [n for n in anim.iter() if n.tag == "keyframe"]
     check(anim.tag == "animated-vector"
-          and set(targets) == {"motif", "main", "echo", "wave"},
-          "motif: la Virgule tracée écho doit être un AnimatedVectorDrawable fluide "
-          "(cibles motif, main, echo, wave)")
-    check(len(animators) == 7
+          and set(targets) == {"main", "echo", "wave"},
+          "motif: la Virgule tracée écho doit animer les cibles main, echo et wave")
+    check(len(animators) == 3
           and all(a(n, "repeatCount") == "infinite"
-                  and a(n, "repeatMode") == "reverse"
-                  and a(n, "duration") == "1500" for n in animators),
-          "motif: la respiration doit tourner en boucle douce 1,5 s / 1,5 s "
-          "(scale + strokeAlpha + trimPathEnd), pas en images fixes")
-    for expected in ("trimPathEnd", "strokeAlpha", "scaleX", "scaleY",
-                     'android:name="motif"', 'android:name="main"',
-                     'android:name="echo"', 'android:name="wave"'):
+                  and a(n, "repeatMode") == "restart"
+                  and a(n, "duration") == "2400" for n in animators),
+          "motif: la boucle doit durer 2,4 s et repartir de zéro (restart, pas reverse)")
+    check(len(holders) == 5 and len(keyframes) >= 14,
+          "motif: les keyframes doivent gérer tracé, maintien, fondu et redémarrage")
+    for expected in ("trimPathEnd", "strokeAlpha",
+                     'android:name="main"', 'android:name="echo"',
+                     'android:name="wave"', 'android:value="0"'):
         check(expected in anim_text,
               "motif: animation vectorielle incomplète (%s)" % expected)
+    check("scaleX" not in anim_text and "scaleY" not in anim_text
+          and 'android:name="motif">\n        <aapt:attr' not in anim_text,
+          "motif: ne plus rétracter le motif par scale (fidélité maquette)")
 
     provider = kt()
     for expected in ("unit == \"'\"", "R.id.widget_glance_unit",

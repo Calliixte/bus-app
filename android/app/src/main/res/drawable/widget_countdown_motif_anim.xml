@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Virgule tracée écho — animation vectorielle fluide (AnimatedVectorDrawable).
-  Portée par un ProgressBar indéterminé, elle est démarrée automatiquement par
-  l'hôte du widget (contrairement à un ImageView + AnimationDrawable) et
-  tourne à la fréquence d'affichage (60/120 Hz) au lieu de 6,7 i/s.
+  Virgule tracée écho — animation vectorielle fidèle à la maquette.
+  Portée par un ProgressBar indéterminé, elle est démarrée automatiquement
+  par l'hôte du widget et tourne à la fréquence d'affichage (60/120 Hz).
 
-  La respiration (3 s : 1,5 s d'inspiration / 1,5 s d'expiration) combine :
-  - une dilatation douce du groupe (scale 0,92 → 1,06 → 0,92) ;
-  - l'opacité de la virgule principale (0,62 → 1) ;
-  - l'allongement et l'éclat de l'écho, décalés de 120 ms ;
-  - le battement de la petite onde, décalé de 240 ms.
+  Cycle de 2,4 s : le tracé s'étend, reste visible, disparaît en fondu,
+  puis la boucle repart de zéro (repeatMode=restart).
+  - principale : tracé 0→100 % sur 0→42 %, tenu jusqu'à 80 %, fondu 80→100 % ;
+  - écho      : démarre à 16 %, tracé 0→100 % jusqu'à 58 %, tenu jusqu'à 84 %,
+                fondu 84→100 % ;
+  - onde      : battement d'opacité 18 %→95 %→30 %→18 %.
   L'état initial est le motif complet pour servir de repli statique.
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -43,7 +43,7 @@
                     android:strokeWidth="2.0"
                     android:strokeLineCap="round"
                     android:strokeLineJoin="round"
-                    android:strokeAlpha="0.78"
+                    android:strokeAlpha="0.62"
                     android:trimPathEnd="1" />
                 <path
                     android:name="wave"
@@ -53,104 +53,84 @@
                     android:strokeWidth="1.5"
                     android:strokeLineCap="round"
                     android:strokeLineJoin="round"
-                    android:strokeAlpha="0.75" />
+                    android:strokeAlpha="0.3" />
             </group>
         </vector>
     </aapt:attr>
 
-    <!-- Respiration globale : dilatation / rétractation douce. -->
-    <target android:name="motif">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="scaleX"
-                    android:valueFrom="0.92"
-                    android:valueTo="1.06"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-                <objectAnimator
-                    android:propertyName="scaleY"
-                    android:valueFrom="0.92"
-                    android:valueTo="1.06"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-            </set>
-        </aapt:attr>
-    </target>
-
-    <!-- Virgule principale : s'éclaircit et se prolonge à l'inspiration. -->
+    <!-- Virgule principale : tracé étendu → maintien → fondu → recommence. -->
     <target android:name="main">
         <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="strokeAlpha"
-                    android:valueFrom="0.62"
-                    android:valueTo="1"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-                <objectAnimator
+            <objectAnimator
+                android:duration="2400"
+                android:repeatCount="infinite"
+                android:repeatMode="restart"
+                android:interpolator="@android:anim/accelerate_decelerate_interpolator">
+                <propertyValuesHolder
                     android:propertyName="trimPathEnd"
-                    android:valueFrom="0.82"
-                    android:valueTo="1"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-            </set>
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.42" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.12" android:value="1" />
+                    <keyframe android:fraction="0.8" android:value="1" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 
-    <!-- Écho : léger retard de 120 ms par rapport à la principale. -->
+    <!-- Écho : démarre à 16 %, se trace jusqu'à 58 %, tenu jusqu'à 84 %, fondu. -->
     <target android:name="echo">
         <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="strokeAlpha"
-                    android:valueFrom="0.22"
-                    android:valueTo="0.92"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:startOffset="120"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-                <objectAnimator
+            <objectAnimator
+                android:duration="2400"
+                android:repeatCount="infinite"
+                android:repeatMode="restart"
+                android:interpolator="@android:anim/accelerate_decelerate_interpolator">
+                <propertyValuesHolder
                     android:propertyName="trimPathEnd"
-                    android:valueFrom="0.18"
-                    android:valueTo="1"
-                    android:valueType="floatType"
-                    android:duration="1500"
-                    android:startOffset="120"
-                    android:repeatCount="infinite"
-                    android:repeatMode="reverse"
-                    android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
-            </set>
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.16" android:value="0" />
+                    <keyframe android:fraction="0.58" android:value="1" />
+                    <keyframe android:fraction="1" android:value="1" />
+                </propertyValuesHolder>
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0" />
+                    <keyframe android:fraction="0.16" android:value="0" />
+                    <keyframe android:fraction="0.30" android:value="0.75" />
+                    <keyframe android:fraction="0.58" android:value="0.62" />
+                    <keyframe android:fraction="0.84" android:value="0.62" />
+                    <keyframe android:fraction="1" android:value="0" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 
-    <!-- Petite onde : battement décalé de 240 ms. -->
+    <!-- Petite onde : battement d'opacité calé sur la maquette. -->
     <target android:name="wave">
         <aapt:attr name="android:animation">
             <objectAnimator
-                android:propertyName="strokeAlpha"
-                android:valueFrom="0.12"
-                android:valueTo="1"
-                android:valueType="floatType"
-                android:duration="1500"
-                android:startOffset="240"
+                android:duration="2400"
                 android:repeatCount="infinite"
-                android:repeatMode="reverse"
-                android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+                android:repeatMode="restart">
+                <propertyValuesHolder
+                    android:propertyName="strokeAlpha"
+                    android:valueType="floatType">
+                    <keyframe android:fraction="0" android:value="0.18" />
+                    <keyframe android:fraction="0.38" android:value="0.95" />
+                    <keyframe android:fraction="0.68" android:value="0.3" />
+                    <keyframe android:fraction="1" android:value="0.18" />
+                </propertyValuesHolder>
+            </objectAnimator>
         </aapt:attr>
     </target>
 </animated-vector>

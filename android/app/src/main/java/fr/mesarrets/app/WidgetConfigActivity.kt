@@ -58,6 +58,7 @@ class WidgetConfigActivity : Activity() {
                 else -> WidgetAppearance.CLASSIC
             }
             if (mode != ConfigStore.getWidgetGlassMode(this, appWidgetId)) {
+                Haptics.tick(this)
                 ConfigStore.setWidgetGlassMode(this, appWidgetId, mode)
                 BusWidgetProvider.updateSingleWidget(this, appWidgetId, forceRefresh = false)
             }
@@ -65,10 +66,12 @@ class WidgetConfigActivity : Activity() {
 
         keyInput.setText(ConfigStore.getApiKey(this))
         allLinesCheckbox.isChecked = ConfigStore.getWidgetAllLines(this, appWidgetId)
+        allLinesCheckbox.setOnCheckedChangeListener { _, _ -> Haptics.tick(this) }
 
         saveKeyBtn.setOnClickListener {
             val k = keyInput.text.toString().trim()
             if (k.isNotEmpty()) {
+                Haptics.click(this)
                 ConfigStore.setApiKey(this, k)
                 Cache.clearPrim()
                 Toast.makeText(this, "Clé API enregistrée", Toast.LENGTH_SHORT).show()
@@ -76,13 +79,22 @@ class WidgetConfigActivity : Activity() {
         }
 
         openAppBtn.setOnClickListener {
+            Haptics.tick(this)
             startActivity(Intent(this, MainActivity::class.java))
         }
+        if (savedInstanceState == null && isWidgetConfigIntent(intent)) Haptics.tick(this)
+    }
+
+    /** Ouvre la configuration depuis le titre du widget (data mesarrets://config/<id>). */
+    private fun isWidgetConfigIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        return data.scheme == "mesarrets" && data.host == "config"
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isWidgetConfigIntent(intent)) Haptics.tick(this)
         val newId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
@@ -210,6 +222,7 @@ class WidgetConfigActivity : Activity() {
     }
 
     private fun selectStopAndFinish(stopUid: String, forceAllLines: Boolean) {
+        Haptics.click(this)
         val keyInput = findViewById<EditText>(R.id.config_api_key_input)
         val enteredKey = keyInput.text.toString().trim()
         if (enteredKey.isNotEmpty() && enteredKey != ConfigStore.getApiKey(this)) {

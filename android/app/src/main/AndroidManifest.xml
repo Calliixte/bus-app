@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Retours haptiques courts sur les actions importantes de l'app et du widget. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Nécessaire pour proposer l'APK GitHub à l'installateur Android (confirmation obligatoire). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

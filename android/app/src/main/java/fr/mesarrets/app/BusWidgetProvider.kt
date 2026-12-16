@@ -66,6 +66,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
+        // Un tap sur un contrôle du widget porte une URI mesarrets:// ; les
+        // broadcasts internes (callback d'épinglage) n'ont pas de data.
+        if (intent.data?.scheme == "mesarrets") {
+            when (action) {
+                Constants.ACTION_REFRESH_WIDGET,
+                Constants.ACTION_CYCLE_QUAY,
+                Constants.ACTION_SELECT_TAB -> Haptics.click(context)
+                Constants.ACTION_TOGGLE_STOP_PICKER,
+                Constants.ACTION_NEXT_STOP -> Haptics.tick(context)
+            }
+        }
         val mgr = AppWidgetManager.getInstance(context)
         val targetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,

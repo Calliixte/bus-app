@@ -45,6 +45,19 @@ class MainActivity : Activity() {
         appUpdateManager = AppUpdateManager(this)
         setContentView(webView)
         webView.loadUrl("file:///android_asset/index.html")
+        if (savedInstanceState == null && isWidgetOpenIntent(intent)) Haptics.tick(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isWidgetOpenIntent(intent)) Haptics.tick(this)
+    }
+
+    /** Ouvre l'application depuis une ligne du widget (data mesarrets://open/<id>). */
+    private fun isWidgetOpenIntent(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        return data.scheme == "mesarrets" && data.host == "open"
     }
 
     override fun onResume() {
@@ -74,6 +87,17 @@ class MainActivity : Activity() {
     }
 
     inner class AndroidBridge {
+
+        /** Retour haptique demandé par l'interface WebView (tick, click ou heavy). */
+        @JavascriptInterface
+        fun haptic(kind: String?) {
+            val effect = when (kind) {
+                "click", "confirm" -> Haptics.Kind.CLICK
+                "heavy", "warning" -> Haptics.Kind.HEAVY
+                else -> Haptics.Kind.TICK
+            }
+            runOnUiThread { Haptics.perform(this@MainActivity, effect) }
+        }
 
         @JavascriptInterface
         fun request(reqId: Int, method: String, urlStr: String, bodyJson: String?) {

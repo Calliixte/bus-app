@@ -109,6 +109,55 @@ def test_android_app_ux_states_accessibility_and_settings():
 
 
 
+def test_haptic_feedback_on_app_and_widget_interactions():
+    manifest = MANIFEST.read_text(encoding="utf-8")
+    check("android.permission.VIBRATE" in manifest,
+          "haptique: la permission VIBRATE doit être déclarée")
+    haptics_path = BASE / "app/src/main/java/fr/mesarrets/app/Haptics.kt"
+    check(haptics_path.exists(), "haptique: Haptics.kt doit exister")
+    if haptics_path.exists():
+        haptics = haptics_path.read_text(encoding="utf-8")
+        for expected in (
+            "enum class Kind { TICK, CLICK, HEAVY }",
+            "VibrationEffect.createPredefined", "EFFECT_TICK", "EFFECT_CLICK",
+            "EFFECT_HEAVY_CLICK", "VibratorManager",
+            "Settings.System.HAPTIC_FEEDBACK_ENABLED", "hasVibrator()",
+            "Build.VERSION_CODES.Q", "Build.VERSION_CODES.S",
+            "catch (_: Throwable)",
+        ):
+            check(expected in haptics,
+                  "haptique: implémentation native incomplète (%s)" % expected)
+    main = (BASE / "app/src/main/java/fr/mesarrets/app/MainActivity.kt").read_text(
+        encoding="utf-8")
+    for expected in ("@JavascriptInterface", "fun haptic(kind: String?)",
+                     "Haptics.perform(this@MainActivity, effect)",
+                     "isWidgetOpenIntent", "override fun onNewIntent",
+                     "data.scheme == \"mesarrets\" && data.host == \"open\""):
+        check(expected in main,
+              "haptique application: pont/ouverture widget absent (%s)" % expected)
+    provider = kt()
+    for expected in ('intent.data?.scheme == "mesarrets"',
+                     "Haptics.click(context)", "Haptics.tick(context)"):
+        check(expected in provider,
+              "haptique widget: retour sur les actions du widget absent (%s)" % expected)
+    config_activity = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetConfigActivity.kt").read_text(
+        encoding="utf-8")
+    for expected in ("isWidgetConfigIntent", "Haptics.tick(this)",
+                     "Haptics.click(this)", "setOnCheckedChangeListener"):
+        check(expected in config_activity,
+              "haptique configuration: retour des choix widget absent (%s)" % expected)
+    html = (BASE / "app/src/main/assets/index.html").read_text(encoding="utf-8")
+    for expected in ("function haptic(kind = 'tick')",
+                     "window.AndroidBridge?.haptic",
+                     "function hapticKindFor(el)",
+                     "document.addEventListener('click'",
+                     "document.addEventListener('change'",
+                     "haptic('tick')", "haptic('heavy')",
+                     "action === 'del'", "'pin'", "saveKey"):
+        check(expected in html,
+              "haptique interface: retour sur les actions importantes absent (%s)" % expected)
+
+
 def test_version_fields():
     gradle = BUILD_GRADLE.read_text(encoding="utf-8")
     version_code = re.search(r"versionCode\s+(\d+)", gradle)
@@ -123,5 +172,6 @@ def test_version_fields():
 TESTS = [
     test_github_self_update_keeps_android_install_confirmation,
     test_android_app_ux_states_accessibility_and_settings,
+    test_haptic_feedback_on_app_and_widget_interactions,
     test_version_fields,
 ]

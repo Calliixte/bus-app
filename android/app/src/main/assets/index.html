@@ -400,6 +400,33 @@ a{color:inherit}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function haptic(kind = 'tick') {
+  try {
+    if (window.AndroidBridge?.haptic) { window.AndroidBridge.haptic(kind); return; }
+    if (navigator.vibrate) navigator.vibrate(kind === 'heavy' ? 24 : kind === 'click' ? 16 : 8);
+  } catch {}
+}
+function hapticKindFor(el) {
+  const action = el.dataset?.a;
+  if (action === 'del') return 'heavy';
+  if (action === 'pin' || action === 'pin-all' || action === 'wide'
+      || el.dataset?.emptyAction || el.id === 'saveKey' || el.id === 'mAdd'
+      || el.id === 'tlRefresh' || el.id === 'bRefresh'
+      || el.id === 'bCheckUpdate' || el.id === 'bCancelUpdate' || el.id === 'bInstallUpdate'
+      || el.classList?.contains('all-lines-btn') || el.classList?.contains('primary')
+      || el.closest('#res') || el.closest('#dWidgets')) return 'click';
+  return 'tick';
+}
+// Retour haptique global sur les contrôles importants (pointer, clavier et
+// boutons générés dynamiquement). Les actions destructures vibrent plus fort.
+document.addEventListener('click', e => {
+  const control = e.target?.closest?.('button, [role="button"], [data-a]');
+  if (!control || control.disabled) return;
+  haptic(hapticKindFor(control));
+}, true);
+document.addEventListener('change', e => {
+  if (e.target?.matches?.('input[type="checkbox"], input[type="radio"]')) haptic('tick');
+});
 
 let _reqSeq = 0;
 const _pending = new Map();
@@ -1005,6 +1032,7 @@ $('#grid').onkeydown = e => {
   const card = e.target.closest('.fb[role="button"][data-u]');
   if (!card || e.target !== card) return;
   e.preventDefault();
+  haptic('tick');
   openDetail(card);
 };
 $('#nowBar').onclick = e => {
@@ -1016,6 +1044,7 @@ $('#nowBar').onkeydown = e => {
   const card = e.target.closest('.nowbar[role="button"][data-u]');
   if (!card || e.target !== card) return;
   e.preventDefault();
+  haptic('tick');
   openDetail(card.dataset.u);
 };
 $('#dDetail').onclick = e => {
@@ -1269,6 +1298,7 @@ $('#saveKey').onclick = async () => {
     showToast('Clé API enregistrée');
     refresh();
   } catch {
+    haptic('heavy');
     setStatus('Clé impossible à enregistrer · vérifie la connexion puis réessaie.', 'warn');
   } finally {
     button.disabled = false;

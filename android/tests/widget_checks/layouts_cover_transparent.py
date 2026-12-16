@@ -126,10 +126,22 @@ def test_transparent_appearance_is_white_shadowed_and_home_frosted():
     check("const val TRANSPARENT_HOME_RADIUS_DP = 24f" in appearance,
           "flou One UI: le rayon du voile dépoli doit être de 24 dp")
 
-    row_bg = parse(RES / "drawable/widget_row_bg_transparent.xml")
-    check(row_bg.tag == "layer-list" and len(list(row_bg)) == 1
-          and "#40FFFFFF" in (RES / "drawable/widget_row_bg_transparent.xml").read_text(encoding="utf-8"),
-          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc local")
+    row_bg_path = RES / "drawable/widget_row_bg_transparent.xml"
+    row_bg = parse(row_bg_path)
+    row_items = list(row_bg)
+    row_item = row_items[0] if len(row_items) == 1 else None
+    grad = next((node for node in (row_item.iter() if row_item is not None else ())
+                 if node.tag == "gradient"), None)
+    check(row_bg.tag == "layer-list" and row_item is not None
+          and a(row_item, "gravity") == "bottom" and a(row_item, "height") == "1dp"
+          and a(row_item, "left") == "12dp" and a(row_item, "right") == "12dp"
+          and grad is not None
+          and a(grad, "angle") == "0"
+          and a(grad, "startColor") == "#00FFFFFF"
+          and a(grad, "centerColor") == "#6BFFFFFF"
+          and a(grad, "endColor") == "#00FFFFFF"
+          and "<solid" not in row_bg_path.read_text(encoding="utf-8"),
+          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc en fondu latéral (1 dp, marges 12 dp)")
 
 
 def test_cover_transparent_uses_system_sans_family():

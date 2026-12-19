@@ -51,11 +51,19 @@ android {
     kotlinOptions {
         jvmTarget = '17'
     }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
 }
 
 dependencies {
     // L'application reste basée sur le SDK Android standard. Les tests JVM
-    // couvrent la logique pure (versions, formats, cache, parsing, directions).
+    // couvrent la logique pure (versions, formats, cache, parsing, directions)
+    // et, via Robolectric, les intégrations Context/SharedPreferences/Vibrator.
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
 }

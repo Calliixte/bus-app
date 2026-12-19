@@ -423,6 +423,24 @@ class StopsServiceTest {
     }
 
     @Test
+    fun `departures utilise un point d interrogation sans nom de ligne ni de ligne`() {
+        val stop = StopConfig(
+            uid = "u",
+            ref = "r",
+            line = "",
+            allLines = true,
+            name = "N",
+            lineName = null,
+            mode = null
+        )
+        val result = departures(
+            stop,
+            mapOf("r" to listOf(visit("", dest = "D", expDep = at(60))))
+        )
+        assertEquals("?", result.arrivals.single().lineName)
+    }
+
+    @Test
     fun `buildRefDirs agrege directions et destinations par ligne`() {
         val empty = StopsService.buildRefDirs(emptyList())
         assertTrue(empty.dirs.isEmpty())

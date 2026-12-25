@@ -51,9 +51,9 @@ def test_cover_provider_metadata():
           "cover: widgetCategory doit inclure keyguard (host FlexWindow), "
           "trouvé %r" % a(info, "widgetCategory"))
     for field in ("initialLayout", "initialKeyguardLayout", "previewLayout"):
-        check(a(info, field) == "@layout/widget_bus_cover_transparent",
-              "cover: %s doit pointer vers widget_bus_cover_transparent (trouvé %r)"
-              % (field, a(info, field)))
+        check(a(info, field) == "@layout/widget_bus_transparent",
+              "cover: %s doit pointer vers le layout unique widget_bus_transparent "
+              "(trouvé %r)" % (field, a(info, field)))
         check(a(info, field) is not None and resource_file(a(info, field)) is not None,
               "cover: %s pointe sur une ressource inexistante : %r"
               % (field, a(info, field)))
@@ -83,7 +83,7 @@ def test_home_provider_stays_4x2():
           "home: targetCellHeight doit rester 2 (format 4 × 2), trouvé %r"
           % a(info, "targetCellHeight"))
     check(a(info, "minResizeHeight") == "204dp",
-          "home: minResizeHeight doit rester 204dp (en-tête + héros + secondaire "
+          "home: minResizeHeight doit rester 204dp (en-tête F1 + secondaire + ligne "
           "visibles), trouvé %r" % a(info, "minResizeHeight"))
     categories = (a(info, "widgetCategory") or "").split("|")
     check("home_screen" in categories and "keyguard" in categories,
@@ -99,6 +99,11 @@ def test_home_provider_stays_4x2():
         check(a(info, field) is not None and resource_file(a(info, field)) is not None,
               "home: %s pointe sur une ressource inexistante : %r"
               % (field, a(info, field)))
+    cover = parse(COVER_INFO)
+    check(a(info, "initialLayout") == a(cover, "initialLayout")
+          and a(info, "previewLayout") == a(cover, "previewLayout"),
+          "home et cover doivent déclarer exactement le même layout initial et le "
+          "même aperçu (structure unique)")
 
 
 def test_samsung_subscreen_metadata():

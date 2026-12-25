@@ -8,7 +8,6 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import android.widget.RemoteViewsService.RemoteViewsFactory
-import java.util.Locale
 
 /**
  * Données de la timeline « 2 prochaines heures » du widget, par appWidgetId.
@@ -69,12 +68,13 @@ internal fun bindOverflowBadge(rv: RemoteViews, context: Context, viewId: Int, o
 }
 
 /**
- * Collection widget Android : une ListView scrollable verticalement dans le
- * widget FlexWindow. En mode passages, trois types de vues composent la même
- * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1), puis
- * lignes compactes. En mode sélection, chaque item contient deux grands carrés
- * d'arrêts (variante C : nom d'arrêt en titre, toutes les lignes en badges,
- * direction seulement en sous-ligne facultative) avec leurs propres fill-in intents.
+ * Collection widget Android : une ListView scrollable verticalement, partagée
+ * par tous les widgets et thèmes. Le prochain départ est toujours affiché
+ * dans l'en-tête F1 : la liste commence au second passage (secondaire) puis
+ * enchaîne les lignes 50 dp avec le compte à rebours à droite. En mode
+ * sélection, chaque item contient deux grands carrés d'arrêts (variante C :
+ * nom d'arrêt en titre, toutes les lignes en badges, direction seulement en
+ * sous-ligne facultative) avec leurs propres fill-in intents.
  */
 class PassagesRemoteViewsService : RemoteViewsService() {
 
@@ -83,16 +83,12 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID
         )
-        val skipHero = intent.getBooleanExtra(Constants.EXTRA_SKIP_HERO, false)
-        val cover = intent.getBooleanExtra(Constants.EXTRA_COVER, false)
-        return PassagesFactory(applicationContext, id, skipHero, cover)
+        return PassagesFactory(applicationContext, id)
     }
 
     private class PassagesFactory(
         private val context: Context,
-        private val appWidgetId: Int,
-        private val skipHero: Boolean = false,
-        private val cover: Boolean = false
+        private val appWidgetId: Int
     ) : RemoteViewsFactory {
 
         private var items: List<Arrival> = emptyList()
@@ -100,15 +96,6 @@ class PassagesRemoteViewsService : RemoteViewsService() {
         private var stopOptions: List<WidgetStopOption> = emptyList()
         private var selectedStopUid: String? = null
         private var glassMode = WidgetAppearance.TRANSPARENT
-
-        // Tous les thèmes du cover partagent le design transparent (F1, actions
-        // vectorielles One UI, compte à rebours compact).
-        private val oneuiCover: Boolean
-            get() = cover
-
-        private fun displayCountdown(isoTime: String): String =
-            if (oneuiCover) WidgetFormat.coverCountdown(isoTime)
-            else WidgetFormat.countdown(isoTime).first
 
         private fun loadData() {
             pickerOpen = ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)
@@ -137,99 +124,36 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         override fun getCount(): Int = if (pickerOpen) {
             (stopOptions.size + 1) / 2
-        } else if (skipHero) {
-            maxOf(0, items.size - 1)
         } else {
-            items.size
+            // Le prochain départ est déjà dans l'en-tête F1 : la liste commence
+            // au second passage, pour tous les widgets.
+            maxOf(0, items.size - 1)
         }
 
         override fun getViewAt(position: Int): RemoteViews {
             if (pickerOpen) {
                 if (position < 0 || position >= getCount()) {
-                    return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
+                    return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout())
                 }
                 return buildStopPair(position)
             }
-            val source = if (skipHero) position + 1 else position
-            if (source < 0 || source >= items.size) {
-                return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover))
+            val source = position + 1
+            if (source < 1 || source >= items.size) {
+                return RemoteViews(context.packageName, WidgetAppearance.rowLayout())
             }
-            return when (source) {
-                POSITION_HERO -> buildHero(items[source], source)
-                POSITION_SECONDARY -> buildSecondary(items[source], source)
-                else -> buildRow(items[source], source)
+            return if (source == 1) {
+                buildSecondary(items[source], source)
+            } else {
+                buildRow(items[source], source)
             }
         }
 
-        /** Héros 80 dp : même focus block que B1/B2, Now Bar absorbée. */
-        private fun buildHero(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.heroLayout(glassMode, cover))
-            val minutes = WidgetFormat.minutes(a.t)
-            val due = minutes <= 0
-            val soon = minutes in 0..3
-            val cd = displayCountdown(a.t)
-            val badge = a.lineName.ifEmpty { "?" }
-            val dest = a.dest.ifEmpty { "—" }
-            val label = if (due) {
-                context.getString(R.string.widget_hero_dock)
-            } else {
-                context.getString(R.string.widget_hero_next)
-            }.uppercase(Locale.FRANCE)
-
-            rv.setTextViewText(R.id.hero_cd, cd)
-            rv.setTextViewText(R.id.hero_hm, WidgetFormat.hm(a.t))
-            rv.setTextViewText(R.id.hero_meta, "$label · $badge")
-            rv.setTextViewText(
-                R.id.hero_dest,
-                if (due) {
-                    "→ $dest · " + context.getString(R.string.widget_hero_leave_now)
-                } else {
-                    "→ $dest"
-                }
-            )
-            bindBadge(rv, R.id.hero_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.HERO_ROUNDED)
-            rv.setTextColor(R.id.hero_hm, WidgetAppearance.secondaryText(glassMode))
-            rv.setTextColor(R.id.hero_dest, WidgetAppearance.secondaryText(glassMode))
-
-            rv.setInt(
-                R.id.hero_root,
-                "setBackgroundResource",
-                WidgetAppearance.heroBackground(glassMode, soon)
-            )
-            if (soon) {
-                rv.setTextColor(R.id.hero_cd, WidgetAppearance.urgentText(glassMode))
-                rv.setTextColor(R.id.hero_meta, WidgetAppearance.accentText(glassMode))
-                rv.setTextColor(R.id.hero_dot, WidgetAppearance.liveDot(glassMode, WidgetFormat.SOON))
-            } else {
-                rv.setTextColor(R.id.hero_cd, WidgetAppearance.primaryText(glassMode))
-                rv.setTextColor(R.id.hero_meta, WidgetAppearance.accentText(glassMode))
-                rv.setTextColor(R.id.hero_dot, WidgetAppearance.liveDot(glassMode, WidgetFormat.BRAND))
-            }
-
-            rv.setOnClickFillInIntent(
-                R.id.hero_root,
-                Intent().putExtra(Constants.EXTRA_PASSAGE_POSITION, position)
-            )
-            val spoken = context.getString(
-                R.string.widget_passage_a11y,
-                badge,
-                dest,
-                cd,
-                WidgetFormat.hm(a.t)
-            )
-            rv.setContentDescription(
-                R.id.hero_root,
-                if (due) spoken else context.getString(R.string.widget_a11y_next) + ". " + spoken
-            )
-            return rv
-        }
-
-        /** Secondaire 48 dp : le passage suivant, même poids de carte que les lignes. */
+        /** Secondaire 50 dp : le passage suivant, même poids de carte que les lignes. */
         private fun buildSecondary(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout(glassMode, cover))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.secondaryLayout())
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
-            val cd = displayCountdown(a.t)
+            val (cd, showMotif) = WidgetFormat.coverCountdownParts(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
             rv.setInt(
@@ -237,16 +161,8 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 "setBackgroundResource",
                 WidgetAppearance.secondaryBackground(glassMode)
             )
-            if (oneuiCover) {
-                val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
-                rv.setTextViewText(R.id.sec_cd, cdText)
-                rv.setViewVisibility(
-                    R.id.sec_cd_motif,
-                    if (showMotif) View.VISIBLE else View.GONE
-                )
-            } else {
-                rv.setTextViewText(R.id.sec_cd, cd)
-            }
+            rv.setTextViewText(R.id.sec_cd, cd)
+            rv.setViewVisibility(R.id.sec_cd_motif, if (showMotif) View.VISIBLE else View.GONE)
             rv.setTextColor(
                 R.id.sec_cd,
                 if (soon) WidgetAppearance.urgentText(glassMode)
@@ -254,9 +170,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             )
             rv.setTextViewText(R.id.sec_dest, "→ " + a.dest.ifEmpty { "—" })
             rv.setTextColor(R.id.sec_dest, WidgetAppearance.primaryText(glassMode))
-            rv.setTextViewText(R.id.sec_hm, WidgetFormat.hm(a.t))
-            rv.setTextColor(R.id.sec_hm, WidgetAppearance.secondaryText(glassMode))
-            bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.PILL)
+            bindBadge(rv, R.id.sec_badge, badge, a.lineColor, a.lineText)
 
             rv.setOnClickFillInIntent(
                 R.id.sec_root,
@@ -275,12 +189,12 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             return rv
         }
 
-        /** Ligne 48 dp : heure, badge, destination, countdown. */
+        /** Ligne 50 dp : badge, destination, compte à rebours animé à droite. */
         private fun buildRow(a: Arrival, position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.rowLayout())
             val minutes = WidgetFormat.minutes(a.t)
             val soon = minutes in 0..3
-            val cd = displayCountdown(a.t)
+            val (cd, showMotif) = WidgetFormat.coverCountdownParts(a.t)
             val badge = a.lineName.ifEmpty { "?" }
 
             rv.setInt(
@@ -288,20 +202,10 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 "setBackgroundResource",
                 WidgetAppearance.rowBackground(glassMode)
             )
-            rv.setTextViewText(R.id.row_hm, WidgetFormat.hm(a.t))
-            rv.setTextColor(R.id.row_hm, WidgetAppearance.secondaryText(glassMode))
             rv.setTextViewText(R.id.row_dest, "→ " + a.dest.ifEmpty { "—" })
             rv.setTextColor(R.id.row_dest, WidgetAppearance.primaryText(glassMode))
-            if (oneuiCover) {
-                val (cdText, showMotif) = WidgetFormat.coverCountdownParts(a.t)
-                rv.setTextViewText(R.id.row_cd, cdText)
-                rv.setViewVisibility(
-                    R.id.row_cd_motif,
-                    if (showMotif) View.VISIBLE else View.GONE
-                )
-            } else {
-                rv.setTextViewText(R.id.row_cd, cd)
-            }
+            rv.setTextViewText(R.id.row_cd, cd)
+            rv.setViewVisibility(R.id.row_cd_motif, if (showMotif) View.VISIBLE else View.GONE)
             rv.setTextColor(
                 R.id.row_cd,
                 when {
@@ -310,7 +214,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                     else -> WidgetAppearance.primaryText(glassMode)
                 }
             )
-            bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText, BadgeRenderer.Style.PILL)
+            bindBadge(rv, R.id.row_badge, badge, a.lineColor, a.lineText)
 
             rv.setOnClickFillInIntent(
                 R.id.row_root,
@@ -341,7 +245,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
 
         /** Variante C : deux grands carrés par item de la ListView. */
         private fun buildStopPair(position: Int): RemoteViews {
-            val rv = RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
+            val rv = RemoteViews(context.packageName, WidgetAppearance.stopPairLayout())
             val left = stopOptions[position * 2]
             val right = stopOptions.getOrNull(position * 2 + 1)
             bindStopTile(
@@ -471,35 +375,28 @@ class PassagesRemoteViewsService : RemoteViewsService() {
             rv.setImageViewBitmap(viewId, bitmap)
         }
 
-        /** Badge de ligne Bitmap : B arrondi pour le hero, F capsule pour les départs suivants. */
+        /** Badge de ligne Bitmap : capsule F pour les départs suivants. */
         private fun bindBadge(
             rv: RemoteViews,
             viewId: Int,
             label: String,
             color: String,
-            textColor: String,
-            style: BadgeRenderer.Style = BadgeRenderer.Style.PILL
+            textColor: String
         ) {
-            val bitmap = when (style) {
-                BadgeRenderer.Style.HERO_ROUNDED ->
-                    BadgeRenderer.heroBitmap(context, label, color, textColor)
-                else -> BadgeRenderer.pillBitmap(context, label, color, textColor)
-            }
-            rv.setImageViewBitmap(viewId, bitmap)
+            rv.setImageViewBitmap(viewId, BadgeRenderer.pillBitmap(context, label, color, textColor))
             rv.setContentDescription(viewId, context.getString(R.string.widget_line_badge_a11y, label))
         }
 
         override fun getLoadingView(): RemoteViews {
             if (ConfigStore.isWidgetStopPickerOpen(context, appWidgetId)) {
-                return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout(glassMode, cover))
+                return RemoteViews(context.packageName, WidgetAppearance.stopPairLayout())
             }
-            return RemoteViews(context.packageName, WidgetAppearance.rowLayout(glassMode, cover)).apply {
+            return RemoteViews(context.packageName, WidgetAppearance.rowLayout()).apply {
                 setInt(
                     R.id.row_root,
                     "setBackgroundResource",
                     WidgetAppearance.rowBackground(glassMode)
                 )
-                setTextViewText(R.id.row_hm, "")
                 setImageViewBitmap(
                     R.id.row_badge,
                     BadgeRenderer.pillBitmap(context, "…", "#7E93A1", "#FFFFFF")
@@ -507,23 +404,21 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                 setTextViewText(R.id.row_dest, context.getString(R.string.widget_loading))
                 setTextColor(R.id.row_dest, WidgetAppearance.secondaryText(glassMode))
                 setTextViewText(R.id.row_cd, "")
-                if (oneuiCover) setViewVisibility(R.id.row_cd_motif, View.GONE)
+                setViewVisibility(R.id.row_cd_motif, View.GONE)
             }
         }
 
         override fun getViewTypeCount(): Int = VIEW_TYPE_COUNT
 
         override fun getItemId(position: Int): Long =
-            (if (pickerOpen || !skipHero) position else position + 1).toLong()
+            (if (pickerOpen) position else position + 1).toLong()
 
         override fun hasStableIds(): Boolean = false
 
         companion object {
             // Le RemoteViewsAdapter déduit le type de vue du layoutId de chaque
-            // RemoteViews : héros, secondaire, passage et paire d'arrêts.
-            private const val POSITION_HERO = 0
-            private const val POSITION_SECONDARY = 1
-            private const val VIEW_TYPE_COUNT = 4
+            // RemoteViews : secondaire, passage et paire d'arrêts.
+            private const val VIEW_TYPE_COUNT = 3
         }
     }
 }

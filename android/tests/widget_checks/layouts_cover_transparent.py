@@ -1,8 +1,9 @@
-"""Layouts du cover transparent : thème, polices, icônes, actions et vues RemoteViews."""
+"""Structure unique des widgets, apparences, icônes, badges et Virgule tracée écho."""
 
 from .common import (
-    check, a, parse, kt, find_by_id, assert_action_button, res_text, RES, ANDROID_NS,
-    PASSAGES_SERVICE_KT, APPEARANCE_KT, BASE
+    check, a, parse, kt, find_by_id, assert_action_button, res_text, RES,
+    ANDROID_NS, PASSAGES_SERVICE_KT, APPEARANCE_KT, BASE, WIDGET_LAYOUT,
+    STOP_PAIR_LAYOUT, manifest_receivers, resource_file
 )
 
 
@@ -10,16 +11,21 @@ def test_transparent_appearance_is_white_shadowed_and_home_frosted():
     appearance = APPEARANCE_KT.read_text(encoding="utf-8")
     for expected in (
         "GLASS, GLASS_LIGHT, TRANSPARENT -> mode",
-        "R.layout.widget_bus_cover_transparent", "R.layout.widget_bus_transparent",
-        "R.layout.widget_hero_transparent", "R.layout.widget_secondary_transparent",
-        "R.layout.widget_passage_row_transparent",
+        "R.layout.widget_bus_transparent", "R.layout.widget_secondary_transparent",
+        "R.layout.widget_passage_row_transparent", "R.layout.widget_stop_pair_cover",
         "R.drawable.widget_screen_bg_transparent",
         "R.drawable.widget_row_bg_transparent",
         "R.drawable.widget_icon_btn_transparent", "fun usesWhiteText",
         "const val TRANSPARENT_HOME_TINT = 0x4D101820",
         "fun transparentHomeTint(): Int = TRANSPARENT_HOME_TINT",
+        "fun rootLayout(): Int", "fun secondaryLayout(): Int",
+        "fun rowLayout(): Int", "fun stopPairLayout(): Int",
     ):
         check(expected in appearance, "apparence transparente: référence absente (%s)" % expected)
+    for forbidden in ("widget_bus_cover", "widget_hero", "widget_secondary_transparent_cover",
+                      "widget_passage_row_transparent_cover"):
+        check(forbidden not in appearance,
+              "apparence: aucun layout dupliqué cover/héros ne doit rester (%s)" % forbidden)
 
     # Les ombres sont figées dans un thème XML dédié : setShadowLayer prend quatre
     # arguments et ne peut pas être commuté par les setters RemoteViews à un argument.
@@ -32,53 +38,42 @@ def test_transparent_appearance_is_white_shadowed_and_home_frosted():
 
     layouts = {
         "widget_bus_transparent.xml": None,
-        "widget_bus_cover_transparent.xml": None,
-        "widget_hero_transparent.xml": "82dp",
         "widget_secondary_transparent.xml": "50dp",
         "widget_passage_row_transparent.xml": "50dp",
+        "widget_stop_pair_cover.xml": "146dp",
     }
     for filename, expected_height in layouts.items():
         root = parse(RES / "layout" / filename)
         check(a(root, "theme") == "@style/WidgetTransparentTheme",
               "lisibilité renforcée: %s doit appliquer le thème de texte" % filename)
-        if expected_height:
+        if expected_height and filename != "widget_stop_pair_cover.xml":
             check(a(root, "layout_height") == expected_height,
                   "lisibilité renforcée: %s doit mesurer %s" % (filename, expected_height))
-        else:
+        if filename == "widget_bus_transparent.xml":
             check(a(root, "id") == "@android:id/background",
-                  "lisibilité renforcée: %s doit conserver l'identifiant de fond" % filename)
+                  "lisibilité renforcée: le layout racine doit garder l'identifiant de fond")
             list_view = find_by_id(root, "@+id/widget_passages_list")
             check(list_view is not None and a(list_view, "clipToPadding") == "true"
                   and a(list_view, "paddingBottom") == "18dp",
-                  "lisibilité renforcée: la liste doit réserver 18 dp pour l'horloge sans dessiner dedans")
-            # Les actions du cover sont vérifiées par test_cover_uses_oneui_radius_and_icons.
-            if filename == "widget_bus_transparent.xml":
-                for btn_id in ("widget_btn_switch", "widget_btn_refresh"):
-                    btn = find_by_id(root, "@+id/" + btn_id)
-                    check(btn is not None and a(btn, "layout_width") == "48dp"
-                          and a(btn, "layout_height") == "48dp"
-                          and a(btn, "background") == "@drawable/widget_icon_btn_transparent",
-                          "lisibilité renforcée: %s doit rester une cible de 48 dp sans contour" % btn_id)
+                  "lisibilité renforcée: la liste doit réserver 18 dp pour l'horloge")
 
     icon_bg = (RES / "drawable/widget_icon_btn_transparent.xml").read_text(encoding="utf-8")
     check("<stroke" not in icon_bg and "#00000000" in icon_bg,
           "lisibilité renforcée: les boutons doivent être transparents sans liseré")
 
-    home_root = parse(RES / "layout/widget_bus_transparent.xml")
-    cover_root = parse(RES / "layout/widget_bus_cover_transparent.xml")
-    check(home_root.tag == "FrameLayout" and a(home_root, "background") == "#4D101820",
-          "apparence transparente: l'accueil doit porter une couleur semi-transparente "
-          "(alpha 77) lisible par One UI pour le flou natif")
-    overlay = find_by_id(home_root, "@+id/widget_frost_overlay")
+    root = parse(WIDGET_LAYOUT)
+    check(a(root, "background") == "@drawable/widget_screen_bg_transparent",
+          "apparence transparente: le layout racine par défaut doit rester transparent")
+    overlay = find_by_id(root, "@+id/widget_frost_overlay")
     check(overlay is not None and overlay.tag == "FrameLayout"
-          and a(overlay, "background") == "@drawable/widget_screen_bg_transparent_frost",
-          "apparence transparente: l'accueil doit superposer l'overlay dépoli (FrameLayout RemoteViews)")
-    content = find_by_id(home_root, "@+id/widget_content")
+          and a(overlay, "background") == "@drawable/widget_screen_bg_transparent_frost"
+          and a(overlay, "visibility") == "gone",
+          "apparence transparente: l'overlay dépoli doit exister, masqué par défaut, "
+          "et être affiché par le provider uniquement sur l'accueil")
+    content = find_by_id(root, "@+id/widget_content")
     check(content is not None and content.tag == "LinearLayout",
-          "apparence transparente: le contenu de l'accueil doit être dans widget_content "
-          "(padding déporté pour que le voile couvre toute la surface)")
-    check(a(cover_root, "background") == "@drawable/widget_screen_bg_transparent",
-          "apparence transparente: le cover doit rester réellement transparent")
+          "apparence transparente: le contenu doit vivre dans widget_content pour que "
+          "le provider pose ses marges verticales")
 
     root_bg = (RES / "drawable/widget_screen_bg_transparent.xml").read_text(encoding="utf-8")
     check("#00000000" in root_bg and "gradient" not in root_bg and "stroke" not in root_bg,
@@ -119,9 +114,10 @@ def test_transparent_appearance_is_white_shadowed_and_home_frosted():
                      'setBackgroundColor', "WidgetAppearance.transparentHomeTint()",
                      "R.id.widget_content", "setViewOutlinePreferredRadius",
                      "WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP",
-                     "Build.VERSION_CODES.S"):
+                     "Build.VERSION_CODES.S", "R.id.widget_frost_overlay",
+                     "widget_glance_unit", "ic_oneui_swap", "ic_oneui_direction"):
         check(expected in provider,
-              "flou One UI: le provider doit poser la teinte, l'arrondi et le padding (%s)"
+              "flou One UI: le provider doit poser la teinte, l'arrondi et le voile (%s)"
               % expected)
     check("const val TRANSPARENT_HOME_RADIUS_DP = 24f" in appearance,
           "flou One UI: le rayon du voile dépoli doit être de 24 dp")
@@ -141,55 +137,36 @@ def test_transparent_appearance_is_white_shadowed_and_home_frosted():
           and a(grad, "centerColor") == "#6BFFFFFF"
           and a(grad, "endColor") == "#00FFFFFF"
           and "<solid" not in row_bg_path.read_text(encoding="utf-8"),
-          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc en fondu latéral (1 dp, marges 12 dp)")
+          "apparence transparente: les lignes ne doivent garder qu'un séparateur blanc "
+          "en fondu latéral (1 dp, marges 12 dp)")
 
 
-def test_cover_transparent_uses_system_sans_family():
-    """Régression v1.7.6 : une police embarquée @font/ est ignorée par le host
-    du Cover Screen. Seule la famille système « sans-serif » est fiable dans
-    les RemoteViews ; sur One UI 6+ elle suit la police par défaut du cover."""
+def test_all_widget_layouts_use_system_sans_family():
+    """Tous les widgets partagent la famille système « sans-serif » : une
+    police embarquée @font/ n'est pas fiable dans les RemoteViews."""
     font_dir = RES / "font"
     check(not font_dir.exists() or not any(font_dir.glob("*.ttf")),
-          "police cover: aucune police propriétaire ne doit être embarquée")
+          "police: aucune police propriétaire ne doit être embarquée")
 
-    expected_ids = {
-        "widget_bus_cover_transparent.xml": (
-            "widget_glance_value",
-            "widget_stop_name", "widget_subtitle", "widget_empty",
-        ),
-        "widget_hero_transparent_cover.xml": (
-            "hero_meta", "hero_hm", "hero_cd", "hero_dest",
-        ),
-        "widget_secondary_transparent_cover.xml": (
-            "sec_cd", "sec_dest", "sec_hm",
-        ),
-        "widget_passage_row_transparent_cover.xml": (
-            "row_hm", "row_dest", "row_cd",
-        ),
-        "widget_stop_pair_cover.xml": (
-            "stop_left_name", "stop_left_meta", "stop_left_direction",
-            "stop_right_name", "stop_right_meta", "stop_right_direction",
-        ),
-    }
-    for filename, ids in expected_ids.items():
-        layout = parse(RES / "layout" / filename)
-        for view_id in ids:
-            node = find_by_id(layout, "@+id/" + view_id)
-            check(node is not None and a(node, "fontFamily") == "sans-serif",
-                  "police cover: %s.%s doit utiliser la famille système" % (filename, view_id))
-        check("@font/" not in (RES / "layout" / filename).read_text(encoding="utf-8"),
-              "police cover: %s ne doit plus référencer de police embarquée" % filename)
+    for path in sorted((RES / "layout").glob("widget_*.xml")):
+        text = path.read_text(encoding="utf-8")
+        check("@font/" not in text,
+              "police: %s ne doit référencer aucune police embarquée" % path.name)
+        for forbidden in ("sans-serif-condensed", "monospace"):
+            check(forbidden not in text,
+                  "police: %s doit utiliser la famille système unique (pas %s)"
+                  % (path.name, forbidden))
+        root = parse(path)
+        for node in root.iter():
+            if not isinstance(node.tag, str) or node.tag != "TextView":
+                continue
+            check(a(node, "fontFamily") == "sans-serif",
+                  "police: %s.%s doit utiliser la famille système sans-serif"
+                  % (path.name, a(node, "id")))
 
-    # Les passages partagés avec l'accueil gardent leurs polices d'origine ; le
-    # sélecteur d'arrêts a lui aussi adopté la nouvelle hiérarchie (nom + lignes).
-    for shared in ("widget_passage_row_transparent.xml", "widget_hero_transparent.xml",
-                   "widget_secondary_transparent.xml", "widget_bus_transparent.xml"):
-        text = (RES / "layout" / shared).read_text(encoding="utf-8")
-        check("android:fontFamily=\"sans-serif-condensed\"" in text,
-              "police cover: %s doit garder ses polices d'origine (périmètre cover)" % shared)
-    picker = parse(RES / "layout/widget_stop_pair_cover.xml")
+    picker = parse(STOP_PAIR_LAYOUT)
     check(a(picker, "theme") == "@style/WidgetTransparentTheme",
-          "sélecteur transparent: le layout doit appliquer le thème de texte à ombre")
+          "sélecteur: le layout doit appliquer le thème de texte à ombre")
     for side, view_id in (("left", "stop_left_name"), ("right", "stop_right_name")):
         name = find_by_id(picker, "@+id/" + view_id)
         check(name is not None and a(name, "textSize") == "16sp"
@@ -201,24 +178,13 @@ def test_cover_transparent_uses_system_sans_family():
         check("#38" in text or "#5C" in text,
               "sélecteur transparent: %s doit poser un voile local translucide" % drawable)
         check("solid android:color=\"#19262E\"" not in text,
-              "sélecteur transparent: %s ne doit pas réutiliser le fond opaque classique" % drawable)
-    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
-    check("fun stopPairLayout(mode: Int, cover: Boolean = false): Int =\n"
-          "        R.layout.widget_stop_pair_cover" in appearance,
-          "sélecteur C: tous les thèmes partagent le layout couvert sur cover et accueil")
-
-    appearance = APPEARANCE_KT.read_text(encoding="utf-8")
-    for expected in ("widget_hero_transparent_cover", "widget_secondary_transparent_cover",
-                     "widget_passage_row_transparent_cover", "widget_stop_pair_cover",
-                     "fun rowLayout(mode: Int, cover: Boolean"):
-        check(expected in appearance, "police cover: sélection cover absente (%s)" % expected)
-    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
-    check("Constants.EXTRA_COVER" in kt() and "Constants.EXTRA_COVER" in service,
-          "police cover: le drapeau cover doit transiter vers la collection")
+              "sélecteur transparent: %s ne doit pas réutiliser le fond opaque classique"
+              % drawable)
 
 
-def test_cover_uses_oneui_radius_and_icons():
-    """Identité visuelle One UI : rayon officiel des boutons et icônes vectorielles."""
+def test_unified_uses_oneui_radius_and_icons():
+    """Identité visuelle One UI partagée par les deux widgets : trois actions
+    vectorielles, même rayon officiel, présence du bouton de sens partout."""
     dimens = res_text("values/dimens_oneui.xml")
     check("oneui_button_radius" in dimens and "18dp" in dimens,
           "One UI: le rayon des boutons 18 dp doit être défini")
@@ -233,60 +199,65 @@ def test_cover_uses_oneui_radius_and_icons():
               and a(root, "viewportWidth") == "24" and a(root, "viewportHeight") == "24",
               "One UI: %s doit être une icône vectorielle 24 dp" % name)
         check(any(c.get("{%s}fillColor" % ANDROID_NS) == "#FFFFFFFF" for c in root),
-              "One UI: %s doit être blanche pour le cover transparent" % name)
+              "One UI: %s doit être blanche pour tous les widgets" % name)
 
-    cover = parse(RES / "layout/widget_bus_cover_transparent.xml")
-    assert_action_button(cover, "widget_btn_switch", "ic_oneui_swap")
-    assert_action_button(cover, "widget_btn_quay", "ic_oneui_direction")
-    assert_action_button(cover, "widget_btn_refresh", "ic_oneui_refresh")
-    stop = find_by_id(cover, "@+id/widget_stop_name")
+    root = parse(WIDGET_LAYOUT)
+    assert_action_button(root, "widget_btn_switch", "ic_oneui_swap")
+    assert_action_button(root, "widget_btn_quay", "ic_oneui_direction")
+    assert_action_button(root, "widget_btn_refresh", "ic_oneui_refresh")
+    stop = find_by_id(root, "@+id/widget_stop_name")
     check(stop is not None and a(stop, "letterSpacing") == "0.07",
           "One UI: le surtitre doit utiliser un espacement de surtitre")
+    check(find_by_id(root, "@+id/widget_btn_switch").tag == "ImageView"
+          and find_by_id(root, "@+id/widget_btn_quay").tag == "ImageView"
+          and find_by_id(root, "@+id/widget_btn_refresh").tag == "ImageView",
+          "One UI: les trois actions doivent être des ImageView (pas des TextView ⇄/↻)")
 
     provider = kt()
     for expected in ("ic_oneui_swap", "ic_oneui_close", "ic_oneui_refresh",
-                     "ic_oneui_direction", "setImageViewResource", "oneuiCover",
-                     "val oneuiCover = cover"):
+                     "ic_oneui_direction", "setImageViewResource"):
         check(expected in provider, "One UI: liaison provider absente (%s)" % expected)
-    check("= cover && WidgetAppearance.isTransparent" not in provider,
-          "One UI: le cover doit utiliser les actions vectorielles pour tous les thèmes")
-    home = (RES / "layout/widget_bus_transparent.xml").read_text(encoding="utf-8")
-    check("⇄" in home and "↻" in home,
-          "One UI: l'accueil conserve ses actions texte ⇄ / ↻ pour tous les thèmes")
+    for forbidden in ("oneuiCover", '"⇄"', '"×"', "setTextViewText(R.id.widget_btn_switch"):
+        check(forbidden not in provider,
+              "One UI: plus de variante texte des actions (%s)" % forbidden)
+    check("⇄" not in (RES / "layout/widget_bus_transparent.xml").read_text(encoding="utf-8")
+          and "↻" not in (RES / "layout/widget_bus_transparent.xml").read_text(encoding="utf-8"),
+          "One UI: le layout unique n'utilise plus d'actions texte ⇄/↻")
+
+    # Le bouton de sens est désormais présent sur les deux widgets : les deux
+    # receivers doivent déclarer l'action dans leur intent-filter.
+    receivers = manifest_receivers()
+    for name in (".BusWidgetProvider", ".CoverBusWidgetProvider"):
+        receiver = receivers.get(name)
+        actions = [act.get("{%s}name" % ANDROID_NS)
+                   for f in (receiver.findall("intent-filter") if receiver is not None else [])
+                   for act in f.findall("action")]
+        check("fr.mesarrets.app.ACTION_CYCLE_QUAY" in actions,
+              "%s: l'action ACTION_CYCLE_QUAY doit être déclarée pour le bouton de sens" % name)
 
 
-def test_cover_transparent_layout_and_actions():
-    """Départ étalé horizontalement, actions en haut à droite, seuil à 31 min."""
-    root = parse(RES / "layout/widget_bus_cover_transparent.xml")
-    check(root.tag == "RelativeLayout",
-          "interface cover: la racine doit porter le fond et la liste")
+def test_shared_layout_actions_and_countdown_rules():
+    """Mêmes actions en haut à droite et même compte à rebours à droite des
+    lignes pour tous les widgets ; plus de colonne d'heure à gauche."""
+    root = parse(WIDGET_LAYOUT)
     header = find_by_id(root, "@+id/widget_header")
-    check(header is not None and a(header, "layout_width") == "match_parent"
-          and a(header, "layout_alignParentTop") == "true"
-          and a(header, "orientation") == "vertical",
-          "interface cover: l'en-tête doit occuper toute la largeur en haut")
     topbar = find_by_id(root, "@+id/widget_topbar")
+    title_box = find_by_id(root, "@+id/widget_title_box")
     check(topbar is not None and header is not None and topbar in list(header)
-          and a(topbar, "orientation") == "horizontal"
-          and a(topbar, "gravity") == "center_vertical"
-          and a(topbar, "layout_height") == "56dp",
-          "interface cover: la ligne du haut doit aligner compteur et actions")
+          and list(header).index(title_box) > list(header).index(topbar)
+          and a(title_box, "layout_width") == "match_parent",
+          "interface: l'arrêt et la destination doivent être étalés sous le compteur")
     topbar_ids = [a(n, "id") for n in list(topbar)] if topbar is not None else []
     for btn_id in ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh"):
         check(btn_id in topbar_ids,
-              "interface cover: %s doit être en haut à droite" % btn_id)
+              "interface: %s doit être en haut à droite" % btn_id)
     if "@+id/widget_glance_value" in topbar_ids:
         order = [topbar_ids.index(i) for i in
                  ("@+id/widget_btn_switch", "@+id/widget_btn_quay", "@+id/widget_btn_refresh")
                  if i in topbar_ids]
         check(order == sorted(order) and len(order) == 3
               and order[0] > topbar_ids.index("@+id/widget_glance_value"),
-              "interface cover: les actions doivent être regroupées à droite du compteur")
-    title_box = find_by_id(root, "@+id/widget_title_box")
-    check(title_box is not None and header is not None and title_box in list(header)
-          and list(header).index(title_box) > list(header).index(topbar)
-          and a(title_box, "layout_width") == "match_parent",
-          "interface cover: l'arrêt et la destination doivent être étalés sous le compteur")
+              "interface: les actions doivent être regroupées à droite du compteur")
     badge = find_by_id(root, "@+id/widget_glance_badge")
     check(badge is not None and a(badge, "layout_width") == "40dp"
           and a(badge, "layout_height") == "40dp",
@@ -298,59 +269,63 @@ def test_cover_transparent_layout_and_actions():
           and a(unit, "indeterminateDrawable") == "@drawable/widget_countdown_motif_anim"
           and a(unit, "layout_gravity") == "top"
           and a(unit, "layout_marginTop") == "1dp",
-          "interface cover: l'unité doit porter la Virgule tracée écho animée "
-          "via un ProgressBar (taille 20 dp, hauteur validée)")
+          "interface: l'unité doit porter la Virgule tracée écho animée via un ProgressBar")
 
-    for filename, hour_id, cd_id in (
-        ("widget_hero_transparent_cover.xml", "hero_hm", "hero_cd"),
-        ("widget_secondary_transparent_cover.xml", "sec_hm", "sec_cd"),
-        ("widget_passage_row_transparent_cover.xml", "row_hm", "row_cd"),
+    for filename, cd_id, motif_id, expected_size in (
+        ("widget_secondary_transparent.xml", "sec_cd", "sec_cd_motif", "16sp"),
+        ("widget_passage_row_transparent.xml", "row_cd", "row_cd_motif", "14sp"),
     ):
         layout = parse(RES / "layout" / filename)
-        hour = find_by_id(layout, "@+id/" + hour_id)
-        check(hour is not None and a(hour, "visibility") == "gone",
-              "interface cover: %s ne doit plus afficher l'heure à gauche" % hour_id)
-        if cd_id != "hero_cd":
-            side = "sec" if cd_id == "sec_cd" else "row"
-            box = find_by_id(layout, "@+id/%s_cd_box" % side)
-            check(box is not None and a(box, "layout_width") == "58dp"
-                  and a(box, "gravity") == "end|top",
-                  "interface cover: %s doit aligner nombre + motif à droite" % cd_id)
-            cd = find_by_id(layout, "@+id/" + cd_id)
-            check(cd is not None and cd.tag == "TextView"
-                  and a(cd, "textSize") in ("14sp", "16sp"),
-                  "interface cover: %s doit rester le nombre du décompte" % cd_id)
-            motif = find_by_id(layout, "@+id/%s_cd_motif" % side)
-            check(motif is not None and motif.tag == "ProgressBar"
-                  and a(motif, "layout_width") == "11dp"
-                  and a(motif, "layout_height") == "11dp"
-                  and a(motif, "indeterminate") == "true"
-                  and a(motif, "indeterminateDrawable") == "@drawable/widget_countdown_motif_anim",
-                  "interface cover: %s_motif doit afficher la Virgule tracée écho "
-                  "en 11 dp via un ProgressBar à la place de l'apostrophe" % side)
-            check(a(motif, "layout_marginTop") == "2.5dp",
-                  "interface cover: hauteur validée du motif de ligne (décalage 4,5 dp)")
+        check(find_by_id(layout, "@+id/" + cd_id.replace("_cd", "_hm")) is None,
+              "interface: %s ne doit plus afficher l'heure à gauche (colonne supprimée)" % filename)
+        side = "sec" if cd_id == "sec_cd" else "row"
+        box = find_by_id(layout, "@+id/%s_cd_box" % side)
+        check(box is not None and a(box, "layout_width") == "58dp"
+              and a(box, "gravity") == "end|top",
+              "interface: %s doit aligner nombre + motif à droite" % cd_id)
+        cd = find_by_id(layout, "@+id/" + cd_id)
+        check(cd is not None and cd.tag == "TextView" and a(cd, "textSize") == expected_size,
+              "interface: %s doit rester le nombre du décompte" % cd_id)
+        motif = find_by_id(layout, "@+id/" + motif_id)
+        check(motif is not None and motif.tag == "ProgressBar"
+              and a(motif, "layout_width") == "11dp"
+              and a(motif, "layout_height") == "11dp"
+              and a(motif, "indeterminate") == "true"
+              and a(motif, "indeterminateDrawable") == "@drawable/widget_countdown_motif_anim",
+              "interface: %s doit afficher la Virgule tracée écho en 11 dp via un ProgressBar"
+              % motif_id)
+        check(a(motif, "layout_marginTop") == "2.5dp",
+              "interface: hauteur validée du motif de ligne (décalage 4,5 dp)")
 
-    # Régression 2e arrivée : les minutes doivent être à droite, après la destination.
-    secondary = parse(RES / "layout/widget_secondary_transparent_cover.xml")
+    secondary = parse(RES / "layout/widget_secondary_transparent.xml")
     secondary_ids = [a(n, "id") for n in secondary.iter() if a(n, "id")]
     check("@+id/sec_cd_box" in secondary_ids and "@+id/sec_dest" in secondary_ids
           and secondary_ids.index("@+id/sec_cd") > secondary_ids.index("@+id/sec_dest"),
-          "interface cover: la 2e arrivée doit afficher ses minutes à droite")
-    # Toutes les lignes partagent le même retrait de départ : plus de marge
-    # héritée de l'ancienne heure à gauche devant le badge.
-    row_cover = parse(RES / "layout/widget_passage_row_transparent_cover.xml")
-    row_badge = find_by_id(row_cover, "@+id/row_badge")
-    check(row_badge is not None and a(row_badge, "layout_marginStart") is None
-          and a(row_cover, "paddingStart") == a(secondary, "paddingStart") == "12dp",
-          "interface cover: toutes les lignes doivent être alignées au même retrait")
-
-    # Plus de barre de scroll visible : la liste garde le défilement tactile
-    # mais rend toute la largeur horizontale disponible.
+          "interface: la 2e arrivée doit afficher son compte à rebours à droite")
+    row = parse(RES / "layout/widget_passage_row_transparent.xml")
+    for layout in (secondary, row):
+        badge = find_by_id(layout, "@+id/" + ("sec_badge" if layout is secondary else "row_badge"))
+        check(badge is not None and a(badge, "layout_marginStart") is None
+              and a(layout, "paddingStart") == "12dp",
+              "interface: toutes les lignes doivent être alignées au même retrait de 12dp")
     passage_list = find_by_id(root, "@+id/widget_passages_list")
-    check(passage_list is not None and a(passage_list, "scrollbars") == "none"
-          and a(passage_list, "paddingEnd") is None,
-          "interface cover: la barre de scroll latérale ne doit plus être affichée")
+    check(passage_list is not None and a(passage_list, "scrollbars") == "none",
+          "interface: la barre de scroll latérale ne doit plus être affichée")
+
+    provider = kt()
+    check("val fullCover = cover &&" in provider
+          and "R.id.widget_content" in provider and "setViewPadding" in provider,
+          "provider: les marges verticales sont la seule adaptation de format")
+    check(provider.count("WidgetAppearance.rootLayout()") == 2,
+          "provider: le layout racine unique doit être utilisé dans les deux chemins")
+    check(provider.count("WidgetAppearance.rootBackground(cover, appearance)") == 1,
+          "provider: le fond de racine par thème/host doit être posé une fois dans applyRootChrome")
+    check("R.id.widget_frost_overlay" in provider and "setViewVisibility" in provider,
+          "provider: le voile dépoli doit être affiché sur l'accueil et masqué sur le cover")
+
+    bg = (RES / "drawable/widget_screen_bg_cover.xml").read_text(encoding="utf-8")
+    check("corners" not in bg,
+          "cover: le fond ne doit pas réintroduire de coins de carte")
 
 
 def test_widget_layouts_only_use_remoteviews_safe_views():
@@ -370,9 +345,9 @@ def test_widget_layouts_only_use_remoteviews_safe_views():
                   "RemoteViews: %s utilise une vue interdite (%s)" % (layout_path.name, node.tag))
 
 
-def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
-    """Le motif validé (taille en-tête 20 dp / lignes 11 dp, hauteurs réglées)
-    remplace toutes les apostrophes du cover : en-tête + lignes + secondaire."""
+def test_virgule_tracee_echo_used_by_all_widgets():
+    """Le motif validé (en-tête 20 dp / lignes 11 dp) remplace toutes les
+    apostrophes de tous les widgets : en-tête + lignes + secondaire."""
     anim_path = RES / "drawable/widget_countdown_motif_anim.xml"
     anim = parse(anim_path)
     anim_text = anim_path.read_text(encoding="utf-8")
@@ -400,42 +375,39 @@ def test_cover_virgule_tracee_echo_replaces_all_apostrophes():
           "motif: ne plus rétracter le motif par scale (fidélité maquette)")
 
     provider = kt()
-    for expected in ("unit == \"'\"", "R.id.widget_glance_unit",
-                     "setViewVisibility"):
+    for expected in ("unit == \"'\"", "R.id.widget_glance_unit", "setViewVisibility",
+                     "WidgetFormat.glanceParts"):
         check(expected in provider,
               "motif: le provider doit remplacer l'apostrophe de l'en-tête (%s)" % expected)
-    f1_block = provider.split("// Cover F1 (tous thèmes)", 1)[1].split(
-        "private fun bindCollection", 1)[0]
-    check("setImageViewResource" not in f1_block,
-          "motif: ne pas remettre l'animation dans un ImageView (elle ne démarre pas)")
+    check("setImageViewResource(\n                    R.id.widget_glance_unit" not in provider
+          and "setImageViewResource(R.id.widget_glance_unit" not in provider,
+          "motif: l'unité animée reste un ProgressBar, jamais un ImageView")
 
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     for expected in ("WidgetFormat.coverCountdownParts",
                      "R.id.sec_cd_motif", "R.id.row_cd_motif"):
         check(expected in service,
-              "motif: les lignes du cover doivent remplacer l'apostrophe (%s)" % expected)
+              "motif: les lignes de tous les widgets doivent remplacer l'apostrophe (%s)"
+              % expected)
     check("R.drawable.widget_countdown_motif_anim" not in service,
-          "motif: les lignes pilotent le ProgressBar par visibilité, pas par setImageViewResource")
+          "motif: les lignes pilotent le ProgressBar par visibilité, pas par ressource")
+    check("WidgetFormat.countdown(" not in service and "WidgetFormat.coverCountdown(" not in service,
+          "motif: aucun widget ne doit retomber sur le format « min »")
     fmt = (BASE / "app/src/main/java/fr/mesarrets/app/WidgetFormat.kt").read_text(encoding="utf-8")
     check("fun coverCountdownParts" in fmt and "\"À quai\" to false" in fmt
           and "value >= 31 -> hm(isoTime) to false" in fmt,
-          "motif: le format cover doit exposer nombre + drapeau du motif")
+          "motif: le format des lignes doit exposer nombre + drapeau du motif")
 
 
 def test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures():
-    """Choix validé : B arrondi pour le prochain départ, F capsule pour les
-    départs suivants et le sélecteur d'arrêts."""
+    """Prochain départ : B arrondi ; départs suivants et sélecteur : F capsule."""
     renderer = (BASE / "app/src/main/java/fr/mesarrets/app/BadgeRenderer.kt").read_text(
         encoding="utf-8")
     for expected in ("radiusDp = 12f", "radiusDp = 6f", "heightDp = 20",
-                     "borderAlpha = 0.32f", "highlight = true",
-                     "BadgeRenderer", "setImageViewBitmap"):
-        if expected == "setImageViewBitmap":
-            continue
-        check(expected in renderer,
-              "badges: rendu Bitmap B/F incomplet (%s)" % expected)
+                     "borderAlpha = 0.32f", "highlight = true", "BadgeRenderer"):
+        check(expected in renderer, "badges: rendu Bitmap B/F incomplet (%s)" % expected)
 
-    header = parse(RES / "layout/widget_bus_cover_transparent.xml")
+    header = parse(WIDGET_LAYOUT)
     head_badge = find_by_id(header, "@+id/widget_glance_badge")
     check(head_badge is not None and head_badge.tag == "ImageView"
           and a(head_badge, "layout_width") == "40dp"
@@ -443,42 +415,46 @@ def test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures():
           "badges: le prochain départ doit être un ImageView 40 dp (B arrondi)")
 
     for filename, view_id, expected_height in (
-        ("widget_secondary_transparent_cover.xml", "sec_badge", "20dp"),
-        ("widget_passage_row_transparent_cover.xml", "row_badge", "20dp"),
-        ("widget_hero_transparent_cover.xml", "hero_badge", "18dp"),
+        ("widget_secondary_transparent.xml", "sec_badge", "20dp"),
+        ("widget_passage_row_transparent.xml", "row_badge", "20dp"),
     ):
         layout = parse(RES / "layout" / filename)
         node = find_by_id(layout, "@+id/" + view_id)
         check(node is not None and node.tag == "ImageView"
               and a(node, "layout_height") == expected_height,
-              "badges: %s doit être un ImageView %s (%s)" % (view_id, expected_height, filename))
+              "badges: %s doit être un ImageView %s (%s)"
+              % (view_id, expected_height, filename))
+    for removed in ("widget_hero_transparent.xml", "widget_hero_transparent_cover.xml"):
+        check(not (RES / "layout" / removed).exists(),
+              "badges: le layout héros %s ne doit plus exister pour un widget" % removed)
 
-    for filename in ("widget_stop_pair_cover.xml",):
-        layout = parse(RES / "layout" / filename)
-        for side in ("left", "right"):
-            for i in range(1, 9):
-                node = find_by_id(layout, "@+id/stop_%s_badge_%d" % (side, i))
-                check(node is not None and node.tag == "ImageView"
-                      and a(node, "layout_height") == "20dp",
-                      "badges: %s badge %s_%d doit être une capsule ImageView 20 dp"
-                      % (filename, side, i))
+    layout = parse(STOP_PAIR_LAYOUT)
+    for side in ("left", "right"):
+        for i in range(1, 9):
+            node = find_by_id(layout, "@+id/stop_%s_badge_%d" % (side, i))
+            check(node is not None and node.tag == "ImageView"
+                  and a(node, "layout_height") == "20dp",
+                  "badges: stop_pair_cover badge %s_%d doit être une capsule ImageView 20 dp"
+                  % (side, i))
     provider = kt()
     check("BadgeRenderer.headerBitmap" in provider
           and "setImageViewBitmap" in provider,
           "badges: l'en-tête doit utiliser BadgeRenderer.headerBitmap")
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
-    for expected in ("BadgeRenderer.pillBitmap", "BadgeRenderer.heroBitmap",
-                     "BadgeRenderer.selectorPillBitmap", "setImageViewBitmap"):
+    for expected in ("BadgeRenderer.pillBitmap", "BadgeRenderer.selectorPillBitmap",
+                     "setImageViewBitmap"):
         check(expected in service,
               "badges: la factory doit utiliser les Bitmaps B/F (%s)" % expected)
+    check("BadgeRenderer.heroBitmap" not in service,
+          "badges: la factory unifiée n'utilise plus de héros séparé")
 
 
 TESTS = [
     test_transparent_appearance_is_white_shadowed_and_home_frosted,
-    test_cover_transparent_uses_system_sans_family,
-    test_cover_uses_oneui_radius_and_icons,
-    test_cover_transparent_layout_and_actions,
-    test_cover_virgule_tracee_echo_replaces_all_apostrophes,
-    test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures,
+    test_all_widget_layouts_use_system_sans_family,
+    test_unified_uses_oneui_radius_and_icons,
+    test_shared_layout_actions_and_countdown_rules,
     test_widget_layouts_only_use_remoteviews_safe_views,
+    test_virgule_tracee_echo_used_by_all_widgets,
+    test_line_badges_b_rounded_for_next_and_f_capsule_for_next_departures,
 ]

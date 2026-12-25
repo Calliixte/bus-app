@@ -65,14 +65,16 @@ def test_widget_appearance_is_per_widget_and_keeps_classic_fallback():
           "configuration: un changement d'apparence doit être sauvegardé et rafraîchir le widget")
     passages = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
     for expected in ("glassMode = ConfigStore.getWidgetGlassMode(context, appWidgetId)",
-                     "WidgetAppearance.heroLayout(glassMode, cover)",
-                     "WidgetAppearance.secondaryLayout(glassMode, cover)",
-                     "WidgetAppearance.rowLayout(glassMode, cover)",
-                     "WidgetAppearance.heroBackground(glassMode, soon)",
+                     "WidgetAppearance.secondaryLayout()",
+                     "WidgetAppearance.rowLayout()",
+                     "WidgetAppearance.stopPairLayout()",
                      "WidgetAppearance.secondaryBackground(glassMode)",
                      "WidgetAppearance.rowBackground(glassMode)"):
         check(expected in passages,
               "RemoteViews: l'apparence doit s'appliquer aux items (%s)" % expected)
+    for forbidden in ("heroLayout", "heroBackground", "oneuiCover", "cover"):
+        check(forbidden not in passages.replace("coverCountdownParts", ""),
+              "RemoteViews: la factory ne doit plus dépendre du host (%s)" % forbidden)
 
 
 def test_all_themes_share_transparent_design_only_root_background_differs():
@@ -82,12 +84,18 @@ def test_all_themes_share_transparent_design_only_root_background_differs():
                       "R.layout.widget_passage_row,", "R.layout.widget_stop_pair,",
                       "R.drawable.widget_row_bg,", "R.drawable.widget_card_bg",
                       "R.drawable.widget_hero_bg", "R.drawable.widget_icon_btn_bg",
-                      "R.drawable.widget_icon_btn_glass"):
+                      "R.drawable.widget_icon_btn_glass", "widget_bus_cover_transparent",
+                      "widget_hero_transparent", "widget_secondary_transparent_cover",
+                      "widget_passage_row_transparent_cover"):
         check(forbidden not in appearance,
               "apparence: les anciennes ressources par thème ne doivent plus être référencées (%s)"
               % forbidden)
     for removed in ("widget_bus.xml", "widget_bus_cover.xml", "widget_hero.xml",
-                    "widget_secondary.xml", "widget_passage_row.xml", "widget_stop_pair.xml"):
+                    "widget_secondary.xml", "widget_passage_row.xml", "widget_stop_pair.xml",
+                    "widget_bus_cover_transparent.xml", "widget_hero_transparent.xml",
+                    "widget_hero_transparent_cover.xml",
+                    "widget_secondary_transparent_cover.xml",
+                    "widget_passage_row_transparent_cover.xml"):
         check(not (RES / "layout" / removed).exists(),
               "apparence: l'ancien layout %s doit être supprimé" % removed)
     for removed in ("widget_card_bg.xml", "widget_hero_bg.xml", "widget_row_bg.xml",
@@ -96,25 +104,39 @@ def test_all_themes_share_transparent_design_only_root_background_differs():
               "apparence: l'ancien drawable %s doit être supprimé" % removed)
 
     provider = kt()
-    check("val oneuiCover = cover" in provider
-          and "val skipHero = !pickerOpen && cover" in provider
-          and "if (cover) {" in provider,
-          "provider: cover, F1 et skipHero doivent s'appliquer à tous les thèmes")
+    for forbidden in ("val oneuiCover", "val skipHero", "skipHero", "EXTRA_SKIP_HERO",
+                      "EXTRA_COVER", "heroLayout", "buildHero"):
+        check(forbidden not in provider,
+              "provider: plus aucune branche structurelle cover/héros (%s)" % forbidden)
+    header_block = provider.split("private fun bindHeader", 1)[1].split(
+        "private fun bindCollection", 1)[0]
+    check("if (cover)" not in header_block
+          and "R.id.widget_glance_value" in header_block
+          and "R.id.widget_glance_unit" in header_block
+          and "R.id.widget_btn_quay" in header_block
+          and "ic_oneui_swap" in header_block,
+          "provider: l'en-tête F1 et les trois actions doivent être liés sans condition de host")
     check("val transparentHome = !cover && WidgetAppearance.isTransparent(appearance)" in provider
-          and provider.count("WidgetAppearance.rootBackground(cover, appearance)") == 2,
+          and provider.count("WidgetAppearance.rootBackground(cover, appearance)") == 1,
           "provider: seul le fond de racine varie par thème ; le flou One UI reste propre à TRANSPARENT")
-    cover_block = provider.split("if (cover) {", 1)[1].split("} else {", 1)[0]
-    check('"setBackgroundResource"' in cover_block
-          and "WidgetAppearance.rootBackground(cover, appearance)" in cover_block
-          and "if (!WidgetAppearance.isTransparent(appearance))" not in cover_block,
-          "provider: le cover doit reposer explicitement le fond de racine pour tous les "
-          "thèmes, y compris TRANSPARENT (sinon un ancien fond peut rester collé à la vue)")
+    chrome_block = provider.split("private fun applyRootChrome", 1)[1].split(
+        "private fun widgetTitle", 1)[0]
+    check('"setBackgroundResource"' in chrome_block
+          and "WidgetAppearance.rootBackground(cover, appearance)" in chrome_block
+          and "R.id.widget_content" in chrome_block
+          and "R.id.widget_frost_overlay" in chrome_block,
+          "provider: applyRootChrome doit reposer le fond de racine pour tous les thèmes "
+          "et gérer le voile/padding sur le layout unique")
+    check("if (!WidgetAppearance.isTransparent(appearance))" not in chrome_block
+          and "setBackgroundColor" in chrome_block,
+          "provider: le cover transparent doit reposer explicitement son fond de racine")
     service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
-    check("get() = cover" in service
+    check("oneuiCover" not in service and "skipHero" not in service
+          and "buildHero" not in service
           and "widget_stop_tile_transparent_active_bg" in service
           and "widget_stop_tile_transparent_bg" in service
           and "transparentPicker" not in service,
-          "service: tous les thèmes utilisent les items transparents et les tuiles C translucides")
+          "service: tous les widgets utilisent les mêmes items et les tuiles C translucides")
 
 
 def test_glass_text_contrast_and_surface_alpha():

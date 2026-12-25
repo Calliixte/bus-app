@@ -12,8 +12,9 @@
      host, quelle qu'elle soit. Le widget reste redimensionnable, sans plafond
      maxResize qui le briderait.
 
-     Le layout initial, keyguard et aperçu doivent tous être le layout cover :
-     le host peut afficher l'initial avant le premier update RemoteViews.
+     Le layout initial, keyguard et aperçu pointent vers le layout unifié
+     widget_bus_transparent : le host peut afficher l'initial avant le premier
+     update RemoteViews.
      widgetCategory inclut home_screen en plus de keyguard pour les filtres
      différents du sélecteur Samsung. Ce provider reste un widget dans la
      surface attribuée par Samsung ; le plein écran réel passe par l'activité
@@ -26,9 +27,9 @@
     android:targetCellWidth="4"
     android:targetCellHeight="4"
     android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/widget_bus_cover_transparent"
-    android:initialKeyguardLayout="@layout/widget_bus_cover_transparent"
-    android:previewLayout="@layout/widget_bus_cover_transparent"
+    android:initialLayout="@layout/widget_bus_transparent"
+    android:initialKeyguardLayout="@layout/widget_bus_transparent"
+    android:previewLayout="@layout/widget_bus_transparent"
     android:previewImage="@drawable/widget_preview_cover"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"

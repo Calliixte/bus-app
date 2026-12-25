@@ -201,14 +201,15 @@ open class BusWidgetProvider : AppWidgetProvider() {
         private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.FRANCE).withZone(PARIS_ZONE)
         private const val HORIZON_SECONDS = 7200L
 
-        // La racine cover n'a aucune marge : son layout place le titre et les
-        // actions en haut, loin de l'horloge en bas, et applique les retraits
-        // de la liste directement sur widget_list_box. L'accueil garde 12/8 dp.
-        private const val PAD_SIDE_DP = 12
+        // Un seul layout pour tous les widgets : la structure est identique,
+        // seules les marges verticales et le chrome de racine varient.
+        // L'accueil garde 8 dp en haut et en bas ; le cover plein cadre n'a
+        // aucune marge (le host encadre déjà la carte au-dessus de l'horloge).
         private const val PAD_TOP_DP = 8
         private const val PAD_BOTTOM_COVER_DP = 0
         private const val PAD_BOTTOM_HOME_DP = 8
         private const val COVER_FULL_HEIGHT_MIN_DP = 300
+        private const val WIDE_WIDGET_MIN_WIDTH_DP = 340
 
         /** Hauteur réellement allouée par le host, en dp (0 si inconnue). */
         private fun allocatedHeightDp(mgr: AppWidgetManager, appWidgetId: Int): Int {
@@ -219,6 +220,18 @@ open class BusWidgetProvider : AppWidgetProvider() {
             } ?: return 0
             val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
             val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+            return maxOf(min, max)
+        }
+
+        /** Largeur réellement allouée par le host, en dp (0 si inconnue). */
+        private fun allocatedWidthDp(mgr: AppWidgetManager, appWidgetId: Int): Int {
+            val options = try {
+                mgr.getAppWidgetOptions(appWidgetId)
+            } catch (_: Throwable) {
+                null
+            } ?: return 0
+            val min = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val max = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
             return maxOf(min, max)
         }
 
@@ -393,7 +406,12 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 (keyguardHost && minHeight >= COVER_FULL_HEIGHT_MIN_DP)
         }
 
-        /** Plein cadre sur le cover ; marges de carte conservées sur l'accueil. */
+        /**
+         * Chrome esthétique de la racine, seul endroit où accueil et cover
+         * diffèrent : mêmes layout et structure pour tous, seuls le fond, le
+         * voile dépoli (accueil), la teinte/flou One UI et les marges
+         * verticales changent.
+         */
         private fun applyRootChrome(
             context: Context,
             views: RemoteViews,
@@ -405,67 +423,52 @@ open class BusWidgetProvider : AppWidgetProvider() {
             fun dp(value: Int) = (value * density).roundToInt()
             val fullCover = cover && heightDp !in 1 until COVER_FULL_HEIGHT_MIN_DP
             val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
-            val sideDp = if (fullCover) 0 else PAD_SIDE_DP
             val topDp = if (fullCover) 0 else PAD_TOP_DP
-            val bottomDp = if (fullCover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP
+            val bottomDp = if (cover) PAD_BOTTOM_COVER_DP else PAD_BOTTOM_HOME_DP
             val transparentHome = !cover && WidgetAppearance.isTransparent(appearance)
-            if (cover) {
-                // Le cover n'a pas de conteneur widget_content : son layout
-                // porte les retraits de l'en-tête et de la liste. Le padding
-                // racine ne sert qu'au repli d'une hauteur réduite.
-                views.setViewPadding(
+
+            // Même conteneur et mêmes retraits internes partout ; seules les
+            // marges verticales diffèrent entre l'accueil et le cover plein cadre.
+            views.setViewPadding(
+                R.id.widget_content,
+                0,
+                dp(topDp),
+                0,
+                dp(bottomDp)
+            )
+            // Voile dépoli d'accueil ; le cover reste réellement transparent.
+            views.setViewVisibility(
+                R.id.widget_frost_overlay,
+                if (cover) View.GONE else View.VISIBLE
+            )
+
+            if (transparentHome) {
+                // One UI 7+ floute le wallpaper derrière le widget lorsque la
+                // racine @android:id/background porte une couleur semi-transparente
+                // (alpha 1..254) et que le provider déclare widgetStyle/widgetSize.
+                views.setInt(
                     android.R.id.background,
-                    dp(sideDp),
-                    dp(topDp),
-                    dp(sideDp),
-                    dp(bottomDp)
+                    "setBackgroundColor",
+                    WidgetAppearance.transparentHomeTint()
                 )
-                // Toujours reposer le fond, y compris pour TRANSPARENT : depuis
-                // que tous les thèmes partagent le même layout, le host peut
-                // réutiliser la vue et conserver l'ancien fond opaque/verre.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // La teinte est une couleur plate pour le flou One UI : on
+                    // demande au lanceur Android 12+ d'arrondir la surface du
+                    // widget sur le rayon du liseré.
+                    views.setViewOutlinePreferredRadius(
+                        android.R.id.background,
+                        WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP,
+                        TypedValue.COMPLEX_UNIT_DIP
+                    )
+                }
+            } else {
+                // Tous les autres cas reposent explicitement le fond de racine
+                // (y compris le cover transparent) : le host peut réutiliser la vue.
                 views.setInt(
                     android.R.id.background,
                     "setBackgroundResource",
                     WidgetAppearance.rootBackground(cover, appearance)
                 )
-            } else {
-                // Padding porté par widget_content pour que l'overlay dépoli
-                // couvre toute la surface, y compris sous les marges de la carte.
-                views.setViewPadding(
-                    R.id.widget_content,
-                    dp(sideDp),
-                    dp(topDp),
-                    dp(sideDp),
-                    dp(bottomDp)
-                )
-                if (transparentHome) {
-                    // One UI 7+ floute le wallpaper derrière le widget lorsque la
-                    // racine @android:id/background porte une couleur semi-transparente
-                    // (alpha 1..254) et que le provider déclare widgetStyle/widgetSize.
-                    views.setInt(
-                        android.R.id.background,
-                        "setBackgroundColor",
-                        WidgetAppearance.transparentHomeTint()
-                    )
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        // La teinte est une couleur plate pour le flou One UI : on
-                        // demande au lanceur Android 12+ d'arrondir la surface du
-                        // widget sur le rayon du liseré.
-                        views.setViewOutlinePreferredRadius(
-                            android.R.id.background,
-                            WidgetAppearance.TRANSPARENT_HOME_RADIUS_DP,
-                            TypedValue.COMPLEX_UNIT_DIP
-                        )
-                    }
-                } else {
-                    // Classique, verre fumé et verre fin ne changent que le fond
-                    // de la racine : le design et l'overlay restent identiques.
-                    views.setInt(
-                        android.R.id.background,
-                        "setBackgroundResource",
-                        WidgetAppearance.rootBackground(cover, appearance)
-                    )
-                }
             }
             views.setTextColor(R.id.widget_empty, WidgetAppearance.secondaryText(appearance))
         }
@@ -485,7 +488,13 @@ open class BusWidgetProvider : AppWidgetProvider() {
             return if (shortHint.isNotEmpty() && base.isNotEmpty()) "$base · $shortHint" else base
         }
 
-        /** Titre d'arrêt et actions : en-tête sur les deux layouts. */
+        /**
+         * En-tête F1 unique pour tous les widgets et thèmes : badge + compte à
+         * rebours (Virgule tracée écho) + trois actions vectorielles One UI,
+         * puis arrêt/destination. Seule la taille du compte à rebours s'adapte
+         * à la largeur allouée (esthétique) ; la structure et les liaisons sont
+         * identiques pour l'accueil et le cover.
+         */
         private fun bindHeader(
             context: Context,
             appWidgetManager: AppWidgetManager,
@@ -493,9 +502,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
             views: RemoteViews,
             stop: StopConfig?,
             subtitle: String,
-            liveDotColor: Int,
-            nextArrival: Arrival? = null,
-            cover: Boolean = false
+            nextArrival: Arrival? = null
         ) {
             val providerClass = providerClassFor(appWidgetManager, appWidgetId)
 
@@ -552,33 +559,17 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
             views.setTextColor(R.id.widget_stop_name, WidgetAppearance.primaryText(appearance))
-            views.setTextColor(
-                R.id.widget_live_dot,
-                if (pickerOpen) WidgetAppearance.liveDot(appearance, WidgetFormat.BRAND)
-                else WidgetAppearance.liveDot(appearance, liveDotColor)
-            )
             views.setTextColor(R.id.widget_subtitle, WidgetAppearance.secondaryText(appearance))
-            // Tous les thèmes partagent le design du cover transparent : les
-            // actions sont des ImageView vectorielles One UI (RemoteViews ne
-            // pose pas de compound drawable sur un TextView).
-            val oneuiCover = cover
-            if (oneuiCover) {
-                // Le cover transparent utilise des icônes vectorielles One UI :
-                // RemoteViews ne peut pas poser de compound drawable sur un TextView.
-                views.setImageViewResource(
-                    R.id.widget_btn_switch,
-                    if (pickerOpen) R.drawable.ic_oneui_close else R.drawable.ic_oneui_swap
-                )
-                views.setImageViewResource(R.id.widget_btn_quay, R.drawable.ic_oneui_direction)
-                views.setImageViewResource(R.id.widget_btn_refresh, R.drawable.ic_oneui_refresh)
-            } else {
-                views.setTextViewText(R.id.widget_btn_switch, if (pickerOpen) "×" else "⇄")
-                views.setTextColor(
-                    R.id.widget_btn_switch,
-                    if (pickerOpen) WidgetFormat.color("#04110E") else WidgetAppearance.primaryText(appearance)
-                )
-                views.setTextColor(R.id.widget_btn_refresh, WidgetAppearance.primaryText(appearance))
-            }
+
+            // Les trois actions sont des ImageView vectorielles One UI pour tous
+            // les widgets et tous les thèmes (RemoteViews ne pose pas de compound
+            // drawable sur un TextView).
+            views.setImageViewResource(
+                R.id.widget_btn_switch,
+                if (pickerOpen) R.drawable.ic_oneui_close else R.drawable.ic_oneui_swap
+            )
+            views.setImageViewResource(R.id.widget_btn_quay, R.drawable.ic_oneui_direction)
+            views.setImageViewResource(R.id.widget_btn_refresh, R.drawable.ic_oneui_refresh)
             views.setInt(
                 R.id.widget_btn_switch,
                 "setBackgroundResource",
@@ -610,65 +601,62 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 context.getString(R.string.widget_title_action) + " — " + currentTitle
             )
 
-            // Cover F1 (tous thèmes) : le prochain passage devient l'en-tête.
-            if (cover) {
-                views.setViewVisibility(R.id.widget_live_dot, View.GONE)
+            // En-tête F1 commun à tous les widgets : le prochain passage est le
+            // surtitre, avec badge et compte à rebours animé. Sur un widget plus
+            // étroit (4 × 2 de l'accueil), seules les tailles typographiques
+            // sont réduites pour tenir à côté des trois actions de 48 dp.
+            val compact = allocatedWidthDp(appWidgetManager, appWidgetId) in 1 until WIDE_WIDGET_MIN_WIDTH_DP
+            views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
+            if (nextArrival == null) {
+                views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
+                views.setContentDescription(R.id.widget_glance_badge, "")
+                views.setTextViewText(R.id.widget_glance_value, "—")
+                views.setViewVisibility(R.id.widget_glance_unit, View.GONE)
                 views.setTextViewTextSize(
-                    R.id.widget_stop_name,
+                    R.id.widget_glance_value,
                     TypedValue.COMPLEX_UNIT_SP,
-                    10f
+                    if (compact) 20f else 22f
                 )
+            } else {
+                val (value, unit) = WidgetFormat.glanceParts(nextArrival.t)
+                views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
+                views.setTextViewText(R.id.widget_glance_value, value)
+                // L'apostrophe est remplacée par la Virgule tracée écho animée.
+                // Le ProgressBar porte déjà l'indeterminateDrawable dans le
+                // layout : sa visibilité suffit à lancer / arrêter la boucle.
+                views.setViewVisibility(
+                    R.id.widget_glance_unit,
+                    if (unit == "'") View.VISIBLE else View.GONE
+                )
+                val sizeSp = when {
+                    value == "À quai" -> if (compact) 18f else 22f
+                    unit == "'" -> if (compact) 42f else 48f
+                    else -> if (compact) 24f else 36f
+                }
                 views.setTextViewTextSize(
-                    R.id.widget_subtitle,
+                    R.id.widget_glance_value,
                     TypedValue.COMPLEX_UNIT_SP,
-                    11f
+                    sizeSp
                 )
-                views.setTextColor(R.id.widget_glance_value, WidgetAppearance.primaryText(appearance))
-                if (nextArrival == null) {
-                    views.setViewVisibility(R.id.widget_glance_badge, View.GONE)
-                    views.setTextViewText(R.id.widget_glance_value, "—")
-                    views.setViewVisibility(R.id.widget_glance_unit, View.GONE)
-                    views.setTextViewTextSize(
-                        R.id.widget_glance_value,
-                        TypedValue.COMPLEX_UNIT_SP,
-                        22f
+                val lineLabel = nextArrival.lineName.ifEmpty {
+                    nextArrival.line.ifEmpty { "?" }
+                }
+                // Prochain départ : badge « B · Arrondi » (carré 40 dp, rayon 12 dp).
+                views.setImageViewBitmap(
+                    R.id.widget_glance_badge,
+                    BadgeRenderer.headerBitmap(
+                        context,
+                        lineLabel,
+                        nextArrival.lineColor,
+                        nextArrival.lineText
                     )
-                } else {
-                    val (value, unit) = WidgetFormat.glanceParts(nextArrival.t)
-                    views.setViewVisibility(R.id.widget_glance_badge, View.VISIBLE)
-                    views.setTextViewText(R.id.widget_glance_value, value)
-                    // L'apostrophe est remplacée par la Virgule tracée écho animée.
-                    // Le ProgressBar porte déjà l'indeterminateDrawable dans le
-                    // layout : sa visibilité suffit à lancer / arrêter la boucle.
-                    views.setViewVisibility(
-                        R.id.widget_glance_unit,
-                        if (unit == "'") View.VISIBLE else View.GONE
-                    )
-                    views.setTextViewTextSize(
-                        R.id.widget_glance_value,
-                        TypedValue.COMPLEX_UNIT_SP,
-                        if (value == "À quai") 22f else if (unit == "'") 48f else 36f
-                    )
-                    val lineLabel = nextArrival.lineName.ifEmpty {
-                        nextArrival.line.ifEmpty { "?" }
-                    }
-                    // Prochain départ : badge « B · Arrondi » (carré 40 dp, rayon 12 dp).
-                    views.setImageViewBitmap(
-                        R.id.widget_glance_badge,
-                        BadgeRenderer.headerBitmap(
-                            context,
-                            lineLabel,
-                            nextArrival.lineColor,
-                            nextArrival.lineText
-                        )
-                    )
-                    views.setContentDescription(
-                        R.id.widget_glance_badge,
-                        context.getString(R.string.widget_line_badge_a11y, lineLabel)
-                    )
-                    if (!pickerOpen && nextArrival.dest.isNotEmpty()) {
-                        views.setTextViewText(R.id.widget_subtitle, "→ ${nextArrival.dest}")
-                    }
+                )
+                views.setContentDescription(
+                    R.id.widget_glance_badge,
+                    context.getString(R.string.widget_line_badge_a11y, lineLabel)
+                )
+                if (!pickerOpen && nextArrival.dest.isNotEmpty()) {
+                    views.setTextViewText(R.id.widget_subtitle, "→ ${nextArrival.dest}")
                 }
             }
         }
@@ -705,14 +693,10 @@ open class BusWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_empty, emptyPending)
 
-            val cover = isCoverWidget(appWidgetManager, appWidgetId)
-            // Tous les thèmes du cover affichent le prochain passage dans
-            // l'en-tête F1 : le héros n'est plus répété dans la liste.
-            val skipHero = !pickerOpen && cover
+            // Même adapter pour tous les widgets : la factory lit elle-même
+            // l'état du sélecteur dans ConfigStore à chaque notification.
             val adapterIntent = Intent(context, PassagesRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                putExtra(Constants.EXTRA_SKIP_HERO, skipHero)
-                putExtra(Constants.EXTRA_COVER, cover)
                 data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
             }
             views.setRemoteAdapter(R.id.widget_passages_list, adapterIntent)
@@ -744,12 +728,6 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             )
 
-        private fun liveDotColor(rows: List<Arrival>): Int = when {
-            rows.isEmpty() -> WidgetFormat.MUTE
-            WidgetFormat.isSoon(rows.first().t) -> WidgetFormat.SOON
-            else -> WidgetFormat.BRAND
-        }
-
         private fun subtitleWithCount(context: Context, rows: List<Arrival>, nowHm: String, endHm: String) =
             if (rows.isEmpty()) {
                 context.getString(R.string.widget_subtitle_horizon, nowHm, endHm)
@@ -765,10 +743,9 @@ open class BusWidgetProvider : AppWidgetProvider() {
         ) {
             try {
                 val cover = isCoverWidget(appWidgetManager, appWidgetId)
-                val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
                 val views = RemoteViews(
                     context.packageName,
-                    WidgetAppearance.rootLayout(cover, appearance)
+                    WidgetAppearance.rootLayout()
                 )
                 val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
                 val apiKey = ConfigStore.getApiKey(context)
@@ -847,9 +824,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                     views = views,
                     stop = stop,
                     subtitle = subtitle,
-                    liveDotColor = liveDotColor(rows),
-                    nextArrival = rows.firstOrNull(),
-                    cover = cover
+                    nextArrival = rows.firstOrNull()
                 )
 
                 bindCollection(
@@ -891,14 +866,13 @@ open class BusWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val cover = isCoverWidget(appWidgetManager, appWidgetId)
-            val appearance = ConfigStore.getWidgetGlassMode(context, appWidgetId)
             // Précharge les lignes de tous les arrêts (cache 24 h, 2 requêtes
             // Open Data au total) pour que le sélecteur affiche « nom + toutes
             // les lignes » sans réseau dans la factory RemoteViews.
             ConfigStore.prefetchStopOptionLines(context)
             val views = RemoteViews(
                 context.packageName,
-                WidgetAppearance.rootLayout(cover, appearance)
+                WidgetAppearance.rootLayout()
             )
             val stop = ConfigStore.resolveStopForWidget(context, appWidgetId)
             val apiKey = ConfigStore.getApiKey(context)
@@ -960,9 +934,7 @@ open class BusWidgetProvider : AppWidgetProvider() {
                 views = views,
                 stop = stop,
                 subtitle = subtitle,
-                liveDotColor = liveDotColor(rows),
-                nextArrival = rows.firstOrNull(),
-                cover = cover
+                nextArrival = rows.firstOrNull()
             )
             bindCollection(
                 context = context,

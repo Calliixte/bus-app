@@ -46,6 +46,7 @@
 
             <TextView
                 android:id="@+id/stop_left_check"
+                android:fontFamily="sans-serif"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
@@ -147,6 +148,7 @@
         </LinearLayout>
 
         <TextView
+            android:fontFamily="sans-serif"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
@@ -204,6 +206,7 @@
 
             <TextView
                 android:id="@+id/stop_right_check"
+                android:fontFamily="sans-serif"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_marginStart="4dp"
@@ -305,6 +308,7 @@
         </LinearLayout>
 
         <TextView
+            android:fontFamily="sans-serif"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"

@@ -38,32 +38,11 @@ class WidgetAppearanceTest {
     }
 
     @Test
-    fun `layouts identiques pour tous les themes avec seule difference cover`() {
-        for (mode in allModes) {
-            assertEquals(R.layout.widget_bus_transparent, WidgetAppearance.rootLayout(false, mode))
-            assertEquals(R.layout.widget_bus_cover_transparent, WidgetAppearance.rootLayout(true, mode))
-
-            assertEquals(R.layout.widget_hero_transparent, WidgetAppearance.heroLayout(mode))
-            assertEquals(
-                R.layout.widget_hero_transparent_cover,
-                WidgetAppearance.heroLayout(mode, cover = true)
-            )
-            assertEquals(R.layout.widget_secondary_transparent, WidgetAppearance.secondaryLayout(mode))
-            assertEquals(
-                R.layout.widget_secondary_transparent_cover,
-                WidgetAppearance.secondaryLayout(mode, cover = true)
-            )
-            assertEquals(R.layout.widget_passage_row_transparent, WidgetAppearance.rowLayout(mode))
-            assertEquals(
-                R.layout.widget_passage_row_transparent_cover,
-                WidgetAppearance.rowLayout(mode, cover = true)
-            )
-            assertEquals(R.layout.widget_stop_pair_cover, WidgetAppearance.stopPairLayout(mode))
-            assertEquals(
-                R.layout.widget_stop_pair_cover,
-                WidgetAppearance.stopPairLayout(mode, cover = true)
-            )
-        }
+    fun `tous les widgets et themes partagent exactement les memes layouts`() {
+        assertEquals(R.layout.widget_bus_transparent, WidgetAppearance.rootLayout())
+        assertEquals(R.layout.widget_secondary_transparent, WidgetAppearance.secondaryLayout())
+        assertEquals(R.layout.widget_passage_row_transparent, WidgetAppearance.rowLayout())
+        assertEquals(R.layout.widget_stop_pair_cover, WidgetAppearance.stopPairLayout())
     }
 
     @Test
@@ -82,8 +61,6 @@ class WidgetAppearanceTest {
         for (mode in allModes) {
             assertEquals(R.drawable.widget_row_bg_transparent, WidgetAppearance.rowBackground(mode))
             assertEquals(R.drawable.widget_row_bg_transparent, WidgetAppearance.secondaryBackground(mode))
-            assertEquals(R.drawable.widget_row_bg_transparent, WidgetAppearance.heroBackground(mode, true))
-            assertEquals(R.drawable.widget_row_bg_transparent, WidgetAppearance.heroBackground(mode, false))
             assertEquals(R.drawable.widget_icon_btn_transparent, WidgetAppearance.iconButtonBackground(mode))
         }
     }
@@ -95,7 +72,6 @@ class WidgetAppearanceTest {
             assertEquals(white, WidgetAppearance.secondaryText(mode))
             assertEquals(white, WidgetAppearance.accentText(mode))
             assertEquals(white, WidgetAppearance.urgentText(mode))
-            assertEquals(white, WidgetAppearance.liveDot(mode, 0x123456))
         }
     }
 }

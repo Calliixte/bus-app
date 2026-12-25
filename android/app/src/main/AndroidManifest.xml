@@ -72,6 +72,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
+                <action android:name="fr.mesarrets.app.ACTION_CYCLE_QUAY" />
                 <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
                 <action android:name="fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER" />
                 <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />
@@ -98,6 +99,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="fr.mesarrets.app.ACTION_REFRESH_WIDGET" />
+                <action android:name="fr.mesarrets.app.ACTION_CYCLE_QUAY" />
                 <action android:name="fr.mesarrets.app.ACTION_NEXT_STOP" />
                 <action android:name="fr.mesarrets.app.ACTION_TOGGLE_STOP_PICKER" />
                 <action android:name="fr.mesarrets.app.ACTION_SELECT_TAB" />

@@ -13,7 +13,8 @@ COVER_INFO = RES / "xml/cover_bus_widget_info.xml"
 HOME_INFO = RES / "xml/bus_widget_info.xml"
 SAMSUNG_INFO = RES / "xml/samsung_widget_cover_info.xml"
 WIDGET_LAYOUT = RES / "layout/widget_bus_transparent.xml"
-COVER_WIDGET_LAYOUT = RES / "layout/widget_bus_cover_transparent.xml"
+# Layout racine unique : le cover utilise exactement le même fichier que l'accueil.
+COVER_WIDGET_LAYOUT = WIDGET_LAYOUT
 STOP_PAIR_LAYOUT = RES / "layout/widget_stop_pair_cover.xml"
 COVER_PREVIEW = RES / "drawable/widget_preview_cover.xml"
 PROVIDER_KT = BASE / "app/src/main/java/fr/mesarrets/app/BusWidgetProvider.kt"

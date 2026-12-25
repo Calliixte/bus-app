@@ -42,7 +42,5 @@ class ConstantsTest {
         assertEquals("extra_stop_uid", Constants.EXTRA_STOP_UID)
         assertEquals("extra_tab_uid", Constants.EXTRA_TAB_UID)
         assertEquals("extra_passage_position", Constants.EXTRA_PASSAGE_POSITION)
-        assertEquals("extra_skip_hero", Constants.EXTRA_SKIP_HERO)
-        assertEquals("extra_cover", Constants.EXTRA_COVER)
     }
 }

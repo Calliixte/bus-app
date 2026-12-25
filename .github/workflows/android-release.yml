@@ -83,7 +83,18 @@ jobs:
 
       - name: Tests JVM et assemblage de l’APK standard
         working-directory: android
-        run: ./gradlew testReleaseUnitTest assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          ./gradlew testReleaseUnitTest assembleRelease --no-daemon --console=plain 2>&1 | tee /tmp/gradle-release.log
+
+      - name: Rapporter l'échec Gradle
+        if: failure()
+        run: |
+          if [ -f /tmp/gradle-release.log ]; then
+            grep -nE "FAILED|failed|error:|Error|Exception|What went wrong|Could not|Caused by" /tmp/gradle-release.log | tail -80 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Préparer les artefacts versionnés
         working-directory: android

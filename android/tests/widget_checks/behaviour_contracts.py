@@ -90,6 +90,23 @@ def test_stop_picker_preserves_remoteviews_and_timeline():
           "sélecteur: le choix explicite d'un carré doit fermer le sélecteur")
 
 
+def test_stop_picker_overflow_badge_is_rendered_as_bitmap():
+    service = PASSAGES_SERVICE_KT.read_text(encoding="utf-8")
+    check("fun bindOverflowBadge" in service
+          and "bindOverflowBadge(rv, context, badgeId, overflow)" in service,
+          "sélecteur: le badge « +N » doit passer par bindOverflowBadge")
+    check("setTextViewText(badgeId" not in service
+          and "setTextColor(badgeId" not in service,
+          "sélecteur: les emplacements de badges sont des ImageView ; "
+          "setTextViewText/setTextColor y provoquent une ActionException qui "
+          "laisse la paire bloquée sur « Chargement… »")
+    overflow_fn = re.search(r"fun bindOverflowBadge\((.*?)\n\}", service, flags=re.S)
+    check(overflow_fn is not None
+          and "setImageViewBitmap" in overflow_fn.group(0)
+          and "BadgeRenderer.selectorPillBitmap" in overflow_fn.group(0),
+          "sélecteur: bindOverflowBadge doit dessiner « +N » en Bitmap")
+
+
 def test_cover_header_binding_contracts():
     provider = kt()
     for expected in ("WidgetFormat.glanceParts", "R.id.widget_glance_value",
@@ -139,6 +156,7 @@ TESTS = [
     test_stop_picker_is_native_and_does_not_open_an_activity,
     test_stop_picker_variant_c_name_lines_and_transparent_badges,
     test_stop_picker_preserves_remoteviews_and_timeline,
+    test_stop_picker_overflow_badge_is_rendered_as_bitmap,
     test_cover_header_binding_contracts,
     test_cover_formatting_rules,
     test_cover_quay_cycle_is_autonomous,

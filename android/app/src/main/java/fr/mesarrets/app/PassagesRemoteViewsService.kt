@@ -55,6 +55,20 @@ internal fun badgeSlotsShown(badges: List<WidgetStopBadge>, maxSlots: Int): List
     if (badges.size > maxSlots) badges.take(maxSlots - 1) else badges
 
 /**
+ * Badge « +N » du sélecteur : les emplacements sont des ImageView, donc le
+ * surplus est dessiné en Bitmap comme les autres badges. Un setTextViewText
+ * sur l'ImageView levait une ActionException côté hôte : la paire entière
+ * était rejetée et restait bloquée sur la vue de chargement « Chargement… ».
+ */
+internal fun bindOverflowBadge(rv: RemoteViews, context: Context, viewId: Int, overflow: Int) {
+    rv.setViewVisibility(viewId, View.VISIBLE)
+    rv.setImageViewBitmap(
+        viewId,
+        BadgeRenderer.selectorPillBitmap(context, "+$overflow", "#2A3B45", "#FFFFFF")
+    )
+}
+
+/**
  * Collection widget Android : une ListView scrollable verticalement dans le
  * widget FlexWindow. En mode passages, trois types de vues composent la même
  * hiérarchie que l'écran interne : héros (item 0), secondaire (item 1), puis
@@ -411,10 +425,7 @@ class PassagesRemoteViewsService : RemoteViewsService() {
                         rowHasBadge[index / 4] = true
                     }
                     overflow > 0 && index == shown.size -> {
-                        rv.setViewVisibility(badgeId, View.VISIBLE)
-                        rv.setTextViewText(badgeId, "+$overflow")
-                        rv.setInt(badgeId, "setBackgroundResource", R.drawable.widget_stop_badge_bg)
-                        rv.setTextColor(badgeId, WidgetFormat.color("#FFFFFF"))
+                        bindOverflowBadge(rv, context, badgeId, overflow)
                         rowHasBadge[index / 4] = true
                     }
                     else -> rv.setViewVisibility(badgeId, View.GONE)
